@@ -1,69 +1,88 @@
-import Image from "next/image";
+import { Suspense } from "react";
+import { Ticker } from "./_components/Ticker";
+import { HeroPosts, PanchangCard, UpcomingVrat } from "./_components/Hero";
+import { WebStoriesRail } from "./_components/WebStories";
+import { Jaane } from "./_components/Jaane";
+import { LatestNews } from "./_components/LatestNews";
+import { VratKathaGrid } from "./_components/VratKatha";
+import { LatestVideos } from "./_components/Videos";
+import { Newsletter } from "./_components/Newsletter";
+import { Band, Container, SectionHeading } from "./_components/SectionHeading";
+import { LINKS } from "./_components/links";
+import {
+  GridSkeleton,
+  HeroSkeleton,
+  RailSkeleton,
+  Skeleton,
+  TickerSkeleton,
+  VideosSkeleton,
+} from "./_components/Skeletons";
 
 export default function Home() {
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert h-5 w-[100px]"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the{" "}
-            <code className="rounded bg-black/[.06] px-1.5 py-0.5 font-mono text-[0.9em] dark:bg-white/[.08]">
-              page.tsx
-            </code>{" "}
-            file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
-        </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert h-[14px] w-4"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={14}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
+    <>
+      <main id="main" className="flex-1">
+        <section aria-label="मुख्य समाचार" className="bg-bz-cream pb-10 pt-8 lg:pb-14 lg:pt-[55px]">
+          <Container className="grid grid-cols-[minmax(0,1fr)] gap-5 lg:grid-cols-[minmax(0,1fr)_309px] lg:gap-8">
+            <div className="flex min-w-0 flex-col gap-5">
+              <Suspense fallback={<TickerSkeleton />}>
+                <Ticker />
+              </Suspense>
+              <Suspense fallback={<HeroSkeleton />}>
+                <HeroPosts />
+              </Suspense>
+            </div>
+            <aside aria-label="पंचांग और व्रत कथाएँ" className="flex min-w-0 flex-col gap-5">
+              <Suspense fallback={<Skeleton className="h-[270px]" />}>
+                <PanchangCard />
+              </Suspense>
+              <Suspense fallback={<Skeleton className="h-36" />}>
+                <UpcomingVrat />
+              </Suspense>
+            </aside>
+          </Container>
+        </section>
+
+        <Band aria-labelledby="stories-title" className="bg-white">
+          <SectionHeading id="stories-title" title="वेब स्टोरी" href={LINKS.stories} />
+          <div className="mt-10">
+            <Suspense fallback={<RailSkeleton />}>
+              <WebStoriesRail />
+            </Suspense>
+          </div>
+        </Band>
+
+        <Band aria-labelledby="jaane-title" className="bg-bz-cream">
+          <SectionHeading id="jaane-title" title="जानें" />
+          <Suspense fallback={<Skeleton className="mt-6 h-[500px]" />}>
+            <Jaane />
+          </Suspense>
+        </Band>
+
+        <Band aria-labelledby="news-title" className="bg-white">
+          <SectionHeading id="news-title" title="लेटेस्ट न्यूज" href={LINKS.news} />
+          <div className="mt-10">
+            <Suspense fallback={<Skeleton className="h-[455px]" />}>
+              <LatestNews />
+            </Suspense>
+          </div>
+        </Band>
+
+        <Band aria-labelledby="vrat-title" className="bg-bz-cream">
+          <SectionHeading id="vrat-title" title="व्रत कथा" href={LINKS.vratKatha} />
+          <div className="mt-10">
+            <Suspense fallback={<GridSkeleton count={6} height="h-40" />}>
+              <VratKathaGrid />
+            </Suspense>
+          </div>
+        </Band>
+
+        <Suspense fallback={<VideosSkeleton />}>
+          <LatestVideos />
+        </Suspense>
+
+        <Newsletter />
       </main>
-    </div>
+    </>
   );
 }

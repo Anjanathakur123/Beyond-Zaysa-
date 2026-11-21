@@ -1,26 +1,309 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
+@theme {
+  --color-bz-brown: #4a301b;
+  --color-bz-cream: #fffbf4;
+  --color-bz-saffron: #f4a300;
+  --color-bz-gold: #ffb50c;
+  --color-bz-ink: #0e131e;
+  --color-bz-muted: #6b6262;
+  --color-bz-surface: #f5f5f5;
+  --color-bz-surface-2: #f1f1f1;
+  --color-bz-line: #e8dccb;
+  --color-bz-meta: #7a7272;
+  --color-bz-intro: #7e7979;
+  --color-bz-star: #e10600;
+
+  --shadow-bz-card: 1px 3px 13.6px 0 rgba(0, 0, 0, 0.15);
+  --shadow-bz-gold: 1px 3px 13.6px 0 rgba(255, 200, 89, 0.19);
+  --shadow-bz-vrat: 0 2px 10px 0 rgba(74, 48, 27, 0.1);
+  --shadow-bz-pill: 0 3px 6px 0 rgba(0, 0, 0, 0.22);
+
+  --ease-out-strong: cubic-bezier(0.23, 1, 0.32, 1);
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --font-heading: var(--font-avenue), var(--font-noto-deva), sans-serif;
+  --font-body: var(--font-roboto), var(--font-noto-deva), sans-serif;
+  --font-slab: var(--font-roboto-slab), var(--font-noto-deva), serif;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+@layer base {
+  html {
+    scroll-behavior: smooth;
+  }
+  body {
+    background: var(--color-bz-cream);
+    color: var(--color-bz-brown);
+    font-family: var(--font-body);
+  }
+  /* Avenue only ships one weight; never fake-bold it. Noto (variable) still gets real weights. */
+  h1,
+  h2,
+  h3,
+  h4,
+  .font-heading {
+    font-family: var(--font-heading);
+    font-synthesis-weight: none;
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-bz-saffron);
+    outline-offset: 2px;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    html {
+      scroll-behavior: auto;
+    }
   }
 }
 
+/* Trending ticker: the list is rendered twice, so -50% loops seamlessly. */
+@keyframes bz-marquee {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+.bz-marquee-track {
+  animation: bz-marquee 40s linear infinite;
+  width: max-content;
+}
+.bz-marquee:hover .bz-marquee-track,
+.bz-marquee:focus-within .bz-marquee-track {
+  animation-play-state: paused;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bz-marquee {
+    overflow-x: auto;
+  }
+  .bz-marquee-track {
+    animation: none;
+  }
+  .bz-marquee-dup {
+    display: none;
+  }
+}
+
+.bz-hide-scrollbar {
+  scrollbar-width: none;
+}
+.bz-hide-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+@keyframes bz-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+/* Article body (WP content.rendered). Values follow the live single-post template. */
+.bz-prose {
+  color: #000;
+  font-family: var(--font-body);
+  font-size: 1rem;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+.bz-prose > :first-child {
+  margin-top: 0;
+}
+.bz-prose p {
+  margin: 0 0 1rem;
+}
+.bz-prose h1,
+.bz-prose h2,
+.bz-prose h3,
+.bz-prose h4 {
+  color: var(--color-bz-brown);
+  font-family: var(--font-heading);
+  font-weight: 600;
+  line-height: 1.4;
+  scroll-margin-top: 1rem;
+}
+.bz-prose h1 {
+  font-size: 1.75rem;
+  margin: 0 0 1rem;
+}
+.bz-prose h2 {
+  font-size: 1.625rem;
+  margin: 1.5rem 0 0.75rem;
+}
+.bz-prose h3 {
+  font-size: 1.375rem;
+  margin: 1.25rem 0 0.5rem;
+}
+.bz-prose h4 {
+  font-size: 1.125rem;
+  margin: 1rem 0 0.5rem;
+}
+.bz-prose strong,
+.bz-prose b {
+  font-weight: 700;
+}
+.bz-prose a {
+  color: var(--color-bz-saffron);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.bz-prose a:hover {
+  color: var(--color-bz-brown);
+}
+.bz-prose ul,
+.bz-prose ol {
+  margin: 0 0 1rem;
+  padding-left: 1.5rem;
+}
+.bz-prose ul {
+  list-style: disc;
+}
+.bz-prose ol {
+  list-style: decimal;
+}
+.bz-prose li {
+  margin-bottom: 0.375rem;
+}
+.bz-prose figure {
+  margin: 1.5rem 0;
+}
+.bz-prose img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  border-radius: 0.5rem;
+}
+.bz-prose figcaption {
+  margin-top: 0.5rem;
+  color: var(--color-bz-muted);
+  font-size: 0.875rem;
+  text-align: center;
+}
+.bz-prose iframe,
+.bz-prose video {
+  max-width: 100%;
+}
+.bz-prose blockquote {
+  margin: 1.25rem 0;
+  padding: 0.25rem 0 0.25rem 1rem;
+  border-left: 3px solid var(--color-bz-saffron);
+  color: var(--color-bz-brown);
+}
+.bz-prose .wp-block-table {
+  margin: 1.5rem 0;
+  overflow-x: auto;
+}
+.bz-prose table {
+  width: 100%;
+  border-collapse: collapse;
+  border: 1px solid #555;
+  font-size: 0.9375rem;
+}
+.bz-prose td,
+.bz-prose th {
+  padding: 0.5rem;
+  border: 1px solid #555;
+  color: var(--color-bz-muted);
+  text-align: left;
+  vertical-align: top;
+}
+.bz-prose tr:first-child td,
+.bz-prose th {
+  background: #f5f5f5;
+  color: var(--color-bz-brown);
+  font-weight: 700;
+}
+.bz-prose tbody tr:nth-child(odd):not(:first-child) td {
+  background: #f6f6f6;
+}
+@media (max-width: 640px) {
+  .bz-prose h1 {
+    font-size: 1.5rem;
+  }
+  .bz-prose h2 {
+    font-size: 1.375rem;
+  }
+}
+
+/* Intro copy on category archives ("परिचय"). */
+.bz-intro p {
+  margin: 0 0 1rem;
+}
+.bz-intro ul {
+  margin: 0 0 1rem;
+  padding-left: 1.5rem;
+  list-style: disc;
+}
+.bz-intro li {
+  margin-bottom: 0.5rem;
+}
+.bz-intro h3 {
+  margin: 1rem 0 0.5rem;
+  font-family: var(--font-heading);
+  font-size: 1.375rem;
+  font-weight: 600;
+  line-height: 1.4;
+  color: var(--color-bz-brown);
+}
+.bz-intro a {
+  color: var(--color-bz-saffron);
+  text-decoration: underline;
+}
+
+/* Section headings inside the expandable vrat katha copy ("और पढ़ें"). */
+.bz-intro h2 {
+  margin: 1rem 0 0.5rem;
+  font-family: var(--font-body);
+  font-size: 1.5rem;
+  font-weight: 600;
+  line-height: 1.5;
+  color: var(--color-bz-brown);
+}
+
+/* Vrat katha landing copy: highlighted vrat links are pink (#c36) and bold, as on the live page. */
+.bz-vrat a {
+  color: #cc3366;
+  text-decoration: none;
+}
+.bz-vrat a:hover {
+  text-decoration: underline;
+}
+
+/* About page copy. */
+.bz-about a {
+  color: #cc3366;
+  text-decoration: none;
+}
+.bz-about a:hover {
+  text-decoration: underline;
+}
+
+/* Google Translate website element: hide its UI and the layout side effects it injects. */
+.goog-te-banner-frame,
+iframe.skiptranslate,
+.goog-te-balloon-frame,
+#goog-gt-tt,
+.goog-tooltip,
+.goog-te-spinner-pos,
+.bz-gt-element {
+  display: none !important;
+  visibility: hidden !important;
+}
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  top: 0 !important;
+  position: static !important;
+}
+.goog-text-highlight {
+  background: none !important;
+  box-shadow: none !important;
+}
+font {
+  /* Google wraps text in <font>; keep it visually transparent. */
+  background: none;
 }
