@@ -4,7 +4,8 @@
  */
 
 const SITE_ORIGIN = "https://beyondzasya.com";
-const UPLOADS = `${SITE_ORIGIN}/wp-content/uploads`;
+/** Hero images are served from this app (public/images/heroes), not from the WordPress uploads folder. */
+const HEROES = "/images/heroes";
 
 export type CategoryRoute = {
   /** Path without leading slash, e.g. "hindu-mythology/temples". */
@@ -25,7 +26,7 @@ const pillar = (path: string, id: number, slug: string, name: string, hero: stri
   id,
   slug,
   name,
-  hero: `${UPLOADS}/2025/08/${hero}`,
+  hero: `${HEROES}/${hero}`,
   parent: null,
   children,
 });
@@ -35,7 +36,7 @@ const sub = (path: string, id: number, slug: string, name: string, hero: string,
   id,
   slug,
   name,
-  hero: `${UPLOADS}/2025/08/${hero}`,
+  hero: `${HEROES}/${hero}`,
   parent,
   children: [],
 });
@@ -74,7 +75,7 @@ export const NEWS = {
   id: 230,
   slug: "news",
   name: "News",
-  hero: `${UPLOADS}/2025/07/mythology.png`,
+  hero: `${HEROES}/mythology.webp`,
 } as const;
 
 /**
@@ -97,7 +98,7 @@ export type VratRoute = {
   hero: string;
 };
 
-const VRAT_HERO = `${UPLOADS}/2025/07/fcc5ee70c1a0413d8798ccd8c7c5a509e2bf1372.png`;
+const VRAT_HERO = `${HEROES}/vrat-katha.webp`;
 
 const VRAT_LIST: VratRoute[] = [
   {

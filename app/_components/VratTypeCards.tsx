@@ -2,7 +2,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { ChevronRight } from "./icons";
 
-const U = "https://beyondzasya.com/wp-content/uploads/2025/09";
+const U = "/images/vrat-types";
 
 type VratType = {
   title: string;
@@ -24,7 +24,7 @@ const TYPES: VratType[] = [
     title: "साप्ताहिक व्रत कथाएँ",
     desc: "सनातन धर्म में सप्ताह के प्रत्येक दिन किसी न किसी देवी-देवता को समर्पित है। साप्ताहिक व्रत रखने से भक्तों को मनोवांछित फल, सुख-समृद्धि और मोक्ष की प्राप्ति होती है।",
     href: "/weekly-vrat-katha",
-    img: `${U}/fa5705a7-5e78-4b69-87c3-ae0162e977b9.png`,
+    img: `${U}/fa5705a7-5e78-4b69-87c3-ae0162e977b9.webp`,
     imgSize: [448, 432],
     bg: "#FDF4E7",
     border: "#F3D097",
@@ -36,7 +36,7 @@ const TYPES: VratType[] = [
     title: "मासिक व्रत कथाएँ",
     desc: "<strong>मासिक व्रत कथाएँ</strong> हिंदू धर्म में प्रत्येक माह किए जाने वाले विभिन्न व्रतों की पौराणिक कथाओं, धार्मिक महत्व और पूजा-विधि का संग्रह हैं। धार्मिक महत्व और पूजा-विधि का संग्रह हैं।",
     href: "/masik-vrat-katha",
-    img: `${U}/001.png`,
+    img: `${U}/001.webp`,
     imgSize: [1024, 1024],
     bg: "#FCF3F0",
     border: "#E9D4E6",
@@ -48,7 +48,7 @@ const TYPES: VratType[] = [
     title: "अमावस्या व्रत कथाएँ",
     desc: "<strong>अमावस्या व्रत कथाएँ</strong> अमावस्या तिथि से जुड़ी पवित्र धार्मिक कथाओं का संग्रह हैं, जिनका पाठ और श्रवण विशेष पुण्यदायक माना जाता है।",
     href: "/amavasya-vrat-katha",
-    img: `${U}/Image-with-transparent-bg-Edited.png`,
+    img: `${U}/Image-with-transparent-bg-Edited.webp`,
     imgSize: [424, 407],
     bg: "#F4F0D6",
     border: "#E1E2C0",
@@ -60,7 +60,7 @@ const TYPES: VratType[] = [
     title: "विशेष पर्वों पर व्रत कथाएँ",
     desc: "<strong>विशेष पर्वों पर व्रत कथाएँ</strong> प्रमुख धार्मिक त्योहारों और पावन पर्वों से संबंधित पवित्र कथाओं का संग्रह हैं।",
     href: "/special-festivals-vrat-katha",
-    img: `${U}/Image-with-transparent-bg-Edited-1.png`,
+    img: `${U}/Image-with-transparent-bg-Edited-1.webp`,
     imgSize: [430, 449],
     bg: "#FDF4E7",
     border: "#F6DBC5",
@@ -72,7 +72,7 @@ const TYPES: VratType[] = [
     title: "नवरात्रि की दैनिक कथाएँ",
     desc: "नवरात्रि के नौ दिनों में मां दुर्गा के नौ स्वरूपों की पूजा की जाती है। प्रत्येक दिन की कथा देवी के अलग-अलग रूप, उनकी महिमा, भक्तों पर कृपा और बुराइयों के नाश का वर्णन करती है।",
     href: "/navratri-vrat-katha",
-    img: `${U}/47b43e27-8a59-4e66-88ef-cb898e780059-Edited.png`,
+    img: `${U}/47b43e27-8a59-4e66-88ef-cb898e780059-Edited.webp`,
     imgSize: [313, 391],
     bg: "#FDF9F3",
     border: "#A3C3C4",
@@ -84,7 +84,7 @@ const TYPES: VratType[] = [
     title: "विशेष साधना व्रत कथाएँ",
     desc: "विशेष साधना व्रत कथाएँ विभिन्न देवी-देवताओं की आराधना, तप, मंत्र-जप और व्रतों की महिमा का वर्णन करती हैं। व्रतों की महिमा का वर्णन करती हैं।",
     href: "/special-sadhana-vrat-katha",
-    img: `${U}/47b43e27-8a59-4e66-88ef-cb898e780059-Edited-1.png`,
+    img: `${U}/47b43e27-8a59-4e66-88ef-cb898e780059-Edited-1.webp`,
     imgSize: [399, 425],
     bg: "#F5EFF7",
     border: "#CBB2D9",

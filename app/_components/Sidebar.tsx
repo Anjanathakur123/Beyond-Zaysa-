@@ -226,7 +226,7 @@ export function Sidebar({
   return (
     <aside
       aria-label="साइडबार"
-      className="bz-hide-scrollbar flex min-w-0 flex-col gap-[30px] md:grid md:grid-cols-2 md:items-start lg:flex lg:sticky lg:top-4 lg:max-h-[calc(100dvh-2rem)] lg:self-start lg:overflow-y-auto lg:-m-3 lg:p-3"
+      className="bz-hide-scrollbar flex min-w-0 flex-col gap-[30px] md:grid md:grid-cols-2 md:items-start lg:flex lg:items-stretch lg:sticky lg:top-4 lg:max-h-[calc(100dvh-2rem)] lg:self-start lg:overflow-y-auto lg:-m-3 lg:p-3"
     >
       {variant === "article" && toc && <TocWidget rootTitle={toc.rootTitle} items={toc.items} />}
       {variant === "news" && (

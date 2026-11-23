@@ -47,7 +47,8 @@ export type Panchang = {
   paksha: string;
   tithi: string;
   samvata: string;
-  moonIcon: string | null;
+  /** Moon phase for the header disc: illuminated percent and whether it is waxing (Shukla). */
+  moon: { percent: number; waxing: boolean };
   rows: { label: string; value: string }[];
 };
 
@@ -306,57 +307,3 @@ export async function getWebStories(perPage: number): Promise<WebStory[]> {
   return data.map(normalizeStory);
 }
 
-/* ------------------------------------------------------------------ */
-/* Panchang                                                            */
-/* ------------------------------------------------------------------ */
-
-function textOf(block: string, cls: string): string {
-  const m = block.match(new RegExp(`class="${cls}"[^>]*>([\\s\\S]*?)<\\/`));
-  return m ? stripTags(m[1]).replace(/,+$/, "").trim() : "";
-}
-
-/**
- * TODO: STOPGAP. The panchang is rendered server-side by a WordPress shortcode and is not in
- * the REST API, so we scrape the live homepage HTML. Replace this with a proper WP JSON
- * endpoint (e.g. /wp-json/beyondzasya/v1/panchang) as soon as one exists.
- * Returns null on any failure; the UI then shows a calm fallback.
- */
-export async function getPanchang(): Promise<Panchang | null> {
-  "use cache";
-  cacheLife({ stale: 300, revalidate: 3600, expire: 86400 });
-  cacheTag("panchang");
-  try {
-    const res = await fetch("https://beyondzasya.com/", { signal: AbortSignal.timeout(15000) });
-    if (!res.ok) return null;
-    const html = await res.text();
-    const start = html.indexOf('<div class="panchangData">');
-    if (start === -1) return null;
-    const block = html.slice(start, start + 5000);
-
-    const day = textOf(block, "day");
-    const month = textOf(block, "month");
-    if (!day || !month) return null;
-
-    const rows: Panchang["rows"] = [];
-    const rowRe = /<strong class="bold_data">([\s\S]*?)<\/strong>\s*<span class="normal_data">([\s\S]*?)<\/span>/g;
-    for (const m of block.matchAll(rowRe)) {
-      rows.push({ label: stripTags(m[1]), value: stripTags(m[2]) });
-    }
-    if (rows.length === 0) return null;
-
-    // The live icon URL is malformed ("https://www.drikpanchang.comhttps://static.drikp.com/..."), keep only the real part.
-    const moon = block.match(/https:\/\/static\.drikp\.com\/[^"'\s]+?\.png/);
-
-    return {
-      day,
-      month,
-      paksha: textOf(block, "paksha"),
-      tithi: textOf(block, "tithi"),
-      samvata: textOf(block, "samvata"),
-      moonIcon: moon ? moon[0] : null,
-      rows,
-    };
-  } catch {
-    return null;
-  }
-}

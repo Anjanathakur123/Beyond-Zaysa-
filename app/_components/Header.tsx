@@ -10,7 +10,7 @@ export function Header() {
       <Container className="flex items-center justify-between">
         <Link href={LINKS.home} translate="no" className="notranslate shrink-0 rounded-md" aria-label="Beyond Zasya home">
           <Image
-            src="https://beyondzasya.com/wp-content/uploads/2025/06/logo-1.png"
+            src="/images/site/logo.webp"
             alt="Beyond Zasya"
             width={131}
             height={40}

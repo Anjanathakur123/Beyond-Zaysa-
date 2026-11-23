@@ -15,7 +15,7 @@ export const metadata: Metadata = {
   alternates: { canonical: "/vrat-katha" },
 };
 
-const HERO = "https://beyondzasya.com/wp-content/uploads/2025/07/fcc5ee70c1a0413d8798ccd8c7c5a509e2bf1372.png";
+const HERO = "/images/heroes/vrat-katha.webp";
 
 const HERO_COPY =
   "<b>व्रत कथा</b> का अर्थ है उपवास के दौरान सुनी या पढ़ी जाने वाली पवित्र धार्मिक कहानियाँ, जिनमें किसी देवी-देवता की महिमा, पूजा के नियम और पौराणिक प्रसंगों का वर्णन होता है। हिंदू धर्म में इसके बिना व्रत अधूरा माना जाता है। शास्त्रों के अनुसार, कथा श्रवण ही वह माध्यम है जिससे भक्त की श्रद्धा गहरी होती है और व्रत का पुण्य कई गुना बढ़ जाता है।";
@@ -59,14 +59,14 @@ export default function VratKathaPage() {
         descriptionClassName="max-w-[780px] text-sm md:text-base"
       />
       <Container className="grid grid-cols-[minmax(0,1fr)] gap-[30px] py-6 lg:grid-cols-[minmax(0,1fr)_29.3%] lg:py-[34px]">
-        <div className="flex min-w-0 flex-col lg:px-6">
+        <div className="flex min-w-0 flex-col">
           <h2 className="pb-5 pt-3 font-heading text-2xl font-semibold leading-[1.4] text-bz-brown md:text-[30px]">
             सभी हिंदू व्रत
           </h2>
           <div className="bz-intro bz-vrat text-sm leading-[1.5] text-black md:text-base" dangerouslySetInnerHTML={{ __html: INTRO }} />
           <div className="flex justify-center pb-2 pt-1">
             <Image
-              src="https://beyondzasya.com/wp-content/uploads/2025/09/vrat-katha.png"
+              src="/images/site/vrat-katha-illustration.webp"
               alt="vrat katha"
               width={512}
               height={341}

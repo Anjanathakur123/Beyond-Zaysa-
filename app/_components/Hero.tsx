@@ -1,6 +1,7 @@
 import Link from "next/link";
-import Image from "next/image";
-import { getPanchang, getPosts, getVratKatha } from "@/lib/wordpress";
+import { connection } from "next/server";
+import { getPosts, getVratBySlug, getVratKatha } from "@/lib/wordpress";
+import { getNextVrat, getPanchang, todayIst } from "@/lib/smriti";
 import { safe } from "@/lib/safe";
 import { OverlayCard } from "./PostCard";
 import { ChevronRight } from "./icons";
@@ -54,16 +55,32 @@ export async function HeroPosts() {
   );
 }
 
+/** Moon phase disc: lit fraction from the API's illumination %, lit from the right while waxing. */
+function MoonPhase({ percent, waxing }: { percent: number; waxing: boolean }) {
+  const lit = Math.min(1, Math.max(0, percent / 100));
+  // Terminator ellipse x-radius: 1 at new/full moon, 0 at half.
+  const rx = Math.abs(1 - 2 * lit) * 20;
+  const litSide = waxing ? 1 : 0; // sweep flag for the outer arc
+  const bulge = lit > 0.5 ? litSide : 1 - litSide;
+  const d = `M24 4 A20 20 0 0 ${litSide} 24 44 A${rx} 20 0 0 ${bulge} 24 4Z`;
+  return (
+    <svg viewBox="0 0 48 48" className="size-[47px] shrink-0" aria-hidden>
+      <circle cx="24" cy="24" r="20" fill="#2e1d10" stroke="rgba(255,255,255,0.25)" strokeWidth="1" />
+      <path d={d} fill="#fbe7b5" />
+    </svg>
+  );
+}
+
 export async function PanchangCard() {
-  const p = await getPanchang();
+  // Read the date at request time so the card follows the IST calendar day; the fetch itself is cached per date.
+  await connection();
+  const p = await getPanchang(todayIst());
   return (
     <section aria-labelledby="panchang-title" className="overflow-hidden rounded-lg bg-white shadow-bz-card">
       {p ? (
         <>
           <div className="flex items-center gap-[5.8%] rounded-t-lg bg-bz-brown p-3 text-white">
-            {p.moonIcon && (
-              <Image src={p.moonIcon} alt="" width={47} height={47} className="size-[47px] shrink-0" />
-            )}
+            <MoonPhase percent={p.moon.percent} waxing={p.moon.waxing} />
             <div className="min-w-0">
               <h2 id="panchang-title" className="mb-1 font-heading text-lg font-normal leading-none">
                 {p.day} {p.month}
@@ -98,18 +115,44 @@ export async function PanchangCard() {
   );
 }
 
+function formatHindiDate(dateIso: string): string {
+  return new Intl.DateTimeFormat("hi-IN", { timeZone: "UTC", day: "numeric", month: "long", weekday: "long" }).format(
+    new Date(`${dateIso}T12:00:00Z`),
+  );
+}
+
 /*
- * The live site's "next 30 days" vrat list is empty and the vrat-katha posts carry no date
- * data (no vrat date field in the REST response), so this shows the 5 latest vrat katha
- * instead. Swap to a real upcoming-dates source once one exists.
+ * The next vrat (date + name) comes from the Smriti panchang API. The list below it is still the
+ * 5 latest vrat katha: Smriti has no "next 30 days" endpoint yet.
  */
 export async function UpcomingVrat() {
-  const items = (await safe(getVratKatha(6), [])).slice(0, 5);
+  await connection();
+  const [next, items] = await Promise.all([getNextVrat(todayIst()), safe(getVratKatha(6), []).then((v) => v.slice(0, 5))]);
+  // Only link the katha when it actually exists on WordPress.
+  const katha = next?.kathaSlug ? await safe(getVratBySlug(next.kathaSlug), null) : null;
   return (
     <section aria-labelledby="vrat-side-title" className="rounded-xl bg-white p-4 shadow-bz-gold">
       <h2 id="vrat-side-title" className="font-heading text-xl font-semibold leading-snug text-bz-brown">
         आगामी 30 दिनों की व्रत कथाएँ
       </h2>
+      {next && (
+        <div className="relative mt-3 rounded-lg border border-bz-gold/40 bg-bz-cream px-3 py-2.5">
+          <p className="text-xs font-medium text-bz-saffron">अगला व्रत · {formatHindiDate(next.dateIso)}</p>
+          <p className="mt-0.5 font-semibold text-bz-brown">
+            {katha ? (
+              <Link
+                href={toSitePath(katha.link)}
+                className="after:absolute after:inset-0 after:content-[''] hover:underline focus-visible:outline-none"
+              >
+                {next.name}
+              </Link>
+            ) : (
+              next.name
+            )}
+          </p>
+          {katha && <p className="text-xs text-bz-meta">कथा पढ़ें →</p>}
+        </div>
+      )}
       {items.length === 0 ? (
         <p className="mt-3 text-sm text-bz-meta">अभी कोई व्रत कथा उपलब्ध नहीं।</p>
       ) : (

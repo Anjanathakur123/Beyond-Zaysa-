@@ -89,7 +89,7 @@ export default function WebStoriesPage({
   return (
     <main id="main" className="flex-1 bg-white">
       <PageHero
-        image="https://beyondzasya.com/wp-content/uploads/2025/09/5.webp"
+        image="/images/heroes/web-stories.webp"
         overlay="none"
         title="वेब स्टोरीज"
         date={PAGE_DATE}
