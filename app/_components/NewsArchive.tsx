@@ -1,6 +1,5 @@
 import { Suspense } from "react";
 import { CATEGORY_IDS } from "@/lib/wordpress";
-import { NEWS } from "@/lib/routes";
 import { PageHero } from "./PageHero";
 import { BreadcrumbBar } from "./Breadcrumb";
 import { PostsGrid, PostsGridSkeleton } from "./PostsGrid";
@@ -17,7 +16,7 @@ export function NewsArchive({
 }) {
   return (
     <main id="main" className="flex-1 bg-white">
-      <PageHero image={NEWS.hero} label="News" title="न्यूज़" date={NEWS_PAGE_DATE} />
+      <PageHero image="/images/news-hero.svg" imageClassName="object-center" label="News" title="न्यूज़" date={NEWS_PAGE_DATE} />
       <Container className="grid grid-cols-[minmax(0,1fr)] gap-[30px] py-8 lg:grid-cols-[minmax(0,1fr)_29.3%] lg:py-10">
         <div className="flex min-w-0 flex-col gap-4">
           <BreadcrumbBar items={[{ label: "Home", href: "/" }, { label: "न्यूज़" }]} />

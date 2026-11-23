@@ -95,7 +95,7 @@ export function JaaneTabs({ featured }: { featured: Record<PillarKey, Post | nul
               tabIndex={selected ? 0 : -1}
               onClick={() => setActive(i)}
               onKeyDown={(e) => onKeyDown(e, i)}
-              className={`min-h-12 min-w-[116px] px-5 py-3 font-heading text-base font-semibold active:scale-[0.97] motion-safe:transition-[scale,background-color,color] motion-safe:duration-150 motion-safe:ease-out-strong sm:px-7 ${
+              className={`min-h-12 min-w-0 flex-1 px-2 py-3 sm:min-w-[116px] sm:flex-none font-heading text-base font-semibold active:scale-[0.97] motion-safe:transition-[scale,background-color,color] motion-safe:duration-150 motion-safe:ease-out-strong sm:px-7 ${
                 selected ? "bg-bz-brown text-white" : "text-bz-brown hover:bg-bz-brown/10"
               }`}
             >

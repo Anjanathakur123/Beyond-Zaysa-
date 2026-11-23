@@ -43,7 +43,7 @@ export function ArticleView({ post, body, kind }: { post: FullPost; body: string
         date={post.date}
       />
       <Container className="grid grid-cols-[minmax(0,1fr)] gap-[30px] py-8 lg:grid-cols-[minmax(0,7fr)_minmax(0,3fr)] lg:py-10">
-        <article id="article-top" className="min-w-0 scroll-mt-4 self-start rounded-xl bg-white p-4 shadow-[1px_3px_18.1px_0_rgba(255,200,89,0.19)] md:p-5">
+        <article id="article-top" className="min-w-0 scroll-mt-4 self-start rounded-xl bg-white px-0 py-4 shadow-[1px_3px_18.1px_0_rgba(255,200,89,0.19)] sm:p-4 md:p-5">
           <BreadcrumbBar items={crumbs} />
           {kind === "post" && (
             <h1 className="pb-4 pt-8 font-heading text-[26px] font-semibold leading-[1.4] text-bz-brown md:text-[30px]">

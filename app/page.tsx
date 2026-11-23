@@ -32,7 +32,7 @@ export default function Home() {
                 <HeroPosts />
               </Suspense>
             </div>
-            <aside aria-label="पंचांग और व्रत कथाएँ" className="flex min-w-0 flex-col gap-5">
+            <aside aria-label="पंचांग और व्रत कथाएँ" className="grid min-w-0 gap-5 md:grid-cols-2 md:items-start lg:flex lg:flex-col">
               <Suspense fallback={<Skeleton className="h-[270px]" />}>
                 <PanchangCard />
               </Suspense>
