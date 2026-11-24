@@ -1,88 +1,105 @@
 import { Suspense } from "react";
-import { Ticker } from "./_components/Ticker";
-import { HeroPosts, PanchangCard, UpcomingVrat } from "./_components/Hero";
-import { WebStoriesRail } from "./_components/WebStories";
-import { Jaane } from "./_components/Jaane";
-import { LatestNews } from "./_components/LatestNews";
-import { VratKathaGrid } from "./_components/VratKatha";
-import { LatestVideos } from "./_components/Videos";
+import { Container } from "./_components/SectionHeading";
 import { Newsletter } from "./_components/Newsletter";
-import { Band, Container, SectionHeading } from "./_components/SectionHeading";
-import { LINKS } from "./_components/links";
+import { Skeleton } from "./_components/Skeletons";
 import {
-  GridSkeleton,
-  HeroSkeleton,
-  RailSkeleton,
-  Skeleton,
-  TickerSkeleton,
-  VideosSkeleton,
-} from "./_components/Skeletons";
+  CategoryTiles,
+  EditorsPicks,
+  HomeNews,
+  HomeWebStories,
+  LeadStories,
+  MostReadAndVideo,
+  PanchangBand,
+  Pillars,
+  TrendingStrip,
+} from "./_components/home/HomeSections";
 
+/** A rounded box skeleton matching a boxed band section. */
+function BandFallback({ className }: { className: string }) {
+  return (
+    <Container>
+      <div aria-hidden className={`rounded-[20px] border border-hz-rule bg-hz-band ${className}`} />
+    </Container>
+  );
+}
+
+/** Home page, v2 card layout. Each section streams in on its own. */
 export default function Home() {
   return (
-    <>
-      <main id="main" className="flex-1">
-        <section aria-label="मुख्य समाचार" className="bg-bz-cream pb-10 pt-8 lg:pb-14 lg:pt-[55px]">
-          <Container className="grid grid-cols-[minmax(0,1fr)] gap-5 lg:grid-cols-[minmax(0,1fr)_309px] lg:gap-8">
-            <div className="flex min-w-0 flex-col gap-5">
-              <Suspense fallback={<TickerSkeleton />}>
-                <Ticker />
-              </Suspense>
-              <Suspense fallback={<HeroSkeleton />}>
-                <HeroPosts />
-              </Suspense>
-            </div>
-            <aside aria-label="पंचांग और व्रत कथाएँ" className="grid min-w-0 gap-5 md:grid-cols-2 md:items-start lg:flex lg:flex-col lg:items-stretch">
-              <Suspense fallback={<Skeleton className="h-[270px]" />}>
-                <PanchangCard />
-              </Suspense>
-              <Suspense fallback={<Skeleton className="h-36" />}>
-                <UpcomingVrat />
-              </Suspense>
-            </aside>
+    <main id="main" className="flex-1 bg-hz-page font-hz-text text-hz-ink">
+      <Suspense
+        fallback={
+          <Container className="pt-4">
+            <div aria-hidden className="min-h-12 rounded-3xl border border-hz-rule bg-white" />
           </Container>
-        </section>
+        }
+      >
+        <TrendingStrip />
+      </Suspense>
 
-        <Band aria-labelledby="stories-title" className="bg-white">
-          <SectionHeading id="stories-title" title="वेब स्टोरी" href={LINKS.stories} />
-          <div className="mt-10">
-            <Suspense fallback={<RailSkeleton />}>
-              <WebStoriesRail />
-            </Suspense>
-          </div>
-        </Band>
+      <Suspense
+        fallback={
+          <Container className="pb-6 pt-4 md:pb-10 md:pt-6">
+            <div aria-hidden className="flex flex-wrap gap-6">
+              <Skeleton className="aspect-[4/5] min-w-0 flex-[2_1_520px] rounded-2xl md:aspect-[16/10]" />
+              <div className="flex min-w-0 flex-[1_1_300px] flex-col gap-6">
+                <Skeleton className="aspect-video flex-1 rounded-2xl" />
+                <Skeleton className="aspect-video flex-1 rounded-2xl" />
+              </div>
+            </div>
+          </Container>
+        }
+      >
+        <LeadStories />
+      </Suspense>
 
-        <Band aria-labelledby="jaane-title" className="bg-bz-cream">
-          <SectionHeading id="jaane-title" title="जानें" />
-          <Suspense fallback={<Skeleton className="mt-6 h-[500px]" />}>
-            <Jaane />
-          </Suspense>
-        </Band>
+      <Suspense fallback={<BandFallback className="h-[420px] md:h-[360px]" />}>
+        <PanchangBand />
+      </Suspense>
 
-        <Band aria-labelledby="news-title" className="bg-white">
-          <SectionHeading id="news-title" title="लेटेस्ट न्यूज" href={LINKS.news} />
-          <div className="mt-10">
-            <Suspense fallback={<Skeleton className="h-[455px]" />}>
-              <LatestNews />
-            </Suspense>
-          </div>
-        </Band>
+      <Suspense
+        fallback={
+          <Container className="py-8 md:py-14">
+            <div aria-hidden className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-6">
+              {Array.from({ length: 6 }).map((_, i) => (
+                <Skeleton key={i} className="h-[150px] rounded-2xl md:h-[200px]" />
+              ))}
+            </div>
+          </Container>
+        }
+      >
+        <CategoryTiles />
+      </Suspense>
 
-        <Band aria-labelledby="vrat-title" className="bg-bz-cream">
-          <SectionHeading id="vrat-title" title="व्रत कथा" href={LINKS.vratKatha} />
-          <div className="mt-10">
-            <Suspense fallback={<GridSkeleton count={6} height="h-40" />}>
-              <VratKathaGrid />
-            </Suspense>
-          </div>
-        </Band>
+      <Suspense
+        fallback={
+          <Container className="pb-8 md:pb-14">
+            <div aria-hidden className="flex gap-4 overflow-hidden">
+              {Array.from({ length: 6 }).map((_, i) => (
+                <Skeleton key={i} className="h-80 w-45 shrink-0 rounded-2xl" />
+              ))}
+            </div>
+          </Container>
+        }
+      >
+        <HomeWebStories />
+      </Suspense>
 
-        <Suspense fallback={<VideosSkeleton />}>
-          <LatestVideos />
-        </Suspense>
+      <EditorsPicks />
 
-        <Newsletter />
-      </main>
-    </>
+      <Suspense fallback={<Container className="py-8 md:py-14"><Skeleton className="h-[560px] rounded-2xl" /></Container>}>
+        <Pillars />
+      </Suspense>
+
+      <Suspense fallback={<BandFallback className="h-80" />}>
+        <HomeNews />
+      </Suspense>
+
+      <Suspense fallback={<Container className="py-8 md:py-14"><Skeleton className="h-96 rounded-[20px]" /></Container>}>
+        <MostReadAndVideo />
+      </Suspense>
+
+      <Newsletter />
+    </main>
   );
 }

@@ -19,11 +19,16 @@ type SmritiDay = {
     tithi: string | null;
   };
   day: {
-    tithi: { name: string; number: number } | null;
-    paksha: { name: string } | null;
-    hinduMonth: { name: string; system: "purnimanta" | "amanta" } | null;
+    weekday: { name: string } | null;
+    tithi: { name: string; nameHindi?: string; number: number; endTime?: string } | null;
+    paksha: { name: string; nameHindi?: string } | null;
+    hinduMonth: { name: string; nameHindi?: string; system: "purnimanta" | "amanta" } | null;
     vikramSamvat: { year: number; name: string } | null;
     moonIllumination: { percent: number } | null;
+    nakshatra?: { name: string; endTime?: string } | null;
+  };
+  today?: {
+    vrats?: { name: string; nameHindi?: string; katha?: { slug: string } | null }[];
   };
   nextVrat: {
     name: string;
@@ -111,4 +116,166 @@ export async function getNextVrat(dateIso: string, city = DEFAULT_CITY): Promise
   } catch {
     return null;
   }
+}
+
+/* ------------------------------------------------------------------ */
+/* Home page: today's tithi band and the next vrats                    */
+/* ------------------------------------------------------------------ */
+
+const DAY_MS = 86_400_000;
+
+function addDays(dateIso: string, n: number): string {
+  return new Date(Date.parse(`${dateIso}T00:00:00Z`) + n * DAY_MS).toISOString().slice(0, 10);
+}
+
+function hiDate(dateIso: string, opts: Intl.DateTimeFormatOptions): string {
+  return new Intl.DateTimeFormat("hi-IN", { timeZone: "UTC", ...opts }).format(new Date(`${dateIso}T12:00:00Z`));
+}
+
+/** "11:42 PM" -> "रात 11:42"; "06:15 AM, Nov 24" -> "कल सुबह 06:15". */
+function hiTime(t: string | null | undefined): string {
+  if (!t) return "";
+  const m = t.match(/^(\d{1,2}):(\d{2})\s*(AM|PM)(,.*)?$/i);
+  if (!m) return t;
+  const h12 = Number(m[1]);
+  const h24 = (h12 % 12) + (m[3].toUpperCase() === "PM" ? 12 : 0);
+  const part = h24 < 4 ? "रात" : h24 < 12 ? "सुबह" : h24 < 16 ? "दोपहर" : h24 < 19 ? "शाम" : "रात";
+  return `${m[4] ? "कल " : ""}${part} ${m[1].padStart(2, "0")}:${m[2]}`;
+}
+
+/** "06:50 AM" -> "06:50" (clock only, for sunrise / sunset). */
+function clock(t: string | null | undefined): string {
+  return t ? t.replace(/\s*(AM|PM).*$/i, "") : "";
+}
+
+/** "06:50 AM" -> "06:50", "05:25 PM" -> "17:25" (24-hour clock for the panchang tiles). */
+function clock24(t: string | null | undefined): string {
+  if (!t) return "";
+  const m = t.match(/^(\d{1,2}):(\d{2})\s*(AM|PM)?/i);
+  if (!m) return t;
+  let h = Number(m[1]);
+  if (m[3]) h = (h % 12) + (m[3].toUpperCase() === "PM" ? 12 : 0);
+  return `${String(h).padStart(2, "0")}:${m[2]}`;
+}
+
+const nakKey = (s: string) => s.toLowerCase().replace(/[^a-z]/g, "");
+
+/** The 27 nakshatras in Hindi, keyed by the API's English name (case, spaces and punctuation ignored). */
+const NAKSHATRA_HI: Record<string, string> = Object.fromEntries(
+  Object.entries({
+    Ashwini: "अश्विनी",
+    Bharani: "भरणी",
+    Krittika: "कृत्तिका",
+    Rohini: "रोहिणी",
+    Mrigashira: "मृगशिरा",
+    Ardra: "आर्द्रा",
+    Punarvasu: "पुनर्वसु",
+    Pushya: "पुष्य",
+    Ashlesha: "आश्लेषा",
+    Magha: "मघा",
+    "Purva Phalguni": "पूर्वाफाल्गुनी",
+    "Uttara Phalguni": "उत्तराफाल्गुनी",
+    Hasta: "हस्त",
+    Chitra: "चित्रा",
+    Swati: "स्वाति",
+    Vishakha: "विशाखा",
+    Anuradha: "अनुराधा",
+    Jyeshtha: "ज्येष्ठा",
+    Mula: "मूल",
+    "Purva Ashadha": "पूर्वाषाढ़ा",
+    "Uttara Ashadha": "उत्तराषाढ़ा",
+    Shravana: "श्रवण",
+    Dhanishta: "धनिष्ठा",
+    Shatabhisha: "शतभिषा",
+    "Purva Bhadrapada": "पूर्वाभाद्रपद",
+    "Uttara Bhadrapada": "उत्तराभाद्रपद",
+    Revati: "रेवती",
+  }).map(([k, v]) => [nakKey(k), v]),
+);
+
+export type TodayTithi = {
+  /** e.g. "रात 11:42" (when the tithi ends) */
+  tithiUntil: string;
+  /** Hindi nakshatra name, or the API's English name when unmapped. Empty when the API has none. */
+  nakshatraName: string;
+  nakshatraUntil: string;
+  /** 24-hour "06:50" / "17:25" */
+  sunrise: string;
+  sunset: string;
+  /** e.g. "शुक्ल चतुर्दशी" */
+  title: string;
+  /** e.g. "सोमवार, 23 नवंबर 2026 · कार्तिक, विक्रम संवत 2083" */
+  dateLine: string;
+  /** e.g. "सूर्योदय 06:50 · सूर्यास्त 05:25 · तिथि रात 11:42 तक" */
+  timesLine: string;
+  moon: { percent: number; waxing: boolean };
+};
+
+/** Today's tithi summary for the home page band. Null on any failure. */
+export async function getTodayTithi(dateIso: string, city = DEFAULT_CITY): Promise<TodayTithi | null> {
+  try {
+    const { day, panchang } = await getSmritiDay(dateIso, city);
+    if (!day.tithi || !day.paksha) return null;
+    const pakshaShort = (day.paksha.nameHindi ?? day.paksha.name).replace(/\s*पक्ष$/, "");
+    const tithi = day.tithi.nameHindi ?? day.tithi.name;
+    const month = day.hinduMonth?.nameHindi ?? day.hinduMonth?.name;
+    const samvat = day.vikramSamvat ? `विक्रम संवत ${day.vikramSamvat.year}` : "";
+    const dateLine = [
+      hiDate(dateIso, { weekday: "long", day: "numeric", month: "long", year: "numeric" }),
+      [month, samvat].filter(Boolean).join(", "),
+    ]
+      .filter(Boolean)
+      .join(" · ");
+    const times = [
+      panchang.sunrise && `सूर्योदय ${clock(panchang.sunrise)}`,
+      panchang.sunset && `सूर्यास्त ${clock(panchang.sunset)}`,
+      day.tithi.endTime && `तिथि ${hiTime(day.tithi.endTime)} तक`,
+    ].filter(Boolean);
+    return {
+      title: `${pakshaShort} ${tithi}`,
+      tithiUntil: hiTime(day.tithi.endTime),
+      nakshatraName: day.nakshatra ? (NAKSHATRA_HI[nakKey(day.nakshatra.name)] ?? day.nakshatra.name) : "",
+      nakshatraUntil: hiTime(day.nakshatra?.endTime),
+      sunrise: clock24(panchang.sunrise),
+      sunset: clock24(panchang.sunset),
+      dateLine,
+      timesLine: times.join(" · "),
+      moon: { percent: day.moonIllumination?.percent ?? 50, waxing: /shukla/i.test(day.paksha.name) },
+    };
+  } catch (error) {
+    console.error("[beyond-zasya] tithi fetch failed:", error instanceof Error ? error.message : error);
+    return null;
+  }
+}
+
+export type UpcomingVrat = {
+  name: string;
+  dateIso: string;
+  /** "27 नवं" */
+  dateLabel: string;
+  kathaSlug: string | null;
+};
+
+const SHORT_MONTHS = ["जन", "फ़र", "मार्च", "अप्रै", "मई", "जून", "जुला", "अग", "सितं", "अक्टू", "नवं", "दिसं"];
+
+/**
+ * Vrats in the next `days` days (today included), in date order. Each day is its own cached
+ * Smriti call, so after the first visit of a day this costs nothing; a failed day is skipped.
+ */
+export async function getUpcomingVrats(fromIso: string, days = 30, limit = 4, city = DEFAULT_CITY): Promise<UpcomingVrat[]> {
+  const dates = Array.from({ length: days }, (_, i) => addDays(fromIso, i));
+  const results = await Promise.all(dates.map((d) => getSmritiDay(d, city).catch(() => null)));
+  const out: UpcomingVrat[] = [];
+  results.forEach((r, i) => {
+    for (const v of r?.today?.vrats ?? []) {
+      const d = dates[i];
+      out.push({
+        name: v.nameHindi || v.name,
+        dateIso: d,
+        dateLabel: `${Number(d.slice(8, 10))} ${SHORT_MONTHS[Number(d.slice(5, 7)) - 1]}`,
+        kathaSlug: v.katha?.slug ?? null,
+      });
+    }
+  });
+  return out.slice(0, limit);
 }

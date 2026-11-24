@@ -22,7 +22,8 @@ import {
 import type { FullPost } from "@/lib/wordpress";
 import { ArticleView } from "../_components/ArticleView";
 import { ArticleBody } from "../_components/ArticleBody";
-import { CategoryArchive } from "../_components/CategoryArchive";
+import { CategoryListing } from "../_components/CategoryListing";
+import { SectionHub } from "../_components/SectionHub";
 import { NewsArchive } from "../_components/NewsArchive";
 import { VratArchive } from "../_components/VratArchive";
 import { PageHero } from "../_components/PageHero";
@@ -156,7 +157,11 @@ export default async function Page({
 
   switch (resolved.kind) {
     case "category":
-      return <CategoryArchive route={resolved.route} searchParams={searchParams} />;
+      return resolved.route.parent === null ? (
+        <SectionHub route={resolved.route} />
+      ) : (
+        <CategoryListing route={resolved.route} searchParams={searchParams} />
+      );
     case "vratCategory":
       return <VratArchive route={resolved.route} searchParams={searchParams} />;
     case "news":

@@ -1,12 +1,14 @@
 import type { Metadata } from "next";
-import Image from "next/image";
-import { rewriteInternalLinks } from "@/lib/routes";
-import { DeityGrid } from "../_components/DeityGrid";
+import Link from "next/link";
+import { Suspense } from "react";
+import { rewriteInternalLinks, toSitePath } from "@/lib/routes";
+import { cleanVratTitle, getAllVratKathas, VRAT_HUB_LABELS } from "@/lib/vrat";
+import { PanchangBand } from "../_components/home/HomeSections";
+import { VratSearch } from "../_components/VratSearch";
+import { Skeleton } from "../_components/Skeletons";
 import { IntroToggle } from "../_components/IntroToggle";
-import { PageHero } from "../_components/PageHero";
 import { Container } from "../_components/SectionHeading";
-import { Sidebar } from "../_components/Sidebar";
-import { VratTypeCards } from "../_components/VratTypeCards";
+import { Newsletter } from "../_components/Newsletter";
 
 export const metadata: Metadata = {
   title: "All Vrat Katha in Hindi | सभी हिंदू व्रत कथाएं, पूजा विधि और महत्व - Beyond Zasya",
@@ -14,11 +16,6 @@ export const metadata: Metadata = {
     "Read all Hindu Vrat Katha in Hindi - Ekadashi, Somwar, Navratri, Karva Chauth, Satyanarayan & more. सभी व्रत कथाएं, उपवास विधि और धार्मिक महत्व एक जगह पढ़ें।",
   alternates: { canonical: "/vrat-katha" },
 };
-
-const HERO = "/images/heroes/vrat-katha.webp";
-
-const HERO_COPY =
-  "<b>व्रत कथा</b> का अर्थ है उपवास के दौरान सुनी या पढ़ी जाने वाली पवित्र धार्मिक कहानियाँ, जिनमें किसी देवी-देवता की महिमा, पूजा के नियम और पौराणिक प्रसंगों का वर्णन होता है। हिंदू धर्म में इसके बिना व्रत अधूरा माना जाता है। शास्त्रों के अनुसार, कथा श्रवण ही वह माध्यम है जिससे भक्त की श्रद्धा गहरी होती है और व्रत का पुण्य कई गुना बढ़ जाता है।";
 
 /** Live intro copy; links are the live site's own highlighted terms, rewritten to the local routes. */
 const INTRO = rewriteInternalLinks(
@@ -45,49 +42,114 @@ const DIFF_MORE = `<h2>व्रत में कथा सुनना क्�
 <p><b>तामसिक भोजन लेना :</b> व्रत में केवल सात्त्विक फलाहार ग्रहण करना चाहिए। प्याज, लहसुन और मांसाहार पूर्णतः वर्जित हैं।</p>
 <p><b>आरती और प्रसाद छोड़ना :</b> पूजा के बाद आरती करना और प्रसाद वितरण करना व्रत को पूर्ण बनाता है। इसे अनदेखा नहीं करना चाहिए।</p>`;
 
+const sectionTitle = "m-0 font-hz-display text-[26px] font-normal leading-[1.3] text-bz-brown md:text-[32px]";
+const prose =
+  "[&_.bz-intro]:text-[18px]! [&_.bz-intro]:leading-[1.85]! [&_.bz-intro]:text-hz-ink! [&_a]:text-hz-link! [&_a]:underline [&_h2]:mb-2 [&_h2]:mt-5 [&_h2]:font-hz-display [&_h2]:text-[22px] [&_h2]:font-normal [&_h2]:leading-[1.35] [&_h2]:text-bz-brown";
+
+async function VratSearchLoader() {
+  const cats = await getAllVratKathas();
+  const seen = new Set<number>();
+  const items = cats.flatMap((c) => c.posts).filter((p) => !seen.has(p.id) && seen.add(p.id)).map((p) => ({ title: cleanVratTitle(p.title), href: toSitePath(p.link) }));
+  return <VratSearch items={items} />;
+}
+
+async function VratCategories() {
+  const cats = await getAllVratKathas();
+  return (
+    <Container className="flex flex-col gap-6 py-8 md:py-14">
+      <h2 className={sectionTitle}>सभी हिंदू व्रत</h2>
+      <ul className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
+        {cats.map(({ route, posts, total }) => {
+          const label = VRAT_HUB_LABELS[route.path];
+          return (
+            <li key={route.path} className="flex min-w-0 flex-col overflow-hidden rounded-2xl border border-hz-rule bg-white">
+              <Link
+                href={`/${route.path}`}
+                className="group flex items-baseline justify-between gap-3 px-5 pb-3 pt-5 active:scale-[0.98] motion-safe:transition-[scale] motion-safe:duration-150 motion-safe:ease-out-strong"
+              >
+                <h3 className="m-0 font-hz-display text-2xl font-normal leading-[1.3] text-bz-brown group-hover:text-hz-link">{label.name}</h3>
+                {total > 0 && <span className="whitespace-nowrap text-sm font-bold text-hz-link">{total} कथाएँ</span>}
+              </Link>
+              {posts.slice(0, 3).map((p) => (
+                <a
+                  key={p.id}
+                  href={toSitePath(p.link)}
+                  className="flex min-h-12 items-center border-t border-hz-rule px-5 py-2 text-[17px] leading-snug text-hz-ink hover:bg-hz-band hover:text-hz-link motion-safe:transition-colors motion-safe:duration-150 motion-safe:ease-out-strong"
+                >
+                  {cleanVratTitle(p.title)}
+                </a>
+              ))}
+              <Link
+                href={`/${route.path}`}
+                className="flex min-h-12 items-center border-t border-hz-rule px-5 text-[15px] font-bold text-hz-link hover:bg-hz-band motion-safe:transition-colors motion-safe:duration-150 motion-safe:ease-out-strong"
+              >
+                सभी {label.short} कथाएँ
+              </Link>
+            </li>
+          );
+        })}
+      </ul>
+    </Container>
+  );
+}
+
 export default function VratKathaPage() {
   return (
-    <main id="main" className="flex-1 bg-white">
-      <PageHero
-        image={HERO}
-        overlay="brown"
-        title="व्रत कथा"
-        titleClassName="font-heading font-semibold"
-        imageClassName="object-center"
-        heightClassName="min-h-[275px] md:min-h-[375px]"
-        description={HERO_COPY}
-        descriptionClassName="max-w-[780px] text-sm md:text-base"
-      />
-      <Container className="grid grid-cols-[minmax(0,1fr)] gap-[30px] py-6 lg:grid-cols-[minmax(0,1fr)_29.3%] lg:py-[34px]">
-        <div className="flex min-w-0 flex-col">
-          <h2 className="pb-5 pt-3 font-heading text-2xl font-semibold leading-[1.4] text-bz-brown md:text-[30px]">
-            सभी हिंदू व्रत
-          </h2>
-          <div className="bz-intro bz-vrat text-sm leading-[1.5] text-black md:text-base" dangerouslySetInnerHTML={{ __html: INTRO }} />
-          <div className="flex justify-center pb-2 pt-1">
-            <Image
-              src="/images/site/vrat-katha-illustration.webp"
-              alt="vrat katha"
-              width={512}
-              height={341}
-              sizes="(min-width: 1024px) 512px, 100vw"
-              priority
-              className="h-auto w-full max-w-[512px]"
-            />
+    <main id="main" className="flex-1 bg-hz-page font-hz-text text-hz-ink">
+      <section className="bg-bz-brown text-hz-page">
+        <Container className="flex flex-wrap items-end justify-between gap-6 py-7 md:py-12">
+          <div className="flex min-w-0 flex-[2_1_420px] flex-col gap-2.5">
+            <nav aria-label="ब्रेडक्रम्ब" className="flex flex-wrap gap-2 text-sm text-[#E7D6B8]">
+              <Link href="/" className="hover:underline">
+                होम
+              </Link>
+              <span aria-hidden>/</span>
+              <span>व्रत कथा</span>
+            </nav>
+            <h1 className="m-0 font-hz-display text-4xl font-normal leading-[1.2] text-white md:text-[52px]">व्रत कथा</h1>
+            <p className="m-0 max-w-[620px] text-lg leading-[1.65] text-[#F3E7D3]">सभी हिंदू व्रत कथाएँ, पूजा विधि और महत्व।</p>
           </div>
-          <section aria-labelledby="fark-title">
-            <h2 id="fark-title" className="pb-4 pt-4 font-body text-xl font-semibold leading-[1.5] text-bz-brown md:text-2xl">
-              व्रत और उपवास में क्या फर्क होता है?
-            </h2>
-            <div className="bz-vrat">
-              <IntroToggle intro={DIFF_INTRO} more={DIFF_MORE} />
+          <Suspense fallback={<VratSearch items={[]} disabled />}>
+            <VratSearchLoader />
+          </Suspense>
+        </Container>
+      </section>
+
+      <div className="pt-6 md:pt-10">
+        <Suspense
+          fallback={
+            <Container>
+              <div aria-hidden className="h-[420px] rounded-[20px] border border-hz-rule bg-hz-band md:h-[360px]" />
+            </Container>
+          }
+        >
+          <PanchangBand showAllLink={false} />
+        </Suspense>
+      </div>
+
+      <Suspense
+        fallback={
+          <Container className="py-8 md:py-14">
+            <div aria-hidden className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
+              {Array.from({ length: 6 }).map((_, i) => (
+                <Skeleton key={i} className="h-[260px] rounded-2xl" />
+              ))}
             </div>
-          </section>
-          <VratTypeCards />
-        </div>
-        <Sidebar />
-      </Container>
-      <DeityGrid />
+          </Container>
+        }
+      >
+        <VratCategories />
+      </Suspense>
+
+      <section className="border-t border-hz-rule">
+        <Container className={`flex flex-col gap-3.5 py-8 md:py-14 ${prose}`}>
+          <h2 className={sectionTitle}>सभी व्रत कथाएँ हिंदी में</h2>
+          <div className="bz-intro text-hz-ink" dangerouslySetInnerHTML={{ __html: INTRO }} />
+          <h2 className={`${sectionTitle} mt-4`}>व्रत और उपवास में क्या फर्क होता है?</h2>
+          <IntroToggle intro={DIFF_INTRO} more={DIFF_MORE} />
+        </Container>
+      </section>
+      <Newsletter />
     </main>
   );
 }

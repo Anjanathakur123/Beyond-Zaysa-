@@ -20,12 +20,26 @@
   --shadow-bz-pill: 0 3px 6px 0 rgba(0, 0, 0, 0.22);
 
   --ease-out-strong: cubic-bezier(0.23, 1, 0.32, 1);
+
+  /* Home page redesign palette */
+  --color-hz-ink: #2b1a0e;
+  --color-hz-body: #4d3a2b;
+  --color-hz-caption: #6b5645;
+  --color-hz-link: #8a4b00;
+  --color-hz-page: #fffdf8;
+  --color-hz-band: #fef6e6;
+  --color-hz-rule: #eadfcb;
+  --color-hz-rule-strong: #e2d2b4;
+  --color-hz-gold-text: #fbd47a;
+  --color-hz-cream-text: #f3e7d3;
 }
 
 @theme inline {
   --font-heading: var(--font-avenue), var(--font-noto-deva), sans-serif;
   --font-body: var(--font-roboto), var(--font-noto-deva), sans-serif;
   --font-slab: var(--font-roboto-slab), var(--font-noto-deva), serif;
+  --font-hz-display: var(--font-tiro), Georgia, serif;
+  --font-hz-text: var(--font-mukta), system-ui, sans-serif;
 }
 
 @layer base {

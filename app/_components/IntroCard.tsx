@@ -1,0 +1,16 @@
+import { Container } from "./SectionHeading";
+import { IntroToggle } from "./IntroToggle";
+
+/** Cream "परिचय" card with the owner's intro copy (shared by the hub and listing pages). */
+export function IntroCard({ intro, more }: { intro: string; more: string }) {
+  return (
+    <Container className="pb-10 md:pb-16">
+      <section aria-labelledby="intro-title" className="rounded-[20px] border border-hz-rule bg-hz-band p-5 md:p-8">
+        <h2 id="intro-title" className="pb-3 font-hz-display text-[26px] font-normal text-bz-brown md:text-[32px]">
+          परिचय
+        </h2>
+        <IntroToggle intro={intro} more={more} />
+      </section>
+    </Container>
+  );
+}

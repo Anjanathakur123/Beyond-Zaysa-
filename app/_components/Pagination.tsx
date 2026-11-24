@@ -1,6 +1,6 @@
 import Link from "next/link";
 
-function pageList(current: number, total: number): (number | "gap")[] {
+export function pageList(current: number, total: number): (number | "gap")[] {
   const set = new Set<number>([1, total, current - 1, current, current + 1]);
   if (current <= 2) {
     set.add(2);

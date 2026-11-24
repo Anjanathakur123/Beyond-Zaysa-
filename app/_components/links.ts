@@ -5,8 +5,6 @@ export const LINKS = {
   home: "/",
   /** Local route (not on the WordPress site). */
   explore: "/explore",
-  latestPosts: `${SITE}/explore/latest-posts/`,
-  mostPopular: `${SITE}/explore/most-popular/`,
   stories: "/web-stories",
   /** Local route. */
   news: "/news",

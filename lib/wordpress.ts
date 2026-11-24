@@ -32,7 +32,7 @@ export type FullPost = Post & {
   hero: string | null;
 };
 
-export type PostsPage = { posts: Post[]; totalPages: number };
+export type PostsPage = { posts: Post[]; totalPages: number; total: number };
 
 export type WebStory = {
   id: number;
@@ -121,12 +121,14 @@ async function fetchJson<T>(url: string): Promise<T> {
   return (await res.json()) as T;
 }
 
-async function fetchJsonWithPages<T>(url: string): Promise<{ data: T; totalPages: number }> {
+async function fetchJsonWithPages<T>(url: string): Promise<{ data: T; totalPages: number; total: number }> {
   const res = await fetch(url, { signal: AbortSignal.timeout(15000) });
   // WP answers 400 (rest_post_invalid_page_number) for pages past the end; treat as an empty page.
-  if (res.status === 400) return { data: [] as unknown as T, totalPages: 0 };
+  if (res.status === 400) return { data: [] as unknown as T, totalPages: 0, total: 0 };
   if (!res.ok) throw new Error(`Request failed (${res.status}) for ${new URL(url).pathname}`);
-  return { data: (await res.json()) as T, totalPages: Number(res.headers.get("x-wp-totalpages") ?? "1") || 1 };
+  return { data: (await res.json()) as T, totalPages: Number(res.headers.get("x-wp-totalpages") ?? "1") || 1,
+    total: Number(res.headers.get("x-wp-total") ?? "0") || 0,
+  };
 }
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -149,7 +151,8 @@ function normalizePost(raw: any): Post {
   const cat = raw?._embedded?.["wp:term"]?.[0]?.[0];
   return {
     id: raw.id,
-    title: decodeEntities(String(raw.title?.rendered ?? "")).trim(),
+    // Some WordPress titles end with the site name ("… | Beyond Zasya"); cards never show it.
+    title: decodeEntities(String(raw.title?.rendered ?? "")).trim().replace(/\s*\|\s*Beyond\s*Zasya\s*$/i, ""),
     excerpt: cleanExcerpt(String(raw.excerpt?.rendered ?? "")),
     link: raw.link,
     date: raw.date,
@@ -179,8 +182,8 @@ export async function getPostsPage(categoryIds: number[], page: number, perPage:
   cacheLife({ stale: 300, revalidate: 900, expire: 86400 });
   cacheTag("wordpress-posts");
   const url = `${apiBase()}/posts?_embed=wp:featuredmedia,wp:term&per_page=${perPage}&page=${page}&categories=${categoryIds.join(",")}`;
-  const { data, totalPages } = await fetchJsonWithPages<unknown[]>(url);
-  return { posts: data.map(normalizePost), totalPages };
+  const { data, totalPages, total } = await fetchJsonWithPages<unknown[]>(url);
+  return { posts: data.map(normalizePost), totalPages, total };
 }
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -270,8 +273,8 @@ export async function getVratPage(categoryId: number, page: number, perPage: num
   cacheLife({ stale: 300, revalidate: 900, expire: 86400 });
   cacheTag("wordpress-vrat-katha");
   const url = `${apiBase()}/vrat-katha?_embed=wp:featuredmedia&per_page=${perPage}&page=${page}&categories=${categoryId}`;
-  const { data, totalPages } = await fetchJsonWithPages<unknown[]>(url);
-  return { posts: data.map(normalizePost), totalPages };
+  const { data, totalPages, total } = await fetchJsonWithPages<unknown[]>(url);
+  return { posts: data.map(normalizePost), totalPages, total };
 }
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
