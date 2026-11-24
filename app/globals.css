@@ -412,15 +412,6 @@
   text-decoration: underline;
 }
 
-/* About page copy. */
-.bz-about a {
-  color: #cc3366;
-  text-decoration: none;
-}
-.bz-about a:hover {
-  text-decoration: underline;
-}
-
 /* Google Translate website element: hide its UI and the layout side effects it injects. */
 .goog-te-banner-frame,
 iframe.skiptranslate,

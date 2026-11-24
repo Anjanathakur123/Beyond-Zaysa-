@@ -241,14 +241,14 @@ function PanchangTile({
 }
 
 /** Compact "today" card for category pages: moon, date and the four tiles. Renders nothing without a tithi. */
-export async function PanchangCompact() {
+export async function PanchangCompact({ aside = false }: { aside?: boolean } = {}) {
   await connection();
   const tithi = await getTodayTithi(todayIst());
   if (!tithi) return null;
   return (
     <section
       aria-labelledby="panchang-compact-title"
-      className="mb-3 flex flex-col gap-3.5 rounded-[20px] border border-hz-rule bg-hz-band p-4 md:p-5"
+      className={`${aside ? "mb-[18px]" : "mb-3"} flex flex-col gap-3.5 rounded-[20px] border border-hz-rule bg-hz-band p-4 md:p-5`}
     >
       <div className="flex items-center gap-3">
         <MoonDisc percent={tithi.moon.percent} waxing={tithi.moon.waxing} size={44} />
@@ -259,7 +259,7 @@ export async function PanchangCompact() {
           <span className="text-sm text-hz-body">{tithi.dateLine}</span>
         </div>
       </div>
-      <div className="grid grid-cols-2 gap-2.5 md:grid-cols-4">
+      <div className={`grid grid-cols-2 gap-2.5 ${aside ? "" : "md:grid-cols-4"}`}>
         <PanchangTile size="sm" name="तिथि" value={tithi.title} sub={tithi.tithiUntil ? `${tithi.tithiUntil} तक` : undefined} display />
         {tithi.nakshatraName && (
           <PanchangTile
@@ -273,6 +273,11 @@ export async function PanchangCompact() {
         {tithi.sunrise && <PanchangTile size="sm" name="सूर्योदय" value={tithi.sunrise} />}
         {tithi.sunset && <PanchangTile size="sm" name="सूर्यास्त" value={tithi.sunset} />}
       </div>
+      {aside && (
+        <Link href={LINKS.vratKatha} className="pt-2.5 text-[15px] font-semibold text-hz-link hover:underline">
+          आगामी व्रत कथाएँ देखें
+        </Link>
+      )}
     </section>
   );
 }

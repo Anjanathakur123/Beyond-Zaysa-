@@ -61,7 +61,8 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       lang="hi"
       className={`${avenue.variable} ${roboto.variable} ${robotoSlab.variable} ${notoDeva.variable} ${tiro.variable} ${mukta.variable} antialiased`}
     >
-      <body className="flex min-h-screen flex-col"><UtilityBar />
+      {/* Extensions (e.g. ColorZilla's cz-shortcut-listen) add attributes to <body> before hydration. Only this element's own attributes are exempt. */}
+      <body className="flex min-h-screen flex-col" suppressHydrationWarning><UtilityBar />
         <Header />
         {children}
         <Footer />

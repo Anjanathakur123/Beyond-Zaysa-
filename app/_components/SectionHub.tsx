@@ -15,6 +15,7 @@ import { Skeleton } from "./Skeletons";
 import { categoryLabel } from "./home/HomeSections";
 import { ArticleCard, Thumb, cleanTitle, lift } from "./ArticleCard";
 import { CHILD_ORDER, SUB_NAME } from "@/lib/category-names";
+import { Newsletter } from "./Newsletter";
 
 const SUB_DESC: Record<string, string> = {
   temples: "हिमाचल और देश भर के मंदिरों का इतिहास, कथा और यात्रा गाइड।",
@@ -205,6 +206,7 @@ export function SectionHub({ route }: { route: CategoryRoute }) {
       <Suspense fallback={<VideoBandSkeleton />}>
         <VideoBand />
       </Suspense>
+      <Newsletter />
     </main>
   );
 }

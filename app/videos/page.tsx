@@ -1,13 +1,13 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { notFound } from "next/navigation";
-import { getLatestVideos } from "@/lib/youtube";
+import { getAllVideos } from "@/lib/youtube";
 import { safe } from "@/lib/safe";
 import { Container } from "../_components/SectionHeading";
-import { Sidebar } from "../_components/Sidebar";
 import { Skeleton } from "../_components/Skeletons";
 import { VideoBrowser } from "../_components/VideoBrowser";
-import { VideoPlayer } from "../_components/VideoPlayer";
+import { VideosHeader } from "../_components/VideosHeader";
+import { Newsletter } from "../_components/Newsletter";
 
 export const metadata: Metadata = {
   title: "Videos - BeyondZasya",
@@ -16,54 +16,78 @@ export const metadata: Metadata = {
 };
 
 const PER_PAGE = 6;
-/** The channel RSS feed only ever lists the latest 15 uploads. */
-const FEED_LIMIT = 15;
 
-async function FeaturedVideo() {
-  const videos = await safe(getLatestVideos(1), []);
-  const latest = videos[0];
-  if (!latest) return null;
+const headerCls = "bg-[#3A2414] text-hz-cream-text";
+const headerContainerCls = "flex flex-col gap-6 pb-8 pt-6 md:pb-12 md:pt-10";
+const gridContainerCls = "flex flex-col gap-8 pb-10 pt-8 md:pb-16 md:pt-12";
+
+function VideosSkeleton() {
   return (
-    <section aria-label="Latest video" className="relative h-[219px] w-full bg-black md:h-[415px]">
-      <VideoPlayer id={latest.id} title={latest.title} variant="hero" priority />
-    </section>
+    <>
+      <section className={headerCls}>
+        <Container className={headerContainerCls}>
+          <div className="flex flex-wrap items-end justify-between gap-4">
+            <VideosHeader />
+            <Skeleton className="h-12 max-w-[360px] flex-[1_1_260px] rounded-xl bg-white/10" />
+          </div>
+          <div className="flex flex-wrap items-center gap-8" aria-hidden>
+            <Skeleton className="aspect-video min-w-0 flex-[3_1_440px] rounded-xl bg-white/10" />
+            <div className="flex min-w-0 flex-[2_1_300px] flex-col gap-3">
+              <Skeleton className="h-4 w-24 bg-white/10" />
+              <Skeleton className="h-8 w-full bg-white/10" />
+              <Skeleton className="h-8 w-2/3 bg-white/10" />
+              <Skeleton className="h-5 w-32 bg-white/10" />
+            </div>
+          </div>
+        </Container>
+      </section>
+      <Container className={gridContainerCls}>
+        <div
+          className="grid grid-cols-[repeat(auto-fill,minmax(min(320px,100%),1fr))] gap-x-8 gap-y-9"
+          aria-hidden
+        >
+          {Array.from({ length: PER_PAGE }).map((_, i) => (
+            <div key={i} className="flex flex-col gap-2.5">
+              <Skeleton className="aspect-video rounded-xl bg-hz-band" />
+              <Skeleton className="h-6 w-4/5 bg-hz-band" />
+            </div>
+          ))}
+        </div>
+      </Container>
+    </>
   );
 }
 
-async function VideoList({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+async function VideosContent({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const sp = await searchParams;
   const raw = Array.isArray(sp.page) ? sp.page[0] : sp.page;
   const page = Math.max(1, Math.min(500, Number.parseInt(raw ?? "1", 10) || 1));
-  const videos = await safe(getLatestVideos(FEED_LIMIT), []);
-  if (videos.length === 0) return <p className="py-8 text-bz-muted">अभी वीडियो लोड नहीं हो सके। कृपया थोड़ी देर बाद फिर कोशिश करें।</p>;
-  if (page > Math.ceil(videos.length / PER_PAGE)) notFound();
+  const videos = await safe(getAllVideos(), []);
+  if (videos.length === 0) {
+    return (
+      <>
+        <section className={headerCls}>
+          <Container className={headerContainerCls}>
+            <VideosHeader />
+          </Container>
+        </section>
+        <Container className={gridContainerCls}>
+          <p className="py-8 text-hz-body">अभी वीडियो लोड नहीं हो सके। कृपया थोड़ी देर बाद फिर कोशिश करें।</p>
+        </Container>
+      </>
+    );
+  }
+  if (page > Math.max(1, Math.ceil((videos.length - 1) / PER_PAGE))) notFound();
   return <VideoBrowser videos={videos} page={page} perPage={PER_PAGE} />;
 }
 
 export default function VideosPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   return (
-    <main id="main" className="flex-1 bg-white">
-      <Suspense fallback={<Skeleton className="h-[219px] w-full rounded-none md:h-[415px]" />}>
-        <FeaturedVideo />
+    <main id="main" className="flex-1 bg-hz-page font-hz-text text-hz-ink">
+      <Suspense fallback={<VideosSkeleton />}>
+        <VideosContent searchParams={searchParams} />
       </Suspense>
-      <Container className="grid grid-cols-[minmax(0,1fr)] gap-[30px] py-8 lg:grid-cols-[minmax(0,1fr)_29.3%] lg:py-10">
-        <Suspense
-          fallback={
-            <div className="flex flex-col gap-4" aria-hidden>
-              <Skeleton className="h-10 w-40" />
-              <Skeleton className="h-12 max-w-[399px] rounded-[27px]" />
-              <div className="grid gap-[30px] sm:grid-cols-2">
-                {Array.from({ length: 4 }).map((_, i) => (
-                  <Skeleton key={i} className="aspect-[3/2] rounded-xl" />
-                ))}
-              </div>
-            </div>
-          }
-        >
-          <VideoList searchParams={searchParams} />
-        </Suspense>
-        <Sidebar variant="videos" />
-      </Container>
+      <Newsletter />
     </main>
   );
 }

@@ -1,4 +1,4 @@
-import { getVratPage } from "@/lib/wordpress";
+import { getVratByIds, getVratPage } from "@/lib/wordpress";
 import type { Post } from "@/lib/wordpress";
 import { VRAT_ROUTES } from "@/lib/routes";
 import type { VratRoute } from "@/lib/routes";
@@ -47,12 +47,30 @@ export const VRAT_WEEKDAYS = [
 
 export type VratCategoryData = { route: VratRoute; posts: Post[]; total: number };
 
-/** Every vrat katha per category (WordPress caps a page at 100). Calls are cached inside lib/wordpress. */
+/** Vrat kathas that have no WordPress category (so the category query misses them), by category path. */
+const VRAT_EXTRA_IDS: Record<string, number[]> = {
+  // "रविवार व्रत कथा" (ravivar-vratkatha) is published without a category.
+  "weekly-vrat-katha": [16813],
+};
+
+/** A category's kathas (WordPress caps a page at 100) plus its known uncategorized extras. Null if the category fetch fails. */
+export async function getVratCategoryPosts(route: VratRoute): Promise<{ posts: Post[]; total: number } | null> {
+  const [page, extras] = await Promise.all([
+    safe(getVratPage(route.id, 1, 100), null),
+    safe(getVratByIds(VRAT_EXTRA_IDS[route.path] ?? []), [] as Post[]),
+  ]);
+  if (!page) return null;
+  const seen = new Set(page.posts.map((p) => p.id));
+  const added = extras.filter((p) => !seen.has(p.id));
+  return { posts: [...page.posts, ...added], total: page.total + added.length };
+}
+
+/** Every vrat katha per category. Calls are cached inside lib/wordpress. */
 export async function getAllVratKathas(): Promise<VratCategoryData[]> {
   const routes = VRAT_HUB_ORDER.map((p) => VRAT_ROUTES[p]);
   return Promise.all(
     routes.map(async (route) => {
-      const page = await safe(getVratPage(route.id, 1, 100), null);
+      const page = await getVratCategoryPosts(route);
       return { route, posts: page?.posts ?? [], total: page?.total ?? 0 };
     }),
   );

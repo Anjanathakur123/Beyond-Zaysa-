@@ -9,49 +9,12 @@ import { safe } from "@/lib/safe";
 import { getPostsPage, stripTags } from "@/lib/wordpress";
 import { ArticleCard } from "./ArticleCard";
 import { IntroCard } from "./IntroCard";
-import { pageList } from "./Pagination";
+import { PagePills } from "./Pagination";
 import { Container } from "./SectionHeading";
 import { Skeleton } from "./Skeletons";
+import { Newsletter } from "./Newsletter";
 
 const PER_PAGE = 9;
-
-const pill =
-  "flex items-center justify-center rounded-xl text-base active:scale-[0.97] motion-safe:transition-[scale,background-color,color] motion-safe:duration-150 motion-safe:ease-out-strong";
-const pillLink = `${pill} border border-[#C9B691] font-semibold text-hz-ink hover:bg-hz-band`;
-
-function PagePills({ route, current, total }: { route: CategoryRoute; current: number; total: number }) {
-  if (total <= 1) return null;
-  const href = (n: number) => (n <= 1 ? `/${route.path}` : `/${route.path}?page=${n}`);
-  return (
-    <nav aria-label="पेज" className="flex flex-wrap items-center justify-center gap-2 pt-2">
-      {current > 1 && (
-        <Link href={href(current - 1)} rel="prev" className={`${pillLink} h-11 px-[18px]`}>
-          पिछला
-        </Link>
-      )}
-      {pageList(current, total).map((p, i) =>
-        p === "gap" ? (
-          <span key={`gap-${i}`} aria-hidden className="flex size-11 items-center justify-center text-base text-hz-caption">
-            …
-          </span>
-        ) : p === current ? (
-          <span key={p} aria-current="page" className={`${pill} size-11 bg-bz-brown font-bold text-hz-page`}>
-            {p}
-          </span>
-        ) : (
-          <Link key={p} href={href(p)} aria-label={`पेज ${p}`} className={`${pillLink} size-11`}>
-            {p}
-          </Link>
-        ),
-      )}
-      {current < total && (
-        <Link href={href(current + 1)} rel="next" className={`${pillLink} h-11 px-[18px]`}>
-          अगला
-        </Link>
-      )}
-    </nav>
-  );
-}
 
 const tabBase = "flex min-h-11 shrink-0 items-center border-b-[3px] px-0.5 py-3 text-[17px] motion-safe:transition-colors motion-safe:duration-150 motion-safe:ease-out-strong";
 
@@ -108,7 +71,7 @@ async function Listing({
               <ArticleCard key={p.id} post={p} priority={i < 3} excerpt showCategory={false} />
             ))}
           </div>
-          <PagePills route={route} current={page} total={result.totalPages} />
+          <PagePills basePath={`/${route.path}`} current={page} total={result.totalPages} />
         </>
       )}
     </>
@@ -167,6 +130,7 @@ export function CategoryListing({
         </Suspense>
       </Container>
       <IntroCard intro={copy.intro} more={copy.more} />
+      <Newsletter />
     </main>
   );
 }

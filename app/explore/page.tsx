@@ -10,6 +10,7 @@ import { toSitePath } from "@/lib/routes";
 import { safe } from "@/lib/safe";
 import { Container } from "../_components/SectionHeading";
 import { categoryLabel } from "../_components/home/HomeSections";
+import { Newsletter } from "../_components/Newsletter";
 
 export const metadata: Metadata = {
   title: "Explore - BeyondZasya",
@@ -241,6 +242,7 @@ export default function ExplorePage({ searchParams }: { searchParams: SearchPara
       <Suspense fallback={<ResultsSkeleton />}>
         <ExploreResults searchParams={searchParams} />
       </Suspense>
+      <Newsletter />
     </main>
   );
 }

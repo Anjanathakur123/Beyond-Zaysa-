@@ -5,11 +5,10 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getWebStoriesPage } from "@/lib/wordpress";
 import { safe } from "@/lib/safe";
-import { FacebookIcon, LinkedInIcon, LinkIcon, TwitterIcon } from "../_components/icons";
-import { PageHero } from "../_components/PageHero";
-import { Pagination } from "../_components/Pagination";
+import { PagePills } from "../_components/Pagination";
 import { Container } from "../_components/SectionHeading";
 import { Skeleton } from "../_components/Skeletons";
+import { Newsletter } from "../_components/Newsletter";
 
 export const metadata: Metadata = {
   title: "Discover Trending Web Stories | Indian Temples, Festivals & Hindu Mythology - BeyondZasya",
@@ -18,25 +17,16 @@ export const metadata: Metadata = {
   alternates: { canonical: "/web-stories" },
 };
 
-const PER_PAGE = 8;
-/** Publish date/time of the live "Web Stories" page, shown in its hero. */
-const PAGE_DATE = "2025-09-09T09:42:00";
+const PER_PAGE = 10;
 
-const share =
-  "flex size-12 items-center justify-center rounded-full text-black hover:text-bz-saffron active:scale-[0.97] motion-safe:transition-[scale,color] motion-safe:duration-150 motion-safe:ease-out-strong";
-
-const SHARE_LINKS = [
-  { label: "Link", href: "https://beyondzasya.com/", Icon: LinkIcon },
-  { label: "LinkedIn", href: "https://in.linkedin.com/company/zasya-solutions", Icon: LinkedInIcon },
-  { label: "Twitter", href: "https://x.com/zasyasolutions", Icon: TwitterIcon },
-  { label: "Facebook", href: "https://www.facebook.com/zasyasolutions", Icon: FacebookIcon },
-];
+const gridCls =
+  "grid grid-cols-[repeat(auto-fill,minmax(min(150px,100%),1fr))] gap-3 md:grid-cols-[repeat(auto-fill,minmax(200px,1fr))] md:gap-5";
 
 function StoriesSkeleton() {
   return (
-    <div className="grid grid-cols-2 gap-5 lg:grid-cols-4" aria-hidden>
+    <div className={gridCls} aria-hidden>
       {Array.from({ length: PER_PAGE }).map((_, i) => (
-        <Skeleton key={i} className="aspect-[1/1.32] rounded-xl" />
+        <Skeleton key={i} className="aspect-[9/16] rounded-2xl bg-hz-band" />
       ))}
     </div>
   );
@@ -47,36 +37,40 @@ async function StoriesGrid({ searchParams }: { searchParams: Promise<Record<stri
   const raw = Array.isArray(sp.page) ? sp.page[0] : sp.page;
   const page = Math.max(1, Math.min(500, Number.parseInt(raw ?? "1", 10) || 1));
   const result = await safe(getWebStoriesPage(page, PER_PAGE), null);
-  if (!result) return <p className="py-8 text-bz-muted">अभी वेब स्टोरीज़ लोड नहीं हो सकीं। कृपया थोड़ी देर बाद फिर कोशिश करें।</p>;
+  if (!result) return <p className="py-8 text-hz-body">अभी वेब स्टोरीज़ लोड नहीं हो सकीं। कृपया थोड़ी देर बाद फिर कोशिश करें।</p>;
   if (result.stories.length === 0) {
     if (page > 1) notFound();
-    return <p className="py-8 text-bz-muted">अभी कोई वेब स्टोरी उपलब्ध नहीं।</p>;
+    return <p className="py-8 text-hz-body">अभी कोई वेब स्टोरी उपलब्ध नहीं।</p>;
   }
   return (
     <>
-      <ul className="grid grid-cols-2 gap-5 lg:grid-cols-4">
+      <ul className={gridCls}>
         {result.stories.map((s) => (
           <li key={s.id}>
             {/* Web stories are AMP pages that live on WordPress, so this is a plain (same-tab) link. */}
             <a
               href={s.link}
-              aria-label={s.title}
-              className="group relative block aspect-[1/1.32] overflow-hidden rounded-xl bg-bz-surface-2 shadow-bz-gold active:scale-[0.97] motion-safe:transition-[scale] motion-safe:duration-150 motion-safe:ease-out-strong"
+              className="group relative block overflow-hidden rounded-2xl bg-hz-band active:scale-[0.97] motion-safe:transition-[scale] motion-safe:duration-150 motion-safe:ease-out-strong"
             >
-              {s.poster && (
-                <Image
-                  src={s.poster.url}
-                  alt=""
-                  fill
-                  sizes="(min-width: 1024px) 300px, 50vw"
-                  className="object-cover motion-safe:transition-transform motion-safe:duration-300 motion-safe:ease-out-strong group-hover:scale-[1.03]"
-                />
-              )}
+              <div className="relative aspect-[9/16]">
+                {s.poster && (
+                  <Image
+                    src={s.poster.url}
+                    alt=""
+                    fill
+                    sizes="(min-width: 768px) 240px, 50vw"
+                    className="object-cover motion-safe:transition-transform motion-safe:duration-300 motion-safe:ease-out-strong group-hover:scale-[1.03]"
+                  />
+                )}
+              </div>
+              <span className="absolute inset-x-0 bottom-0 line-clamp-3 bg-linear-to-t from-[rgba(27,15,6,0.92)] to-[rgba(27,15,6,0)] px-3 pb-3 pt-12 text-base font-semibold leading-[1.35] text-white">
+                {s.title}
+              </span>
             </a>
           </li>
         ))}
       </ul>
-      <Pagination basePath="/web-stories" current={page} total={result.totalPages} />
+      <PagePills basePath="/web-stories" current={page} total={result.totalPages} />
     </>
   );
 }
@@ -87,42 +81,28 @@ export default function WebStoriesPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   return (
-    <main id="main" className="flex-1 bg-white">
-      <PageHero
-        image="/images/heroes/web-stories.webp"
-        overlay="none"
-        title="वेब स्टोरीज"
-        date={PAGE_DATE}
-      />
-      <Container className="py-6">
-        <div className="rounded-xl bg-white p-4 shadow-bz-gold md:p-6">
-          <div className="flex items-center justify-between gap-4 pb-4">
-            <nav aria-label="Breadcrumb" className="text-sm leading-normal text-[#cc3366]">
-              <ol className="flex flex-wrap items-center gap-x-1.5">
-                <li>
-                  <Link href="/" className="hover:underline">
-                    Home
-                  </Link>
-                </li>
-                <li aria-hidden>-</li>
-                <li aria-current="page">Web Stories</li>
-              </ol>
-            </nav>
-            <ul className="flex shrink-0 items-center gap-1">
-              {SHARE_LINKS.map(({ label, href, Icon }) => (
-                <li key={label}>
-                  <a href={href} target="_blank" rel="noopener" aria-label={label} className={share}>
-                    <Icon className="size-6" />
-                  </a>
-                </li>
-              ))}
-            </ul>
-          </div>
-          <Suspense fallback={<StoriesSkeleton />}>
-            <StoriesGrid searchParams={searchParams} />
-          </Suspense>
-        </div>
+    <main id="main" className="flex-1 bg-hz-page font-hz-text text-hz-ink">
+      <section className="border-b border-hz-rule bg-hz-band">
+        <Container className="flex flex-col gap-2.5 py-6 md:py-10">
+          <nav aria-label="ब्रेडक्रम्ब" className="flex flex-wrap gap-2 text-sm text-hz-caption">
+            <Link href="/" className="text-hz-caption">
+              होम
+            </Link>
+            <span aria-hidden>/</span>
+            <span>वेब स्टोरी</span>
+          </nav>
+          <h1 className="m-0 font-hz-display text-[32px] font-normal leading-[1.2] text-bz-brown md:text-[44px]">वेब स्टोरीज़</h1>
+          <p className="m-0 max-w-[680px] text-[17px] leading-[1.65] text-hz-body">
+            मंदिर, त्योहार और माइथोलॉजी, एक मिनट की तस्वीरों वाली कहानियों में। टैप करें और आगे बढ़ते जाएँ।
+          </p>
+        </Container>
+      </section>
+      <Container className="flex flex-col gap-8 pb-10 pt-6 md:pb-16 md:pt-10">
+        <Suspense fallback={<StoriesSkeleton />}>
+          <StoriesGrid searchParams={searchParams} />
+        </Suspense>
       </Container>
+      <Newsletter />
     </main>
   );
 }

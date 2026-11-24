@@ -28,6 +28,15 @@ import { NewsArchive } from "../_components/NewsArchive";
 import { VratArchive } from "../_components/VratArchive";
 import { PageHero } from "../_components/PageHero";
 import { Container } from "../_components/SectionHeading";
+import { Newsletter } from "../_components/Newsletter";
+
+/**
+ * Every catch-all path depends on `params`: even which page renders (article, archive, vrat, 404) is decided from
+ * the URL, so there's no URL-independent shell to show. Blocking here also keeps unknown paths a real HTTP 404
+ * (notFound() inside a streamed Suspense boundary would answer 200). Known paths are prerendered via
+ * generateStaticParams.
+ */
+export const instant = false;
 
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 
@@ -179,6 +188,7 @@ export default async function Page({
           <Container className="py-10">
             <ArticleBody html={resolved.post.content} />
           </Container>
+          <Newsletter />
         </main>
       );
   }

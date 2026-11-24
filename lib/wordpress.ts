@@ -73,7 +73,7 @@ function apiBase(): string {
 }
 
 /** wp-json root, e.g. https://beyondzasya.com/wp-json (the base minus the trailing /wp/v2). */
-function wpJsonRoot(): string {
+export function wpJsonRoot(): string {
   return apiBase().replace(/\/wp\/v2$/, "");
 }
 
@@ -277,6 +277,16 @@ export async function getVratPage(categoryId: number, page: number, perPage: num
   return { posts: data.map(normalizePost), totalPages, total };
 }
 
+/** `vrat-katha` items by id (for posts that have no category). */
+export async function getVratByIds(ids: number[]): Promise<Post[]> {
+  "use cache";
+  cacheLife({ stale: 300, revalidate: 900, expire: 86400 });
+  cacheTag("wordpress-vrat-katha");
+  if (ids.length === 0) return [];
+  const data = await fetchJson<unknown[]>(`${apiBase()}/vrat-katha?_embed=wp:featuredmedia&include=${ids.join(",")}&per_page=${ids.length}`);
+  return data.map(normalizePost);
+}
+
 /* eslint-disable @typescript-eslint/no-explicit-any */
 function normalizeStory(s: any): WebStory {
   return {
@@ -310,3 +320,16 @@ export async function getWebStories(perPage: number): Promise<WebStory[]> {
   return data.map(normalizeStory);
 }
 
+
+export type WpAuthor = { id: number; name: string; slug: string };
+
+/** Public WordPress authors (the site account "admin" is excluded). */
+export async function getAuthors(): Promise<WpAuthor[]> {
+  "use cache";
+  cacheLife({ stale: 3600, revalidate: 86400, expire: 604800 });
+  cacheTag("wordpress-users");
+  const data = await fetchJson<WpAuthor[]>(`${apiBase()}/users?per_page=50&_fields=id,name,slug`);
+  return data
+    .filter((u) => u.slug !== "admin" && u.name.trim())
+    .map((u) => ({ id: u.id, name: decodeEntities(u.name).trim(), slug: u.slug }));
+}

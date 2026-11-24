@@ -62,3 +62,42 @@ export function Pagination({ basePath, current, total }: { basePath: string; cur
     </nav>
   );
 }
+
+const pill =
+  "flex items-center justify-center rounded-xl text-base active:scale-[0.97] motion-safe:transition-[scale,background-color,color] motion-safe:duration-150 motion-safe:ease-out-strong";
+const pillLink = `${pill} border border-[#C9B691] font-semibold text-hz-ink hover:bg-hz-band`;
+
+/** Redesigned pill pagination (Prev / numbers / Next) used by the new-design listings. Links use `?page=N`. */
+export function PagePills({ basePath, current, total }: { basePath: string; current: number; total: number }) {
+  if (total <= 1) return null;
+  const href = (n: number) => (n <= 1 ? basePath : `${basePath}?page=${n}`);
+  return (
+    <nav aria-label="पेज" className="flex flex-wrap items-center justify-center gap-2 pt-2">
+      {current > 1 && (
+        <Link href={href(current - 1)} rel="prev" className={`${pillLink} h-11 px-[18px]`}>
+          पिछला
+        </Link>
+      )}
+      {pageList(current, total).map((p, i) =>
+        p === "gap" ? (
+          <span key={`gap-${i}`} aria-hidden className="flex size-11 items-center justify-center text-base text-hz-caption">
+            …
+          </span>
+        ) : p === current ? (
+          <span key={p} aria-current="page" className={`${pill} size-11 bg-bz-brown font-bold text-hz-page`}>
+            {p}
+          </span>
+        ) : (
+          <Link key={p} href={href(p)} aria-label={`पेज ${p}`} className={`${pillLink} size-11`}>
+            {p}
+          </Link>
+        ),
+      )}
+      {current < total && (
+        <Link href={href(current + 1)} rel="next" className={`${pillLink} h-11 px-[18px]`}>
+          अगला
+        </Link>
+      )}
+    </nav>
+  );
+}

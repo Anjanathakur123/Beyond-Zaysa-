@@ -1,14 +1,13 @@
 import { Suspense } from "react";
-import Image from "next/image";
 import Link from "next/link";
 import { connection } from "next/server";
-import { getVratPage, stripTags } from "@/lib/wordpress";
+import { stripTags } from "@/lib/wordpress";
 import type { Post } from "@/lib/wordpress";
 import { safe } from "@/lib/safe";
 import { toSitePath } from "@/lib/routes";
 import type { VratRoute } from "@/lib/routes";
 import { todayIst } from "@/lib/smriti";
-import { cleanVratTitle, VRAT_TAB_ORDER, VRAT_WEEKDAYS } from "@/lib/vrat";
+import { cleanVratTitle, getVratCategoryPosts, VRAT_TAB_ORDER, VRAT_WEEKDAYS } from "@/lib/vrat";
 import { ChevronRight } from "./icons";
 import { Container } from "./SectionHeading";
 import { Skeleton } from "./Skeletons";
@@ -37,7 +36,7 @@ async function VratList({ route }: { route: VratRoute }) {
     await connection();
     today = istWeekday(todayIst());
   }
-  const result = await safe(getVratPage(route.id, 1, 100), null);
+  const result = await safe(getVratCategoryPosts(route), null);
   if (!result) return <p className="py-8 text-hz-body">अभी व्रत कथाएँ लोड नहीं हो सकीं। कृपया थोड़ी देर बाद फिर कोशिश करें।</p>;
   if (result.posts.length === 0) return <p className="py-8 text-hz-body">इस श्रेणी में अभी कोई व्रत कथा उपलब्ध नहीं।</p>;
 
@@ -61,13 +60,9 @@ async function VratList({ route }: { route: VratRoute }) {
               href={toSitePath(post.link)}
               className={`group flex min-h-[72px] items-center gap-4 px-3.5 py-4 hover:bg-hz-band active:scale-[0.99] motion-safe:transition-[background-color,scale] motion-safe:duration-150 motion-safe:ease-out-strong md:px-6 ${i > 0 ? "border-t border-hz-rule" : ""} ${isToday ? "bg-hz-band" : ""}`}
             >
-              <span className="flex flex-[0_0_84px] md:flex-[0_0_130px]">
+              <span className={`flex ${weekly ? "flex-[0_0_84px] md:flex-[0_0_130px]" : "flex-[0_0_40px] md:flex-[0_0_56px]"}`}>
                 {weekly ? (
                   <span className={`${display} text-[22px] leading-snug text-bz-brown`}>{day >= 0 ? VRAT_WEEKDAYS[day].day : ""}</span>
-                ) : post.image ? (
-                  <span className="relative aspect-video w-full overflow-hidden rounded-lg bg-hz-band">
-                    <Image src={post.image.src} alt="" fill sizes="130px" className="object-cover" />
-                  </span>
                 ) : (
                   <span className={`${display} text-[22px] leading-snug text-hz-link`}>{order}</span>
                 )}
