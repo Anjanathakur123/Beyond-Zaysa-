@@ -1,6 +1,6 @@
-import { getVratByIds, getVratPage } from "@/lib/wordpress";
+import { getAllVratForSearch, getVratByIds, getVratPage } from "@/lib/wordpress";
 import type { Post } from "@/lib/wordpress";
-import { VRAT_ROUTES } from "@/lib/routes";
+import { toSitePath, VRAT_ROUTES } from "@/lib/routes";
 import type { VratRoute } from "@/lib/routes";
 import { safe } from "@/lib/safe";
 
@@ -76,5 +76,31 @@ export async function getAllVratKathas(): Promise<VratCategoryData[]> {
   );
 }
 
-/** WordPress titles sometimes carry the site name ("... | Beyond Zasya" / "| BeyondZasya"). */
-export const cleanVratTitle = (t: string) => t.replace(/\s*\|\s*Beyond\s*Zasya\s*$/i, "").trim();
+/** WordPress titles sometimes carry the site name ("... | Beyond Zasya" / "| BeyondZasya"), zero-width characters or doubled spaces. */
+export const cleanVratTitle = (t: string) =>
+  t
+    .replace(/[​-‍⁠﻿]/g, "")
+    .replace(/\s*\|\s*Beyond\s*Zasya\s*$/i, "")
+    .replace(/\s+/g, " ")
+    .trim();
+
+/** One entry of the vrat search: what is shown plus extra text that may match (slug, deity, excerpt). */
+export type VratSearchEntry = { title: string; href: string; slug: string; deity: string; excerpt: string };
+
+/** Every vrat katha on the site (not just the hub categories) as search entries. Empty if WordPress is down. */
+export async function getVratSearchEntries(): Promise<VratSearchEntry[]> {
+  const posts = await safe(getAllVratForSearch(), [] as Post[]);
+  const seen = new Set<string>();
+  const entries: VratSearchEntry[] = [];
+  for (const p of posts) {
+    const href = toSitePath(p.link);
+    const slug = new URL(p.link).pathname.split("/").filter(Boolean).pop() ?? "";
+    // The "/vrat-katha/" placeholder post is the hub itself, not a katha.
+    if (slug === "vrat-katha" || seen.has(href)) continue;
+    seen.add(href);
+    const title = cleanVratTitle(p.title);
+    const day = VRAT_WEEKDAYS.find((w) => w.match.some((m) => title.includes(m)));
+    entries.push({ title, href, slug: slug.replace(/-/g, " "), deity: day?.deity ?? "", excerpt: p.excerpt.slice(0, 300) });
+  }
+  return entries;
+}

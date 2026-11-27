@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import { rewriteInternalLinks, toSitePath } from "@/lib/routes";
-import { cleanVratTitle, getAllVratKathas, VRAT_HUB_LABELS } from "@/lib/vrat";
+import { cleanVratTitle, getAllVratKathas, getVratSearchEntries, VRAT_HUB_LABELS } from "@/lib/vrat";
 import { PanchangBand } from "../_components/home/HomeSections";
 import { VratSearch } from "../_components/VratSearch";
 import { Skeleton } from "../_components/Skeletons";
@@ -47,10 +47,7 @@ const prose =
   "[&_.bz-intro]:text-[18px]! [&_.bz-intro]:leading-[1.85]! [&_.bz-intro]:text-hz-ink! [&_a]:text-hz-link! [&_a]:underline [&_h2]:mb-2 [&_h2]:mt-5 [&_h2]:font-hz-display [&_h2]:text-[22px] [&_h2]:font-normal [&_h2]:leading-[1.35] [&_h2]:text-bz-brown";
 
 async function VratSearchLoader() {
-  const cats = await getAllVratKathas();
-  const seen = new Set<number>();
-  const items = cats.flatMap((c) => c.posts).filter((p) => !seen.has(p.id) && seen.add(p.id)).map((p) => ({ title: cleanVratTitle(p.title), href: toSitePath(p.link) }));
-  return <VratSearch items={items} />;
+  return <VratSearch items={await getVratSearchEntries()} />;
 }
 
 async function VratCategories() {
@@ -96,18 +93,18 @@ async function VratCategories() {
 export default function VratKathaPage() {
   return (
     <main id="main" className="flex-1 bg-hz-page font-hz-text text-hz-ink">
-      <section className="bg-bz-brown text-hz-page">
-        <Container className="flex flex-wrap items-end justify-between gap-6 py-7 md:py-12">
+      <section className="border-b border-hz-rule bg-hz-band">
+        <Container className="flex flex-wrap items-end justify-between gap-6 py-6 md:py-10">
           <div className="flex min-w-0 flex-[2_1_420px] flex-col gap-2.5">
-            <nav aria-label="ब्रेडक्रम्ब" className="flex flex-wrap gap-2 text-sm text-[#E7D6B8]">
-              <Link href="/" className="hover:underline">
+            <nav aria-label="ब्रेडक्रम्ब" className="flex flex-wrap gap-2 text-[14px] text-hz-caption">
+              <Link href="/" className="hover:text-hz-link">
                 होम
               </Link>
               <span aria-hidden>/</span>
               <span>व्रत कथा</span>
             </nav>
-            <h1 className="m-0 font-hz-display text-4xl font-normal leading-[1.2] text-white md:text-[52px]">व्रत कथा</h1>
-            <p className="m-0 max-w-[620px] text-lg leading-[1.65] text-[#F3E7D3]">सभी हिंदू व्रत कथाएँ, पूजा विधि और महत्व।</p>
+            <h1 className="m-0 font-hz-display text-[32px] font-normal leading-[1.2] text-bz-brown md:text-[44px]">व्रत कथा</h1>
+            <p className="m-0 max-w-[680px] text-[17px] leading-[1.65] text-hz-body">सभी हिंदू व्रत कथाएँ, पूजा विधि और महत्व।</p>
           </div>
           <Suspense fallback={<VratSearch items={[]} disabled />}>
             <VratSearchLoader />

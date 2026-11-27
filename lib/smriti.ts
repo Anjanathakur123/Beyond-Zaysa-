@@ -259,10 +259,11 @@ export type UpcomingVrat = {
 const SHORT_MONTHS = ["जन", "फ़र", "मार्च", "अप्रै", "मई", "जून", "जुला", "अग", "सितं", "अक्टू", "नवं", "दिसं"];
 
 /**
- * Vrats in the next `days` days (today included), in date order. Each day is its own cached
- * Smriti call, so after the first visit of a day this costs nothing; a failed day is skipped.
+ * Vrats in the next `days` days (today included), in date order; all of them unless `limit` is given.
+ * Each day is its own cached Smriti call, so after the first visit of a day this costs nothing; a failed
+ * day is skipped.
  */
-export async function getUpcomingVrats(fromIso: string, days = 30, limit = 4, city = DEFAULT_CITY): Promise<UpcomingVrat[]> {
+export async function getUpcomingVrats(fromIso: string, days = 30, limit = Infinity, city = DEFAULT_CITY): Promise<UpcomingVrat[]> {
   const dates = Array.from({ length: days }, (_, i) => addDays(fromIso, i));
   const results = await Promise.all(dates.map((d) => getSmritiDay(d, city).catch(() => null)));
   const out: UpcomingVrat[] = [];

@@ -1,10 +1,17 @@
 "use client";
 
-import { useId, useState } from "react";
+import { useId, useMemo, useState } from "react";
+import { foldForSearch, matchesAll } from "@/lib/search";
 
-export type VratSearchItem = { title: string; href: string };
+/** `slug`, `deity` and `excerpt` are optional extra text that may match; only `title` is shown. */
+export type VratSearchItem = { title: string; href: string; slug?: string; deity?: string; excerpt?: string };
 
-/** Client-side filter over the full vrat katha list passed in from the server (there is no site search page). */
+const MAX_RESULTS = 8;
+
+/**
+ * Client-side search over every vrat katha passed in from the server (there is no site search page).
+ * Ranked: title, then English slug ("ekadashi", "somvar"), then deity of the day ("हनुमान" → मंगलवार), then excerpt.
+ */
 export function VratSearch({ items, disabled = false }: { items: VratSearchItem[]; disabled?: boolean }) {
   const uid = useId();
   const listId = `${uid}-list`;
@@ -12,8 +19,24 @@ export function VratSearch({ items, disabled = false }: { items: VratSearchItem[
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(-1);
 
-  const q = query.trim().toLowerCase();
-  const results = q ? items.filter((i) => i.title.toLowerCase().includes(q)).slice(0, 8) : [];
+  const index = useMemo(
+    () =>
+      items.map((i) => [foldForSearch(i.title), foldForSearch(i.slug ?? ""), foldForSearch(i.deity ?? ""), foldForSearch(i.excerpt ?? "")]),
+    [items],
+  );
+
+  const q = foldForSearch(query);
+  const results = useMemo(() => {
+    if (!q) return [];
+    const ranked: { item: VratSearchItem; rank: number; pos: number }[] = [];
+    index.forEach((fields, n) => {
+      const rank = fields.findIndex((f) => matchesAll(f, q));
+      if (rank >= 0) ranked.push({ item: items[n], rank, pos: rank === 0 ? fields[0].indexOf(q.split(" ")[0]) : 0 });
+    });
+    // Within title matches, ones that start with the query come first.
+    ranked.sort((a, b) => a.rank - b.rank || a.pos - b.pos);
+    return ranked.slice(0, MAX_RESULTS).map((r) => r.item);
+  }, [q, index, items]);
   const expanded = open && q.length > 0;
 
   const go = (href: string) => window.location.assign(href);
@@ -32,7 +55,8 @@ export function VratSearch({ items, disabled = false }: { items: VratSearchItem[
       setActive((a) => (a <= 0 ? results.length - 1 : a - 1));
     } else if (e.key === "Enter") {
       e.preventDefault();
-      const hit = results[active];
+      // Enter with nothing highlighted opens the best match.
+      const hit = results[active] ?? results[0];
       if (hit) go(hit.href);
     }
   }
@@ -40,13 +64,16 @@ export function VratSearch({ items, disabled = false }: { items: VratSearchItem[
   return (
     <form
       role="search"
-      onSubmit={(e) => e.preventDefault()}
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (results[0]) go((results[active] ?? results[0]).href);
+      }}
       onBlur={(e) => {
         if (!e.currentTarget.contains(e.relatedTarget)) setOpen(false);
       }}
       className="relative min-w-0 max-w-[420px] flex-[1_1_300px]"
     >
-      <div className="flex h-[52px] items-center gap-2 rounded-xl bg-white px-4 text-hz-ink focus-within:ring-2 focus-within:ring-bz-saffron">
+      <div className="flex h-[52px] items-center gap-2 rounded-xl border border-hz-rule-strong bg-white px-4 text-hz-ink focus-within:ring-2 focus-within:ring-bz-saffron">
         <svg aria-hidden width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#6B5645" strokeWidth="2" strokeLinecap="round" className="shrink-0">
           <circle cx="11" cy="11" r="7" />
           <path d="M20 20l-3.5-3.5" />
@@ -64,8 +91,8 @@ export function VratSearch({ items, disabled = false }: { items: VratSearchItem[
           aria-activedescendant={expanded && active >= 0 ? `${uid}-opt-${active}` : undefined}
           autoComplete="off"
           disabled={disabled}
+          placeholder={disabled ? "लोड हो रहा है…" : "व्रत या देवता का नाम लिखें"}
           value={query}
-          placeholder="व्रत या देवता का नाम लिखें"
           onChange={(e) => {
             setQuery(e.target.value);
             setActive(-1);

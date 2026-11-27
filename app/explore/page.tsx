@@ -2,9 +2,9 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import Image from "next/image";
 import { Suspense } from "react";
-import { CATEGORY_IDS, getPostsBySlugs, getPostsPage } from "@/lib/wordpress";
+import { CATEGORY_IDS, getPostsPage } from "@/lib/wordpress";
 import type { Post } from "@/lib/wordpress";
-import { MOST_READ_SLUGS } from "@/lib/popular";
+import { getMostReadPosts } from "@/lib/popular";
 import { formatDateHi } from "@/lib/format";
 import { toSitePath } from "@/lib/routes";
 import { safe } from "@/lib/safe";
@@ -19,6 +19,8 @@ export const metadata: Metadata = {
 
 const PER_PAGE = 9;
 const MAX_PAGE = 11; // WordPress caps per_page at 100, so 9 * 11 = 99.
+/** How many posts the "popular" sort lists (top Google Analytics posts). */
+const POPULAR_COUNT = 24;
 
 type Sort = "new" | "popular";
 type Cat = "all" | "mythology" | "heritage" | "culture" | "news";
@@ -156,11 +158,8 @@ async function ExploreResults({ searchParams }: { searchParams: SearchParams }) 
   let posts: Post[];
   let total: number;
   if (sort === "popular") {
-    const curated = (await safe(getPostsBySlugs(MOST_READ_SLUGS), [])).map((p) => ({
-      ...p,
-      title: p.title.replace(/\s*\|\s*Beyond\s*Zasya\s*$/i, ""),
-    }));
-    posts = cat === "all" ? curated : curated.filter((p) => p.category && GROUP_SLUGS[cat].includes(p.category.slug));
+    const popular = await getMostReadPosts(POPULAR_COUNT);
+    posts = cat === "all" ? popular : popular.filter((p) => p.category && GROUP_SLUGS[cat].includes(p.category.slug));
     total = posts.length;
   } else {
     const result = await safe(getPostsPage(categoryIds(cat), 1, PER_PAGE * page), null);

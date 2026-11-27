@@ -131,6 +131,10 @@ async function fetchJsonWithPages<T>(url: string): Promise<{ data: T; totalPages
   };
 }
 
+/** Only what normalizePost reads. Drops `content` (the full katha text), which pushes big categories past
+ *  Next's 2MB data-cache limit and makes the fetch come back empty. `_links` is needed for `_embed` to work. */
+const LIST_FIELDS = "_fields=id,title,excerpt,link,date,_links,_embedded";
+
 /* eslint-disable @typescript-eslint/no-explicit-any */
 function pickImage(raw: any): PostImage | null {
   const media = raw?._embedded?.["wp:featuredmedia"]?.[0];
@@ -272,7 +276,7 @@ export async function getVratPage(categoryId: number, page: number, perPage: num
   "use cache";
   cacheLife({ stale: 300, revalidate: 900, expire: 86400 });
   cacheTag("wordpress-vrat-katha");
-  const url = `${apiBase()}/vrat-katha?_embed=wp:featuredmedia&per_page=${perPage}&page=${page}&categories=${categoryId}`;
+  const url = `${apiBase()}/vrat-katha?_embed=wp:featuredmedia&per_page=${perPage}&page=${page}&categories=${categoryId}&${LIST_FIELDS}`;
   const { data, totalPages, total } = await fetchJsonWithPages<unknown[]>(url);
   return { posts: data.map(normalizePost), totalPages, total };
 }
@@ -283,8 +287,23 @@ export async function getVratByIds(ids: number[]): Promise<Post[]> {
   cacheLife({ stale: 300, revalidate: 900, expire: 86400 });
   cacheTag("wordpress-vrat-katha");
   if (ids.length === 0) return [];
-  const data = await fetchJson<unknown[]>(`${apiBase()}/vrat-katha?_embed=wp:featuredmedia&include=${ids.join(",")}&per_page=${ids.length}`);
+  const data = await fetchJson<unknown[]>(`${apiBase()}/vrat-katha?_embed=wp:featuredmedia&include=${ids.join(",")}&per_page=${ids.length}&${LIST_FIELDS}`);
   return data.map(normalizePost);
+}
+
+/** Every published vrat katha (all categories, plus uncategorized ones), title/link/excerpt only — the search index. */
+export async function getAllVratForSearch(): Promise<Post[]> {
+  "use cache";
+  cacheLife({ stale: 300, revalidate: 900, expire: 86400 });
+  cacheTag("wordpress-vrat-katha");
+  const fields = "_fields=id,title,excerpt,link,date";
+  const first = await fetchJsonWithPages<unknown[]>(`${apiBase()}/vrat-katha?per_page=100&page=1&${fields}`);
+  const rest = await Promise.all(
+    Array.from({ length: Math.min(first.totalPages, 10) - 1 }, (_, i) =>
+      fetchJson<unknown[]>(`${apiBase()}/vrat-katha?per_page=100&page=${i + 2}&${fields}`),
+    ),
+  );
+  return [first.data, ...rest].flat().map(normalizePost);
 }
 
 /* eslint-disable @typescript-eslint/no-explicit-any */

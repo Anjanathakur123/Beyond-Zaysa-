@@ -1,6 +1,7 @@
 "use client";
 
-import { useId, useState } from "react";
+import { useId, useMemo, useState } from "react";
+import { foldForSearch, matchesAll } from "@/lib/search";
 import type { Video } from "@/lib/youtube";
 import { SearchIcon } from "./icons";
 import { PagePills } from "./Pagination";
@@ -16,11 +17,12 @@ import { VideosHeader } from "./VideosHeader";
 export function VideoBrowser({ videos, page, perPage }: { videos: Video[]; page: number; perPage: number }) {
   const [query, setQuery] = useState("");
   const inputId = useId();
-  const q = query.trim().toLowerCase();
+  const q = foldForSearch(query);
+  const folded = useMemo(() => videos.map((v) => foldForSearch(v.title)), [videos]);
   const featured = videos[0];
   const rest = videos.slice(1);
   const totalPages = Math.max(1, Math.ceil(rest.length / perPage));
-  const shown = q ? videos.filter((v) => v.title.toLowerCase().includes(q)) : rest.slice((page - 1) * perPage, page * perPage);
+  const shown = q ? videos.filter((_, i) => matchesAll(folded[i], q)) : rest.slice((page - 1) * perPage, page * perPage);
 
   return (
     <>

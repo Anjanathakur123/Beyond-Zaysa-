@@ -81,8 +81,8 @@ async function AboutBody() {
 function LeadSkeleton() {
   return (
     <span aria-hidden className="flex flex-col gap-2.5">
-      <Skeleton className="h-6 w-full bg-hz-rule/60" />
-      <Skeleton className="h-6 w-4/5 bg-hz-rule/60" />
+      <Skeleton as="span" className="h-6 w-full bg-hz-rule/60" />
+      <Skeleton as="span" className="h-6 w-4/5 bg-hz-rule/60" />
     </span>
   );
 }

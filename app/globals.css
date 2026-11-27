@@ -102,6 +102,12 @@
   }
 }
 
+/* Slim, on-brand scrollbar for short in-page scroll boxes (upcoming vrats list). */
+.bz-scroll-thin {
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-hz-rule-strong) transparent;
+}
+
 .bz-hide-scrollbar {
   scrollbar-width: none;
 }
@@ -261,6 +267,11 @@
   margin: 0 0 1rem;
   padding-left: 1.5rem;
   list-style: disc;
+}
+.bz-intro ol {
+  margin: 0 0 1rem;
+  padding-left: 1.5rem;
+  list-style: decimal;
 }
 .bz-intro li {
   margin-bottom: 0.5rem;
@@ -434,4 +445,11 @@ body {
 font {
   /* Google wraps text in <font>; keep it visually transparent. */
   background: none;
+}
+
+@keyframes contact-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
 }

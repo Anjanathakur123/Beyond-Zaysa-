@@ -1,3 +1,4 @@
+import { NewsletterForm } from "./NewsletterForm";
 import { Container } from "./SectionHeading";
 
 /** Newsletter band (v2 design): cream band above the footer, copy on the left, email + subscribe on the right. */
@@ -14,25 +15,7 @@ export function Newsletter() {
           </h2>
           <p className="m-0 text-base leading-[1.6] text-hz-body">व्रत-त्योहार, मंदिर, माइथोलॉजी और ट्रेंडिंग खबरें। सब शोध-आधारित।</p>
         </div>
-        {/* TODO: wire this up to the newsletter provider; the form does not submit anywhere yet. */}
-        <div role="group" aria-label="न्यूज़लेटर" className="flex min-w-0 max-w-[460px] flex-[1_1_320px] flex-wrap gap-2">
-          <label htmlFor="newsletter-email" className="sr-only">
-            ईमेल
-          </label>
-          <input
-            id="newsletter-email"
-            type="email"
-            autoComplete="email"
-            placeholder="अपना ईमेल लिखें"
-            className="h-12 min-w-0 flex-[1_1_200px] rounded-[4px] border border-[#C9B691] bg-white px-4 text-base text-hz-ink placeholder:text-hz-caption focus-visible:border-bz-brown"
-          />
-          <button
-            type="button"
-            className="h-12 shrink-0 rounded-[4px] bg-bz-saffron px-6 text-base font-bold text-hz-ink hover:bg-[#E09600] active:scale-[0.97] motion-safe:transition-[scale,background-color] motion-safe:duration-150 motion-safe:ease-out-strong"
-          >
-            सब्सक्राइब करें
-          </button>
-        </div>
+        <NewsletterForm />
       </Container>
     </section>
   );

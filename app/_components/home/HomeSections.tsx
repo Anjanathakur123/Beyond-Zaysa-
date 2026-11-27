@@ -5,7 +5,6 @@ import {
   CATEGORY_IDS,
   getLatestPosts,
   getPosts,
-  getPostsBySlugs,
   getVratBySlug,
   getWebStories,
 } from "@/lib/wordpress";
@@ -13,7 +12,7 @@ import type { Post } from "@/lib/wordpress";
 import { getTodayTithi, getUpcomingVrats, todayIst } from "@/lib/smriti";
 import { getLatestVideos } from "@/lib/youtube";
 import { formatDateHi } from "@/lib/format";
-import { MOST_READ_SLUGS } from "@/lib/popular";
+import { getMostReadPosts } from "@/lib/popular";
 import { toSitePath } from "@/lib/routes";
 import { safe } from "@/lib/safe";
 import { LINKS } from "../links";
@@ -286,9 +285,13 @@ export async function PanchangBand({ showAllLink = true }: { showAllLink?: boole
   // The date is read per request so the band follows the IST calendar day; each day's data is cached.
   await connection();
   const today = todayIst();
-  const [tithi, vrats] = await Promise.all([getTodayTithi(today), safe(getUpcomingVrats(today, 30, 4), [])]);
-  // Link a vrat to its katha only when that katha exists on WordPress.
-  const kathas = await Promise.all(vrats.map((v) => (v.kathaSlug ? safe(getVratBySlug(v.kathaSlug), null) : null)));
+  const [tithi, vrats] = await Promise.all([getTodayTithi(today), safe(getUpcomingVrats(today, 30), [])]);
+  // Link a vrat to its katha only when that katha exists on WordPress. A vrat can repeat within 30 days
+  // (Ekadashi, Pradosh, ...), so each slug is looked up once.
+  const slugs = [...new Set(vrats.map((v) => v.kathaSlug).filter((s): s is string => Boolean(s)))];
+  const found = await Promise.all(slugs.map((s) => safe(getVratBySlug(s), null)));
+  const kathaBySlug = new Map(slugs.map((s, i) => [s, found[i]]));
+  const kathas = vrats.map((v) => (v.kathaSlug ? (kathaBySlug.get(v.kathaSlug) ?? null) : null));
 
   return (
     <Container>
@@ -340,7 +343,13 @@ export async function PanchangBand({ showAllLink = true }: { showAllLink?: boole
           {vrats.length === 0 ? (
             <p className="text-hz-body">अगले 30 दिनों की व्रत सूची अभी उपलब्ध नहीं।</p>
           ) : (
-            <ul className="flex flex-col gap-2">
+            // Every vrat of the next 30 days, in a box capped at ~4.5 rows so the next row peeks out and
+            // signals the scroll. The inner padding (offset by the negative margin) leaves room for the
+            // cards' hover lift and shadow, which the scroll box would otherwise clip.
+            <ul
+              aria-label={`अगले 30 दिनों के ${vrats.length} व्रत`}
+              className="bz-scroll-thin -mx-1 flex max-h-[17.5rem] flex-col gap-2 overflow-y-auto overscroll-y-contain px-1 pb-3 pt-1"
+            >
               {vrats.map((v, i) => {
                 const katha = kathas[i];
                 return (
@@ -616,16 +625,15 @@ export async function HomeNews() {
 /* ------------------------------------------------------------------ */
 
 
+const MOST_READ_COUNT = 6;
+
+/** Top posts by Google Analytics views (hand-picked list as fallback), topped up with the latest posts. */
 async function getMostRead(): Promise<Post[]> {
-  const picked = (await safe(getPostsBySlugs(MOST_READ_SLUGS), [])).map((p) => ({
-    ...p,
-    // Some WordPress titles carry the site name ("… | Beyond Zasya"); the list never shows it.
-    title: p.title.replace(/\s*\|\s*Beyond\s*Zasya\s*$/i, ""),
-  }));
-  if (picked.length >= MOST_READ_SLUGS.length) return picked.slice(0, MOST_READ_SLUGS.length);
+  const picked = await getMostReadPosts(MOST_READ_COUNT);
+  if (picked.length >= MOST_READ_COUNT) return picked;
   const latest = await safe(getLatestPosts(12), []);
   const seen = new Set(picked.map((p) => p.id));
-  return [...picked, ...latest.filter((p) => !seen.has(p.id))].slice(0, MOST_READ_SLUGS.length);
+  return [...picked, ...latest.filter((p) => !seen.has(p.id))].slice(0, MOST_READ_COUNT);
 }
 
 export async function MostReadAndVideo() {
