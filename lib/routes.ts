@@ -168,7 +168,7 @@ export function allVratRoutes(): VratRoute[] {
 }
 
 /** Single-segment paths that are (or will be) static routes and must never resolve through the catch-all. */
-export const RESERVED_ROOT = new Set(["explore", "vrat-katha", "videos", "about", "contact", "privacy-policy", "web-stories"]);
+export const RESERVED_ROOT = new Set(["explore", "vrat-katha", "videos", "about", "contact", "privacy-policy", "web-stories", "author"]);
 
 export function getCategoryRoute(path: string): CategoryRoute | undefined {
   return Object.prototype.hasOwnProperty.call(CATEGORY_ROUTES, path) ? CATEGORY_ROUTES[path] : undefined;

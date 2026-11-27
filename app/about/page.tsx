@@ -10,6 +10,7 @@ import {
   stripTags,
   type WpAuthor,
 } from "@/lib/wordpress";
+import { authorPath, initials } from "@/lib/authors";
 import { LINKS } from "../_components/links";
 import { Newsletter } from "../_components/Newsletter";
 import { Skeleton } from "../_components/Skeletons";
@@ -156,34 +157,32 @@ function TopicsSkeleton() {
   );
 }
 
-function initials(name: string): string {
-  const words = name.split(/\s+/).filter(Boolean);
-  if (words.length === 0) return "";
-  const first = Array.from(words[0])[0] ?? "";
-  const last =
-    words.length > 1 ? (Array.from(words[words.length - 1])[0] ?? "") : "";
-  return (first + last).toUpperCase();
-}
-
 async function Authors() {
   const fetched = await safe(getAuthors(), []);
   const authors = fetched.length > 0 ? fetched : FALLBACK_AUTHORS;
   return (
     <ul className={`${GRID} m-0 list-none p-0 text-base leading-normal`}>
       {authors.map((a) => (
-        <li key={a.id} className="flex items-center gap-3.5 py-3">
-          <span
-            aria-hidden
-            className="flex size-14 shrink-0 items-center justify-center rounded-full bg-bz-brown text-xl font-bold text-bz-saffron"
+        <li key={a.id}>
+          <Link
+            href={authorPath(a.slug)}
+            className="group flex items-center gap-3.5 rounded-xl py-3 active:scale-[0.98] motion-safe:transition-[scale] motion-safe:duration-150 motion-safe:ease-out-strong"
           >
-            {initials(a.name)}
-          </span>
-          <span className="flex min-w-0 flex-col">
-            <span className="text-lg font-bold text-hz-ink">{a.name}</span>
-            {AUTHOR_SUBTITLES[a.slug] && (
-              <span className="text-hz-body">{AUTHOR_SUBTITLES[a.slug]}</span>
-            )}
-          </span>
+            <span
+              aria-hidden
+              className="flex size-14 shrink-0 items-center justify-center rounded-full bg-bz-brown text-xl font-bold text-bz-saffron"
+            >
+              {initials(a.name)}
+            </span>
+            <span className="flex min-w-0 flex-col">
+              <span className="text-lg font-bold text-hz-ink group-hover:text-hz-link motion-safe:transition-colors">
+                {a.name}
+              </span>
+              {AUTHOR_SUBTITLES[a.slug] && (
+                <span className="text-hz-body">{AUTHOR_SUBTITLES[a.slug]}</span>
+              )}
+            </span>
+          </Link>
         </li>
       ))}
     </ul>

@@ -30,6 +30,8 @@ export type FullPost = Post & {
   content: string;
   /** Full-size featured image URL (hero background), if any. */
   hero: string | null;
+  /** Byline author (embedded with the post); null for the site account or when WordPress doesn't send one. */
+  author: { name: string; slug: string } | null;
 };
 
 export type PostsPage = { posts: Post[]; totalPages: number; total: number };
@@ -191,6 +193,13 @@ export async function getPostsPage(categoryIds: number[], page: number, perPage:
 }
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
+function pickAuthor(raw: any): FullPost["author"] {
+  const a = raw?._embedded?.author?.[0];
+  if (!a || a.code || !a.slug || a.slug === "admin" || !String(a.name ?? "").trim()) return null;
+  return { name: decodeEntities(String(a.name)).trim(), slug: String(a.slug) };
+}
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
 function normalizeFull(raw: any): FullPost {
   const media = raw?._embedded?.["wp:featuredmedia"]?.[0];
   return {
@@ -198,11 +207,12 @@ function normalizeFull(raw: any): FullPost {
     slug: String(raw.slug ?? ""),
     content: String(raw.content?.rendered ?? ""),
     hero: media && !media.code && media.source_url ? String(media.source_url) : null,
+    author: pickAuthor(raw),
   };
 }
 
 async function getBySlug(type: "posts" | "vrat-katha" | "pages", slug: string): Promise<FullPost | null> {
-  const data = await fetchJson<unknown[]>(`${apiBase()}/${type}?_embed=wp:featuredmedia,wp:term&slug=${encodeURIComponent(slug)}`);
+  const data = await fetchJson<unknown[]>(`${apiBase()}/${type}?_embed=wp:featuredmedia,wp:term,author&slug=${encodeURIComponent(slug)}`);
   return data.length > 0 ? normalizeFull(data[0]) : null;
 }
 
@@ -341,6 +351,32 @@ export async function getWebStories(perPage: number): Promise<WebStory[]> {
 
 
 export type WpAuthor = { id: number; name: string; slug: string };
+
+/** An author with their WordPress bio (plain text; empty when none is set). */
+export type WpAuthorProfile = WpAuthor & { bio: string };
+
+/** One author by slug, or null when there is no such public author. */
+export async function getAuthorBySlug(slug: string): Promise<WpAuthorProfile | null> {
+  "use cache";
+  cacheLife({ stale: 3600, revalidate: 86400, expire: 604800 });
+  cacheTag("wordpress-users");
+  const data = await fetchJson<{ id: number; name: string; slug: string; description?: string }[]>(
+    `${apiBase()}/users?slug=${encodeURIComponent(slug)}&_fields=id,name,slug,description`,
+  );
+  const u = data[0];
+  if (!u || u.slug === "admin" || !u.name.trim()) return null;
+  return { id: u.id, name: decodeEntities(u.name).trim(), slug: u.slug, bio: stripTags(u.description ?? "") };
+}
+
+/** Newest posts by one author (posts only: the vrat-katha type ignores the author filter), plus the total. */
+export async function getAuthorPostsPage(authorId: number, page: number, perPage: number): Promise<PostsPage> {
+  "use cache";
+  cacheLife({ stale: 300, revalidate: 900, expire: 86400 });
+  cacheTag("wordpress-posts");
+  const url = `${apiBase()}/posts?_embed=wp:featuredmedia,wp:term&per_page=${perPage}&page=${page}&author=${authorId}&_fields=id,title,excerpt,link,date,_links,_embedded`;
+  const { data, totalPages, total } = await fetchJsonWithPages<unknown[]>(url);
+  return { posts: data.map(normalizePost), totalPages, total };
+}
 
 /** Public WordPress authors (the site account "admin" is excluded). */
 export async function getAuthors(): Promise<WpAuthor[]> {

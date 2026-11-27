@@ -3,6 +3,7 @@ import type { FullPost } from "@/lib/wordpress";
 import { stripTags } from "@/lib/wordpress";
 import { NEWS, getCategoryRoute, routeBySlug } from "@/lib/routes";
 import { ArticleBody } from "./ArticleBody";
+import { AuthorBox } from "./AuthorBox";
 import { BreadcrumbBar } from "./Breadcrumb";
 import type { Crumb } from "./Breadcrumb";
 import { DeityGrid } from "./DeityGrid";
@@ -51,6 +52,7 @@ export function ArticleView({ post, body, kind }: { post: FullPost; body: string
             </h1>
           )}
           <ArticleBody html={html} className={kind === "vrat" ? "pt-6 [&>h1]:font-heading" : ""} />
+          {kind === "post" && post.author && <AuthorBox author={post.author} />}
         </article>
         <Sidebar variant="article" toc={{ rootTitle, items: toc }} />
       </Container>
