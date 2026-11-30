@@ -21,8 +21,7 @@ import { StoryCarousel } from "./StoryCarousel";
 
 /*
  * Home page, v2 card layout: Tiro Devanagari Hindi headings, Mukta text, brown / saffron palette
- * (hz-* tokens in globals.css). Every section is its own async server component so the page streams
- * section by section behind <Suspense>. Note: globals.css forces h1-h4 to the Avenue font, so every
+ * (hz-* tokens in globals.css). Every section is its own async server component; the page shows a full-page skeleton until all are ready. Note: globals.css forces h1-h4 to the Avenue font, so every
  * heading here carries font-hz-display or font-hz-text explicitly.
  */
 
@@ -114,7 +113,7 @@ export async function TrendingStrip() {
   return (
     <Container className="pt-4">
       <div className="flex min-h-12 items-center gap-3 rounded-3xl border border-hz-rule bg-white pl-1.5 pr-2">
-        <span className="shrink-0 rounded-full bg-bz-brown px-3 py-1 text-[13px] font-bold text-hz-page">ट्रेंडिंग</span>
+        <span className="hz-tag bg-bz-brown text-hz-page">ट्रेंडिंग</span>
         <a href={toSitePath(top.link)} className="min-w-0 truncate py-3 text-[15px] font-semibold text-hz-ink hover:text-hz-link">
           {top.title}
         </a>
@@ -155,7 +154,7 @@ export async function LeadStories() {
           <div className="absolute inset-0">
             <PostFill post={lead} priority sizes="(min-width: 1024px) 760px, 100vw" />
           </div>
-          <span className="absolute left-5 top-5 rounded-full bg-bz-saffron px-3 py-1 text-[13px] font-bold text-hz-ink">मुख्य लेख</span>
+          <span className="hz-tag absolute left-5 top-5 bg-bz-saffron text-hz-ink">मुख्य लेख</span>
           <div className="absolute inset-x-0 bottom-0 flex flex-col gap-2.5 bg-linear-to-t from-[rgba(27,15,6,0.95)] from-45% via-[rgba(27,15,6,0.6)] via-75% to-transparent px-[18px] pb-[18px] pt-28 md:px-8 md:pb-8">
             {lead.category && <span className="text-[13px] font-bold tracking-[0.06em] text-[#FBD47A]">{categoryLabel(lead.category)}</span>}
             <h1 className="m-0 text-balance font-hz-display text-[26px] font-normal leading-[1.25] text-hz-page md:text-[40px]">{lead.title}</h1>
@@ -408,7 +407,7 @@ export async function CategoryTiles() {
                 <Link href={t.href} className={`relative block h-[150px] overflow-hidden rounded-2xl bg-hz-band md:h-[200px] ${liftPlain}`}>
                   {img && <Image src={img.src} alt={img.alt} fill sizes="(min-width: 768px) 220px, 50vw" className="object-cover" />}
                   <span aria-hidden className="absolute inset-0 bg-linear-to-t from-[rgba(27,15,6,0.85)] to-transparent to-60%" />
-                  <span className="absolute bottom-3 left-3 rounded-full bg-hz-page px-3.5 py-1 text-[15px] font-bold text-hz-ink">{t.name}</span>
+                  <span className="hz-tag absolute bottom-3 left-3 bg-hz-page text-hz-ink">{t.name}</span>
                 </Link>
               </li>
             );
@@ -560,7 +559,7 @@ export async function Pillars() {
             return (
               <div key={pillar.title} className="flex min-w-0 flex-col gap-3.5 rounded-2xl border border-hz-rule bg-white p-[18px]">
                 <div className="flex items-center justify-between gap-3">
-                  <h3 className="m-0 rounded-full bg-bz-brown px-3.5 py-1 font-hz-text text-[15px] font-bold text-hz-page">{pillar.title}</h3>
+                  <h3 className="hz-tag m-0 bg-bz-brown font-hz-text text-hz-page">{pillar.title}</h3>
                   <Link href={pillar.href} className={moreLink}>
                     सभी देखें
                   </Link>

@@ -1,4 +1,3 @@
-import { Suspense } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -10,7 +9,6 @@ import { safe } from "@/lib/safe";
 import { Newsletter } from "./Newsletter";
 import { PagePills } from "./Pagination";
 import { Container } from "./SectionHeading";
-import { Skeleton } from "./Skeletons";
 import { PanchangCompact } from "./home/HomeSections";
 
 const PER_PAGE = 10;
@@ -86,29 +84,6 @@ function NewsRows({ posts }: { posts: Post[] }) {
   );
 }
 
-function NewsSkeleton() {
-  return (
-    <div aria-hidden className="flex flex-col">
-      <div className="flex flex-col gap-3.5 pb-7">
-        <Skeleton className="aspect-video rounded-xl bg-hz-band" />
-        <Skeleton className="h-4 w-1/4 bg-hz-band" />
-        <Skeleton className="h-8 w-full bg-hz-band" />
-        <Skeleton className="h-8 w-3/4 bg-hz-band" />
-      </div>
-      {Array.from({ length: 4 }).map((_, i) => (
-        <div key={i} className="flex gap-4 border-t border-hz-rule py-5">
-          <Skeleton className="aspect-[4/3] w-[104px] shrink-0 rounded-xl bg-hz-band md:w-[200px]" />
-          <div className="flex flex-1 flex-col gap-2">
-            <Skeleton className="h-4 w-1/4 bg-hz-band" />
-            <Skeleton className="h-5 w-full bg-hz-band" />
-            <Skeleton className="h-5 w-2/3 bg-hz-band" />
-          </div>
-        </div>
-      ))}
-    </div>
-  );
-}
-
 async function NewsList({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const sp = await searchParams;
   const raw = Array.isArray(sp.page) ? sp.page[0] : sp.page;
@@ -161,17 +136,6 @@ async function LatestPosts() {
   );
 }
 
-function LatestSkeleton() {
-  return (
-    <div aria-hidden className="flex flex-col gap-3">
-      <Skeleton className="h-7 w-1/2 bg-hz-band" />
-      {Array.from({ length: 4 }).map((_, i) => (
-        <Skeleton key={i} className="h-12 bg-hz-band" />
-      ))}
-    </div>
-  );
-}
-
 export function NewsArchive({
   searchParams,
 }: {
@@ -196,17 +160,11 @@ export function NewsArchive({
       </section>
       <Container className="flex flex-wrap gap-12 pb-10 pt-6 md:pb-[72px] md:pt-12">
         <div className="flex min-w-0 flex-[3_1_560px] flex-col">
-          <Suspense fallback={<NewsSkeleton />}>
             <NewsList searchParams={searchParams} />
-          </Suspense>
         </div>
         <aside className="flex min-w-0 flex-[1_1_300px] flex-col gap-3.5">
-          <Suspense fallback={<div aria-hidden className="mb-[18px] h-[300px] rounded-[20px] border border-hz-rule bg-hz-band" />}>
             <PanchangCompact aside />
-          </Suspense>
-          <Suspense fallback={<LatestSkeleton />}>
             <LatestPosts />
-          </Suspense>
         </aside>
       </Container>
       <Newsletter />

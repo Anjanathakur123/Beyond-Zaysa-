@@ -194,7 +194,7 @@ export function routeBySlug(slug: string): CategoryRoute | undefined {
  * false -> the local Next.js page, e.g. /heritage/5-historical-places-in-india
  * Switch to false once this Next.js site is live on beyondzasya.com.
  */
-export const LINK_POSTS_TO_LIVE_SITE = true;
+export const LINK_POSTS_TO_LIVE_SITE = false;
 
 /** Splits a beyondzasya.com link into its local path ("/a/b") and query/hash, or null when it's off-site. */
 function splitSiteLink(link: string): { path: string; rest: string } | null {

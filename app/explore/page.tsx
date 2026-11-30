@@ -1,13 +1,14 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { Suspense } from "react";
+import Link from "next/link";
 import { CATEGORY_IDS, getPostsPage } from "@/lib/wordpress";
 import type { Post } from "@/lib/wordpress";
 import { getMostReadPosts } from "@/lib/popular";
 import { safe } from "@/lib/safe";
 import { Container } from "../_components/SectionHeading";
 import { Newsletter } from "../_components/Newsletter";
-import { ListCard, ListCardSkeleton, MORE_BUTTON } from "../_components/ListCard";
+import { ListCard, MORE_BUTTON } from "../_components/ListCard";
+import { PageSkeleton } from "../_components/PageSkeleton";
 
 export const metadata: Metadata = {
   title: "Explore - BeyondZasya",
@@ -163,23 +164,7 @@ async function ExploreResults({ searchParams }: { searchParams: SearchParams }) 
   );
 }
 
-function ResultsSkeleton() {
-  return (
-    <Container className={SECTION}>
-      <div aria-hidden className="flex flex-wrap items-center justify-between gap-4 border-b border-hz-rule pb-3">
-        <div className="h-8 w-48 animate-pulse rounded bg-hz-band" />
-        <div className="h-11 w-72 max-w-full animate-pulse rounded-full bg-hz-band" />
-      </div>
-      <div aria-hidden className="grid grid-cols-1 gap-x-8 gap-y-10 sm:grid-cols-2 lg:grid-cols-3">
-        {Array.from({ length: 6 }).map((_, i) => (
-          <ListCardSkeleton key={i} />
-        ))}
-      </div>
-    </Container>
-  );
-}
-
-export default function ExplorePage({ searchParams }: { searchParams: SearchParams }) {
+function ExplorePageContent({ searchParams }: { searchParams: SearchParams }) {
   return (
     <main id="main" className="flex-1 bg-hz-page font-hz-text text-hz-ink">
       <section className="border-b border-hz-rule bg-hz-band">
@@ -195,10 +180,17 @@ export default function ExplorePage({ searchParams }: { searchParams: SearchPara
           <p className="m-0 max-w-[680px] text-[17px] leading-[1.65] text-hz-body">माइथोलॉजी, हैरिटेज और कल्चर के सभी लेख एक जगह।</p>
         </Container>
       </section>
-      <Suspense fallback={<ResultsSkeleton />}>
         <ExploreResults searchParams={searchParams} />
-      </Suspense>
       <Newsletter />
     </main>
+  );
+}
+
+/** Reads searchParams, so the whole page sits behind one Suspense boundary showing the full-page skeleton. */
+export default function ExplorePage(props: Parameters<typeof ExplorePageContent>[0]) {
+  return (
+    <Suspense fallback={<PageSkeleton />}>
+      <ExplorePageContent {...props} />
+    </Suspense>
   );
 }

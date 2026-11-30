@@ -1,4 +1,3 @@
-import { Suspense } from "react";
 import Link from "next/link";
 import { connection } from "next/server";
 import { stripTags } from "@/lib/wordpress";
@@ -10,7 +9,6 @@ import { todayIst } from "@/lib/smriti";
 import { cleanVratTitle, getVratCategoryPosts, VRAT_TAB_ORDER, VRAT_WEEKDAYS } from "@/lib/vrat";
 import { ChevronRight } from "./icons";
 import { Container } from "./SectionHeading";
-import { Skeleton } from "./Skeletons";
 import { Newsletter } from "./Newsletter";
 import { PanchangCompact } from "./home/HomeSections";
 
@@ -70,7 +68,7 @@ async function VratList({ route }: { route: VratRoute }) {
               <span className="flex min-w-0 flex-1 flex-col">
                 <span className="flex flex-wrap items-center gap-2">
                   <span className={`text-lg leading-[1.4] text-hz-ink group-hover:text-hz-link ${isToday ? "font-bold" : "font-semibold"}`}>{title}</span>
-                  {isToday && <span className="rounded-full bg-bz-saffron px-2 text-[13px] font-bold text-hz-ink">आज</span>}
+                  {isToday && <span className="hz-tag bg-bz-saffron text-hz-ink">आज</span>}
                 </span>
                 {sub && <span className={`text-[15px] text-hz-body ${weekly ? "" : "line-clamp-1"}`}>{sub}</span>}
               </span>
@@ -83,22 +81,6 @@ async function VratList({ route }: { route: VratRoute }) {
             </a>
           );
         })}
-      </div>
-    </>
-  );
-}
-
-function ListSkeleton() {
-  return (
-    <>
-      <div aria-hidden className="flex items-baseline justify-between gap-4">
-        <Skeleton className="h-8 w-40" />
-        <Skeleton className="h-4 w-16" />
-      </div>
-      <div aria-hidden className="flex flex-col overflow-hidden rounded-2xl border border-hz-rule bg-white">
-        {Array.from({ length: 6 }).map((_, i) => (
-          <Skeleton key={i} className={`h-[72px] rounded-none ${i > 0 ? "border-t border-hz-rule" : ""}`} />
-        ))}
       </div>
     </>
   );
@@ -156,12 +138,8 @@ export function VratArchive({
       </nav>
 
       <Container className="flex flex-col gap-5 pb-10 pt-7 md:pb-[72px] md:pt-12">
-        <Suspense fallback={<div aria-hidden className="mb-3 h-[180px] rounded-[20px] border border-hz-rule bg-hz-band md:h-[150px]" />}>
           <PanchangCompact />
-        </Suspense>
-        <Suspense fallback={<ListSkeleton />}>
           <VratList route={route} />
-        </Suspense>
       </Container>
       <Newsletter />
     </main>

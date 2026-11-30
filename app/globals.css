@@ -453,3 +453,19 @@ font {
     transform: translateY(6px);
   }
 }
+
+/* Shared tag/pill: one height, one padding, text centered. Colour is set per use. */
+@utility hz-tag {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  height: 1.75rem;
+  padding-inline: 0.75rem;
+  border-radius: 9999px;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1;
+  text-align: center;
+  white-space: nowrap;
+}

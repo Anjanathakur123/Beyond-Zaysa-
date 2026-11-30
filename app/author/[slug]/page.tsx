@@ -1,13 +1,12 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Suspense } from "react";
 import { AUTHOR_DETAILS, authorPath, initials } from "@/lib/authors";
 import { safe } from "@/lib/safe";
 import { getAuthorBySlug, getAuthorPostsPage, getAuthors } from "@/lib/wordpress";
 import type { WpAuthorProfile } from "@/lib/wordpress";
 import { Container } from "../../_components/SectionHeading";
-import { ListCard, ListCardSkeleton, MORE_BUTTON } from "../../_components/ListCard";
+import { ListCard, MORE_BUTTON } from "../../_components/ListCard";
 import { Newsletter } from "../../_components/Newsletter";
 
 /**
@@ -136,28 +135,13 @@ async function AuthorArticles({ author, searchParams }: { author: WpAuthorProfil
   );
 }
 
-function ArticlesSkeleton() {
-  return (
-    <Container className={SECTION}>
-      <ArticlesHeading />
-      <div aria-hidden className={GRID}>
-        {Array.from({ length: 6 }).map((_, i) => (
-          <ListCardSkeleton key={i} />
-        ))}
-      </div>
-    </Container>
-  );
-}
-
 export default async function AuthorPage({ params, searchParams }: { params: Params; searchParams: SearchParams }) {
   const author = await loadAuthor(params);
   if (!author) notFound();
   return (
     <main id="main" className="flex-1 bg-hz-page font-hz-text text-hz-ink">
       <AuthorHeader author={author} />
-      <Suspense fallback={<ArticlesSkeleton />}>
         <AuthorArticles author={author} searchParams={searchParams} />
-      </Suspense>
       <Newsletter />
     </main>
   );

@@ -1,14 +1,14 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Suspense } from "react";
 import { rewriteInternalLinks, toSitePath } from "@/lib/routes";
 import { cleanVratTitle, getAllVratKathas, getVratSearchEntries, VRAT_HUB_LABELS } from "@/lib/vrat";
 import { PanchangBand } from "../_components/home/HomeSections";
 import { VratSearch } from "../_components/VratSearch";
-import { Skeleton } from "../_components/Skeletons";
 import { IntroToggle } from "../_components/IntroToggle";
 import { Container } from "../_components/SectionHeading";
 import { Newsletter } from "../_components/Newsletter";
+import { Suspense } from "react";
+import { PageSkeleton } from "../_components/PageSkeleton";
 
 export const metadata: Metadata = {
   title: "All Vrat Katha in Hindi | सभी हिंदू व्रत कथाएं, पूजा विधि और महत्व - Beyond Zasya",
@@ -90,7 +90,7 @@ async function VratCategories() {
   );
 }
 
-export default function VratKathaPage() {
+function VratKathaPageContent() {
   return (
     <main id="main" className="flex-1 bg-hz-page font-hz-text text-hz-ink">
       <section className="border-b border-hz-rule bg-hz-band">
@@ -106,37 +106,15 @@ export default function VratKathaPage() {
             <h1 className="m-0 font-hz-display text-[32px] font-normal leading-[1.2] text-bz-brown md:text-[44px]">व्रत कथा</h1>
             <p className="m-0 max-w-[680px] text-[17px] leading-[1.65] text-hz-body">सभी हिंदू व्रत कथाएँ, पूजा विधि और महत्व।</p>
           </div>
-          <Suspense fallback={<VratSearch items={[]} disabled />}>
             <VratSearchLoader />
-          </Suspense>
         </Container>
       </section>
 
       <div className="pt-6 md:pt-10">
-        <Suspense
-          fallback={
-            <Container>
-              <div aria-hidden className="h-[420px] rounded-[20px] border border-hz-rule bg-hz-band md:h-[360px]" />
-            </Container>
-          }
-        >
           <PanchangBand showAllLink={false} />
-        </Suspense>
       </div>
 
-      <Suspense
-        fallback={
-          <Container className="py-8 md:py-14">
-            <div aria-hidden className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
-              {Array.from({ length: 6 }).map((_, i) => (
-                <Skeleton key={i} className="h-[260px] rounded-2xl" />
-              ))}
-            </div>
-          </Container>
-        }
-      >
         <VratCategories />
-      </Suspense>
 
       <section className="border-t border-hz-rule">
         <Container className={`flex flex-col gap-3.5 py-8 md:py-14 ${prose}`}>
@@ -148,5 +126,14 @@ export default function VratKathaPage() {
       </section>
       <Newsletter />
     </main>
+  );
+}
+
+/** The whole page appears at once: one Suspense boundary shows the full-page skeleton until every section is ready. */
+export default function VratKathaPage() {
+  return (
+    <Suspense fallback={<PageSkeleton />}>
+      <VratKathaPageContent />
+    </Suspense>
   );
 }

@@ -1,17 +1,15 @@
 import Link from "next/link";
 import Image from "next/image";
-import { Suspense } from "react";
 import { CATEGORY_COPY } from "@/lib/category-copy";
 import { CATEGORY_ROUTES, categoryIdsFor, toSitePath } from "@/lib/routes";
 import type { CategoryRoute } from "@/lib/routes";
-import { getPostsPage, stripTags } from "@/lib/wordpress";
+import { getCategoryCounts, getPostsPage, stripTags } from "@/lib/wordpress";
 import { getLatestVideos } from "@/lib/youtube";
 import { formatDateHi } from "@/lib/format";
 import { safe } from "@/lib/safe";
 import { LINKS } from "./links";
 import { IntroCard } from "./IntroCard";
 import { Container } from "./SectionHeading";
-import { Skeleton } from "./Skeletons";
 import { categoryLabel } from "./home/HomeSections";
 import { ArticleCard, Thumb, cleanTitle, lift } from "./ArticleCard";
 import { CHILD_ORDER, SUB_NAME } from "@/lib/category-names";
@@ -32,10 +30,10 @@ const SUB_DESC: Record<string, string> = {
 const stripEmoji = (t: string) => t.replace(/[\p{Extended_Pictographic}️‍]/gu, "").replace(/\s{2,}/g, " ").trim();
 async function SubCategoryCards({ route }: { route: CategoryRoute }) {
   const children = (CHILD_ORDER[route.path] ?? route.children).map((p) => CATEGORY_ROUTES[p]);
-  const totals = await Promise.all(children.map((c) => safe(getPostsPage([c.id], 1, 1).then((r) => r.total), 0)));
+  const counts = await safe(getCategoryCounts(), null);
   return (
     <ul className="m-0 grid list-none grid-cols-1 gap-4 p-0 md:grid-cols-3">
-      {children.map((child, i) => (
+      {children.map((child) => (
         <li key={child.path} className="flex">
           <Link
             href={`/${child.path}`}
@@ -43,23 +41,15 @@ async function SubCategoryCards({ route }: { route: CategoryRoute }) {
           >
             <span className="flex items-baseline justify-between gap-3">
               <span className="font-hz-display text-[26px] text-bz-brown">{SUB_NAME[child.slug] ?? child.name}</span>
-              {totals[i] > 0 && <span className="whitespace-nowrap text-sm font-bold text-hz-link">{totals[i]} लेख</span>}
+              {counts?.[child.id] !== undefined && (
+                <span className="whitespace-nowrap text-sm font-bold text-hz-link">{counts[child.id]} लेख</span>
+              )}
             </span>
             <span className="text-base leading-[1.6] text-hz-body">{SUB_DESC[child.slug]}</span>
           </Link>
         </li>
       ))}
     </ul>
-  );
-}
-
-function SubCategoryCardsSkeleton() {
-  return (
-    <div aria-hidden className="grid grid-cols-1 gap-4 md:grid-cols-3">
-      {[0, 1, 2].map((i) => (
-        <Skeleton key={i} className="h-[120px] rounded-2xl border border-hz-rule bg-white" />
-      ))}
-    </div>
   );
 }
 
@@ -109,26 +99,6 @@ async function LatestArticles({ route }: { route: CategoryRoute }) {
   );
 }
 
-function LatestArticlesSkeleton() {
-  return (
-    <Container className="flex flex-col gap-8 pb-10 pt-2 md:pb-16">
-      <div aria-hidden className="border-b-2 border-bz-brown/20 pb-2.5">
-        <Skeleton className="h-9 w-32" />
-      </div>
-      <Skeleton className="aspect-video w-full md:aspect-[21/7]" />
-      <div aria-hidden className="grid grid-cols-1 gap-x-8 gap-y-10 sm:grid-cols-2 lg:grid-cols-3">
-        {[0, 1, 2].map((i) => (
-          <div key={i} className="flex flex-col gap-2.5 rounded-2xl border border-hz-rule bg-white px-3 pb-5 pt-3">
-            <Skeleton className="aspect-video w-full rounded-xl" />
-            <Skeleton className="h-5 w-20 rounded-full" />
-            <Skeleton className="h-12 w-full" />
-          </div>
-        ))}
-      </div>
-    </Container>
-  );
-}
-
 async function VideoBand() {
   const video = (await safe(getLatestVideos(1), []))[0];
   if (!video) return null;
@@ -163,20 +133,6 @@ async function VideoBand() {
   );
 }
 
-function VideoBandSkeleton() {
-  return (
-    <div aria-hidden className="bg-[#3A2414]">
-      <Container className="flex flex-wrap items-center gap-8 py-6 md:py-10">
-        <div className="aspect-video min-w-0 flex-[3_1_420px] animate-pulse rounded-xl bg-white/10" />
-        <div className="flex min-w-0 flex-[2_1_300px] flex-col gap-3">
-          <div className="h-4 w-28 animate-pulse rounded bg-white/10" />
-          <div className="h-16 w-full animate-pulse rounded bg-white/10" />
-        </div>
-      </Container>
-    </div>
-  );
-}
-
 export function SectionHub({ route }: { route: CategoryRoute }) {
   const copy = CATEGORY_COPY[route.slug];
   return (
@@ -195,17 +151,11 @@ export function SectionHub({ route }: { route: CategoryRoute }) {
         </Container>
       </section>
       <Container className="py-6 md:py-10">
-        <Suspense fallback={<SubCategoryCardsSkeleton />}>
           <SubCategoryCards route={route} />
-        </Suspense>
       </Container>
-      <Suspense fallback={<LatestArticlesSkeleton />}>
         <LatestArticles route={route} />
-      </Suspense>
       <IntroCard intro={copy.intro} more={copy.more} />
-      <Suspense fallback={<VideoBandSkeleton />}>
         <VideoBand />
-      </Suspense>
       <Newsletter />
     </main>
   );

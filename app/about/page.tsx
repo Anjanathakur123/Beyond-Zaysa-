@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import { Suspense } from "react";
 import Link from "next/link";
 import { extractAboutText } from "@/lib/article";
 import { safe } from "@/lib/safe";
@@ -13,7 +12,8 @@ import {
 import { authorPath, initials } from "@/lib/authors";
 import { LINKS } from "../_components/links";
 import { Newsletter } from "../_components/Newsletter";
-import { Skeleton } from "../_components/Skeletons";
+import { Suspense } from "react";
+import { PageSkeleton } from "../_components/PageSkeleton";
 
 export const metadata: Metadata = {
   title: "हमारे बारे में - BeyondZasya",
@@ -79,29 +79,6 @@ async function AboutBody() {
   );
 }
 
-function LeadSkeleton() {
-  return (
-    <span aria-hidden className="flex flex-col gap-2.5">
-      <Skeleton as="span" className="h-6 w-full bg-hz-rule/60" />
-      <Skeleton as="span" className="h-6 w-4/5 bg-hz-rule/60" />
-    </span>
-  );
-}
-
-function BodySkeleton() {
-  return (
-    <div aria-hidden className="flex flex-col gap-6">
-      {[0, 1, 2].map((i) => (
-        <div key={i} className="flex flex-col gap-2.5">
-          <Skeleton className="h-5 w-full bg-hz-band" />
-          <Skeleton className="h-5 w-full bg-hz-band" />
-          <Skeleton className="h-5 w-2/3 bg-hz-band" />
-        </div>
-      ))}
-    </div>
-  );
-}
-
 type TopicCard = { title: string; href: string; desc: string };
 
 const STATIC_TOPICS: TopicCard[] = [
@@ -147,16 +124,6 @@ async function Topics() {
   );
 }
 
-function TopicsSkeleton() {
-  return (
-    <div className={GRID} aria-hidden>
-      {[0, 1, 2, 3].map((i) => (
-        <Skeleton key={i} className="h-[98px] rounded-2xl bg-hz-band" />
-      ))}
-    </div>
-  );
-}
-
 async function Authors() {
   const fetched = await safe(getAuthors(), []);
   const authors = fetched.length > 0 ? fetched : FALLBACK_AUTHORS;
@@ -189,20 +156,7 @@ async function Authors() {
   );
 }
 
-function AuthorsSkeleton() {
-  return (
-    <div className={GRID} aria-hidden>
-      {[0, 1, 2].map((i) => (
-        <div key={i} className="flex items-center gap-3.5 py-3">
-          <Skeleton className="size-14 shrink-0 rounded-full bg-hz-band" />
-          <Skeleton className="h-5 w-32 bg-hz-band" />
-        </div>
-      ))}
-    </div>
-  );
-}
-
-export default function AboutPage() {
+function AboutPageContent() {
   return (
     <main id="main" className="flex-1 bg-hz-page font-hz-text text-hz-ink">
       <section className="border-b border-hz-rule bg-hz-band">
@@ -224,9 +178,7 @@ export default function AboutPage() {
             हमारे बारे में
           </h1>
           <p className="m-0 font-hz-display text-xl leading-[1.6] text-hz-ink md:text-2xl">
-            <Suspense fallback={<LeadSkeleton />}>
               <AboutLead />
-            </Suspense>
           </p>
         </div>
       </section>
@@ -234,19 +186,13 @@ export default function AboutPage() {
       <section
         className={`${COLUMN} flex flex-col gap-6 pb-10 pt-7 text-lg leading-[1.85] md:pb-[72px] md:pt-12 md:text-[19px]`}
       >
-        <Suspense fallback={<BodySkeleton />}>
           <AboutBody />
-        </Suspense>
 
         <h2 className={`mt-4 ${H2}`}>हम क्या लिखते हैं</h2>
-        <Suspense fallback={<TopicsSkeleton />}>
           <Topics />
-        </Suspense>
 
         <h2 className={`mt-4 ${H2}`}>लेखक</h2>
-        <Suspense fallback={<AuthorsSkeleton />}>
           <Authors />
-        </Suspense>
 
         <h2 className={`mt-4 ${H2}`}>संपर्क</h2>
         <div className="flex flex-wrap gap-x-12 gap-y-6 text-[17px] leading-[1.65]">
@@ -277,5 +223,14 @@ export default function AboutPage() {
 
       <Newsletter />
     </main>
+  );
+}
+
+/** The whole page appears at once: one Suspense boundary shows the full-page skeleton until every section is ready. */
+export default function AboutPage() {
+  return (
+    <Suspense fallback={<PageSkeleton />}>
+      <AboutPageContent />
+    </Suspense>
   );
 }

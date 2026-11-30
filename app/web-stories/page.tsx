@@ -7,8 +7,8 @@ import { getWebStoriesPage } from "@/lib/wordpress";
 import { safe } from "@/lib/safe";
 import { PagePills } from "../_components/Pagination";
 import { Container } from "../_components/SectionHeading";
-import { Skeleton } from "../_components/Skeletons";
 import { Newsletter } from "../_components/Newsletter";
+import { PageSkeleton } from "../_components/PageSkeleton";
 
 export const metadata: Metadata = {
   title: "Discover Trending Web Stories | Indian Temples, Festivals & Hindu Mythology - BeyondZasya",
@@ -21,16 +21,6 @@ const PER_PAGE = 10;
 
 const gridCls =
   "grid grid-cols-[repeat(auto-fill,minmax(min(150px,100%),1fr))] gap-3 md:grid-cols-[repeat(auto-fill,minmax(200px,1fr))] md:gap-5";
-
-function StoriesSkeleton() {
-  return (
-    <div className={gridCls} aria-hidden>
-      {Array.from({ length: PER_PAGE }).map((_, i) => (
-        <Skeleton key={i} className="aspect-[9/16] rounded-2xl bg-hz-band" />
-      ))}
-    </div>
-  );
-}
 
 async function StoriesGrid({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const sp = await searchParams;
@@ -75,7 +65,7 @@ async function StoriesGrid({ searchParams }: { searchParams: Promise<Record<stri
   );
 }
 
-export default function WebStoriesPage({
+function WebStoriesPageContent({
   searchParams,
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
@@ -98,11 +88,18 @@ export default function WebStoriesPage({
         </Container>
       </section>
       <Container className="flex flex-col gap-8 pb-10 pt-6 md:pb-16 md:pt-10">
-        <Suspense fallback={<StoriesSkeleton />}>
           <StoriesGrid searchParams={searchParams} />
-        </Suspense>
       </Container>
       <Newsletter />
     </main>
+  );
+}
+
+/** Reads searchParams, so the whole page sits behind one Suspense boundary showing the full-page skeleton. */
+export default function WebStoriesPage(props: Parameters<typeof WebStoriesPageContent>[0]) {
+  return (
+    <Suspense fallback={<PageSkeleton />}>
+      <WebStoriesPageContent {...props} />
+    </Suspense>
   );
 }

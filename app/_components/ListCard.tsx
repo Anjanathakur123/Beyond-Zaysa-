@@ -32,7 +32,7 @@ export function ListCard({ post, priority = false }: { post: Post; priority?: bo
         )}
       </div>
       {label && (
-        <span className="self-start rounded-full bg-hz-band px-2.5 py-0.5 text-[13px] font-bold text-hz-link">{label}</span>
+        <span className="hz-tag self-start bg-hz-band text-hz-link">{label}</span>
       )}
       <span className="text-[19px] font-semibold leading-[1.45] text-hz-ink group-hover:text-hz-link">{post.title}</span>
       <span className="text-[14px] text-hz-caption">{formatDateHi(post.date)}</span>

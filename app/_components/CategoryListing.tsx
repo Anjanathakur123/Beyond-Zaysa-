@@ -1,6 +1,5 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Suspense } from "react";
 import { CATEGORY_COPY } from "@/lib/category-copy";
 import { CHILD_ORDER, SUB_NAME } from "@/lib/category-names";
 import { CATEGORY_ROUTES } from "@/lib/routes";
@@ -11,7 +10,6 @@ import { ArticleCard } from "./ArticleCard";
 import { IntroCard } from "./IntroCard";
 import { PagePills } from "./Pagination";
 import { Container } from "./SectionHeading";
-import { Skeleton } from "./Skeletons";
 import { Newsletter } from "./Newsletter";
 
 const PER_PAGE = 9;
@@ -78,23 +76,6 @@ async function Listing({
   );
 }
 
-function ListingSkeleton({ route }: { route: CategoryRoute }) {
-  return (
-    <>
-      <Tabs route={route} count={null} />
-      <div aria-hidden className="grid grid-cols-1 gap-x-8 gap-y-10 sm:grid-cols-2 lg:grid-cols-3">
-        {[0, 1, 2, 3, 4, 5].map((i) => (
-          <div key={i} className="flex flex-col gap-2.5 rounded-2xl border border-hz-rule bg-white px-3 pb-5 pt-3">
-            <Skeleton className="aspect-video w-full rounded-xl" />
-            <Skeleton className="h-12 w-full" />
-            <Skeleton className="h-10 w-full" />
-          </div>
-        ))}
-      </div>
-    </>
-  );
-}
-
 export function CategoryListing({
   route,
   searchParams,
@@ -125,9 +106,7 @@ export function CategoryListing({
         </Container>
       </section>
       <Container className="flex flex-col gap-7 pb-10 pt-4 md:pb-16 md:pt-8">
-        <Suspense fallback={<ListingSkeleton route={route} />}>
           <Listing route={route} searchParams={searchParams} />
-        </Suspense>
       </Container>
       <IntroCard intro={copy.intro} more={copy.more} />
       <Newsletter />

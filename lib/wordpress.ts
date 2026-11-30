@@ -192,6 +192,18 @@ export async function getPostsPage(categoryIds: number[], page: number, perPage:
   return { posts: data.map(normalizePost), totalPages, total };
 }
 
+/**
+ * Published post count per category id, from one lightweight categories request (WordPress keeps `count` up to
+ * date). Used for the "N लेख" badges instead of one posts query per category, which could time out and read as 0.
+ */
+export async function getCategoryCounts(): Promise<Record<number, number>> {
+  "use cache";
+  cacheLife({ stale: 300, revalidate: 900, expire: 86400 });
+  cacheTag("wordpress-posts");
+  const data = await fetchJson<{ id: number; count: number }[]>(`${apiBase()}/categories?per_page=100&_fields=id,count`);
+  return Object.fromEntries(data.map((c) => [c.id, c.count]));
+}
+
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 function pickAuthor(raw: any): FullPost["author"] {
   const a = raw?._embedded?.author?.[0];
