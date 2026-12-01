@@ -259,6 +259,303 @@
   }
 }
 
+/* Blog post body (PostView): the redesign's reading type over WordPress HTML. */
+.bz-prose.hz-prose {
+  color: var(--color-hz-ink);
+  font-family: var(--font-hz-text);
+  font-size: 18px;
+  line-height: 1.85;
+}
+@media (min-width: 768px) {
+  .bz-prose.hz-prose {
+    font-size: 19px;
+  }
+}
+.hz-prose p {
+  margin: 0 0 1.5rem;
+}
+.hz-prose h2,
+.hz-prose h3,
+.hz-prose h4 {
+  scroll-margin-top: 1.5rem;
+  color: var(--color-bz-brown);
+  text-wrap: balance;
+}
+.bz-prose.hz-prose h2 {
+  margin: 40px 0 24px;
+  font-family: var(--font-hz-display);
+  font-weight: 400;
+  font-size: 24px;
+  line-height: 1.3;
+}
+.bz-prose.hz-prose h3 {
+  margin: 2rem 0 0.75rem;
+  font-family: var(--font-hz-text);
+  font-weight: 700;
+  font-size: 21px;
+  line-height: 1.35;
+}
+.bz-prose.hz-prose h4 {
+  margin: 1.5rem 0 0.5rem;
+  font-family: var(--font-hz-text);
+  font-weight: 700;
+  font-size: 19px;
+  line-height: 1.4;
+}
+@media (min-width: 768px) {
+  .bz-prose.hz-prose h2 {
+    font-size: 30px;
+  }
+  .bz-prose.hz-prose h3 {
+    font-size: 23px;
+  }
+}
+.bz-prose.hz-prose a {
+  color: var(--color-hz-link);
+  font-weight: 600;
+  text-decoration-color: color-mix(in srgb, var(--color-hz-link) 35%, transparent);
+  text-underline-offset: 3px;
+}
+.bz-prose.hz-prose a:hover {
+  color: var(--color-bz-brown);
+  text-decoration-color: currentColor;
+}
+.hz-prose ul,
+.hz-prose ol {
+  margin: 0 0 1.5rem;
+}
+.hz-prose li::marker {
+  color: var(--color-hz-link);
+}
+.hz-prose figure,
+.hz-prose .wp-block-image,
+.hz-prose .wp-block-embed {
+  margin: 2rem 0;
+}
+.hz-prose img {
+  border-radius: 12px;
+}
+.bz-prose.hz-prose figcaption {
+  margin-top: 0.5rem;
+  color: var(--color-hz-caption);
+  font-size: 14px;
+  line-height: 1.5;
+  text-align: left;
+}
+.hz-prose iframe {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 16 / 9;
+  border: 0;
+  border-radius: 12px;
+}
+.bz-prose.hz-prose blockquote {
+  margin: 2rem 0;
+  padding: 1rem 1.25rem;
+  border-left: 3px solid var(--color-bz-saffron);
+  border-radius: 0 12px 12px 0;
+  background: var(--color-hz-band);
+  color: var(--color-hz-body);
+}
+.hz-prose blockquote p:last-child {
+  margin-bottom: 0;
+}
+/* Tables read like the design's "Quick Facts" box. */
+.bz-prose.hz-prose .wp-block-table,
+.bz-prose.hz-prose > table {
+  margin: 2rem 0;
+  border: 1px solid var(--color-hz-rule);
+  border-radius: 12px;
+  background: var(--color-hz-band);
+  overflow-x: auto;
+}
+.bz-prose.hz-prose table {
+  border: 0;
+  font-size: 16px;
+  line-height: 1.6;
+}
+.bz-prose.hz-prose td,
+.bz-prose.hz-prose th {
+  padding: 0.625rem 1.25rem;
+  border: 0;
+  border-top: 1px solid var(--color-hz-rule-strong);
+  background: transparent;
+  color: var(--color-hz-ink);
+  text-align: left;
+  vertical-align: top;
+}
+.bz-prose.hz-prose tr:first-child td,
+.bz-prose.hz-prose tr:first-child th {
+  border-top: 0;
+}
+.bz-prose.hz-prose td:first-child,
+.bz-prose.hz-prose th {
+  font-weight: 700;
+}
+.bz-prose.hz-prose tbody tr:nth-child(odd):not(:first-child) td,
+.bz-prose.hz-prose tr:first-child td {
+  background: transparent;
+}
+/* Headings keep Tiro's single weight even when the editor wrapped them in <strong>. */
+.hz-prose h2 strong,
+.hz-prose h2 b {
+  font-weight: inherit;
+}
+.hz-prose > :last-child {
+  margin-bottom: 0;
+}
+.hz-prose figure img {
+  width: 100%;
+}
+
+/* "Quick Facts" box (lib/post-html.ts). */
+.hz-facts {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0 0 24px;
+  padding: 16px;
+  border: 1px solid var(--color-hz-rule);
+  border-radius: 12px;
+  background: var(--color-hz-band);
+}
+@media (min-width: 768px) {
+  .hz-facts {
+    padding: 24px;
+  }
+}
+.bz-prose .hz-facts-title {
+  margin: 0 0 8px;
+  color: var(--color-bz-brown);
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1.3;
+}
+.hz-facts dl {
+  margin: 0;
+}
+.hz-fact {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 16px;
+  padding: 8px 0;
+  border-top: 1px solid var(--color-hz-rule-strong);
+  font-size: 16px;
+  line-height: 1.6;
+}
+.hz-fact dt {
+  flex: 0 0 130px;
+  font-weight: 700;
+}
+.hz-fact dd {
+  flex: 1 1 220px;
+  min-width: 0;
+  margin: 0;
+}
+
+/* FAQ accordion (lib/post-html.ts) and native <details>. */
+.hz-faq {
+  display: flex;
+  flex-direction: column;
+  margin: 0 0 24px;
+}
+.hz-prose details {
+  border-top: 1px solid var(--color-hz-rule);
+  padding: 6px 0;
+}
+.hz-prose details:last-child {
+  border-bottom: 1px solid var(--color-hz-rule);
+}
+.hz-prose summary {
+  display: flex;
+  align-items: center;
+  min-height: 48px;
+  cursor: pointer;
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1.4;
+}
+.hz-prose summary::-webkit-details-marker {
+  display: none;
+}
+.bz-prose.hz-prose details > :not(summary) {
+  margin: 0 0 12px;
+  font-size: 17px;
+  line-height: 1.75;
+}
+
+/* YouTube facade: thumbnail + saffron play button; VideoFacades swaps in the player on click. */
+.hz-video,
+.hz-video-frame {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  margin: 2rem 0;
+  border: 0;
+  border-radius: 12px;
+}
+.hz-video {
+  position: relative;
+  overflow: hidden;
+  padding: 0;
+  background: var(--color-hz-ink);
+  cursor: pointer;
+}
+.wp-block-embed__wrapper > .hz-video,
+.wp-block-embed__wrapper > .hz-video-frame {
+  margin: 0;
+}
+.bz-prose .hz-video img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: 0;
+}
+.hz-play {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 68px;
+  height: 68px;
+  margin: -34px 0 0 -34px;
+  border-radius: 50%;
+  background: var(--color-bz-saffron);
+  transition: transform 160ms var(--ease-out-strong);
+}
+@media (hover: hover) and (pointer: fine) {
+  .hz-video:hover .hz-play {
+    transform: scale(1.06);
+  }
+}
+.hz-video:active .hz-play {
+  transform: scale(0.97);
+}
+@media (prefers-reduced-motion: reduce) {
+  .hz-play {
+    transition: none;
+  }
+}
+.hz-prose .rank-math-question,
+.hz-prose .schema-faq-question {
+  display: block;
+  margin: 1.25rem 0 0.25rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--color-hz-rule);
+  font-family: var(--font-hz-text);
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1.4;
+}
+.hz-prose .rank-math-answer p,
+.hz-prose .schema-faq-answer {
+  font-size: 17px;
+  line-height: 1.75;
+}
+
 /* Intro copy on category archives ("परिचय"). */
 .bz-intro p {
   margin: 0 0 1rem;
@@ -468,4 +765,105 @@ font {
   line-height: 1;
   text-align: center;
   white-space: nowrap;
+}
+
+/* Vrat katha body (VratView): larger reading type, Tiro pull quotes, numbered puja steps. */
+.bz-prose.hz-katha {
+  font-size: 19px;
+  line-height: 1.95;
+}
+@media (min-width: 768px) {
+  .bz-prose.hz-katha {
+    font-size: 20px;
+  }
+}
+.bz-prose.hz-katha h2 {
+  margin: 32px 0 24px;
+}
+.bz-prose.hz-katha blockquote {
+  margin: 32px 0;
+  padding: 4px 0 4px 20px;
+  border-radius: 0;
+  background: none;
+  color: var(--color-bz-brown);
+  font-family: var(--font-hz-display);
+  font-size: 22px;
+  line-height: 1.6;
+}
+@media (min-width: 768px) {
+  .bz-prose.hz-katha blockquote {
+    font-size: 26px;
+  }
+}
+.bz-prose.hz-katha ol {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 0;
+  list-style: none;
+  counter-reset: hz-step;
+}
+.bz-prose.hz-katha ol > li {
+  position: relative;
+  margin: 0;
+  padding-left: 46px;
+  counter-increment: hz-step;
+}
+.bz-prose.hz-katha ol > li::before {
+  content: counter(hz-step);
+  position: absolute;
+  left: 0;
+  top: 4px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: var(--color-bz-brown);
+  color: var(--color-hz-page);
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+/* Images inside a post: one shape for all, as wide as the text and not too tall (16:9 on phones, 21:9 wider). */
+.bz-prose.hz-prose figure,
+.bz-prose.hz-prose .wp-block-image {
+  max-width: none;
+  margin-inline: 0;
+  float: none;
+}
+.bz-prose.hz-prose img {
+  display: block;
+  width: 100%;
+  max-width: none;
+  height: auto;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  border-radius: 12px;
+  background: var(--color-hz-band);
+}
+@media (min-width: 768px) {
+  .bz-prose.hz-prose img {
+    aspect-ratio: 21 / 9;
+  }
+}
+/* Video thumbnails: as wide as the text and the same shape as the images; the player itself stays 16:9. */
+.bz-prose.hz-prose .hz-video {
+  max-width: none;
+  margin-inline: 0;
+}
+@media (min-width: 768px) {
+  .bz-prose.hz-prose .hz-video {
+    aspect-ratio: 21 / 9;
+  }
+}
+.bz-prose.hz-prose .hz-video img {
+  height: 100%;
+  aspect-ratio: auto;
+  border-radius: 0;
+}
+.bz-prose.hz-prose figcaption {
+  text-align: center;
 }

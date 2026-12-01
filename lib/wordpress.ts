@@ -28,6 +28,8 @@ export type FullPost = Post & {
   slug: string;
   /** Raw `content.rendered` HTML. */
   content: string;
+  /** Raw WP last-modified date (site-local, no tz). */
+  modified: string;
   /** Full-size featured image URL (hero background), if any. */
   hero: string | null;
   /** Byline author (embedded with the post); null for the site account or when WordPress doesn't send one. */
@@ -218,6 +220,7 @@ function normalizeFull(raw: any): FullPost {
     ...normalizePost(raw),
     slug: String(raw.slug ?? ""),
     content: String(raw.content?.rendered ?? ""),
+    modified: String(raw.modified ?? raw.date ?? ""),
     hero: media && !media.code && media.source_url ? String(media.source_url) : null,
     author: pickAuthor(raw),
   };
@@ -250,6 +253,41 @@ export async function getPageBySlug(slug: string): Promise<FullPost | null> {
   cacheLife({ stale: 60, revalidate: 300, expire: 86400 });
   cacheTag("wordpress-pages");
   return getBySlug("pages", slug);
+}
+
+/**
+ * The post's SEO meta description (Rank Math), used as the article dek. The REST API does not include it, so
+ * this asks Rank Math's headless endpoint first, then reads the `<meta name="description">` of the WordPress
+ * page itself. Null when neither answers (callers fall back to the excerpt).
+ */
+export async function getSeoDescription(link: string): Promise<string | null> {
+  "use cache";
+  cacheLife({ stale: 3600, revalidate: 21600, expire: 604800 });
+  cacheTag("wordpress-posts");
+  const pick = (html: string) => {
+    const tag = html.match(/<meta\s+name=["']description["'][^>]*>/i)?.[0];
+    const content = tag?.match(/content=["']([^"']*)["']/i)?.[1];
+    return content ? decodeEntities(content).trim() || null : null;
+  };
+  try {
+    const res = await fetch(`${wpJsonRoot()}/rankmath/v1/getHead?url=${encodeURIComponent(link)}`, { signal: AbortSignal.timeout(8000) });
+    if (res.ok) {
+      const data = (await res.json()) as { head?: string };
+      const found = data.head ? pick(data.head) : null;
+      if (found) return found;
+    }
+  } catch {
+    /* endpoint off or unreachable: try the page */
+  }
+  try {
+    const res = await fetch(link, { signal: AbortSignal.timeout(8000) });
+    if (!res.ok) return null;
+    // the description sits in <head>; no need to keep the whole page
+    const html = await res.text();
+    return pick(html.slice(0, html.indexOf("</head>") > 0 ? html.indexOf("</head>") : 200000));
+  } catch {
+    return null;
+  }
 }
 
 /** Links of the most recent posts and vrat kathas, for generateStaticParams. */

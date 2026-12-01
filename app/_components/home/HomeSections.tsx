@@ -172,16 +172,16 @@ export async function LeadStories() {
                 href={toSitePath(p.link)}
                 className={`group flex flex-1 flex-col overflow-hidden rounded-2xl border border-hz-rule bg-white ${lift}`}
               >
-                <div className="relative aspect-[2/1] bg-hz-band">
+                <div className="relative aspect-[2/1] min-h-24 shrink bg-hz-band">
                   <PostFill post={p} sizes="(min-width: 1024px) 380px, 100vw" />
                   {p.category && (
-                    <span className="absolute left-3.5 top-3.5 rounded-xl bg-hz-page px-2.5 py-[3px] text-xs font-bold text-bz-brown">
+                    <span className="hz-tag absolute left-3.5 top-3.5 bg-hz-page text-bz-brown">
                       {categoryLabel(p.category)}
                     </span>
                   )}
                 </div>
-                <div className="flex flex-col gap-1.5 px-[18px] pb-[18px] pt-4">
-                  <h2 className="m-0 font-hz-text text-xl font-semibold leading-[1.4] text-hz-ink group-hover:text-hz-link">{p.title}</h2>
+                <div className="flex shrink-0 flex-col gap-1.5 px-[18px] pb-[18px] pt-4">
+                  <h2 className="m-0 line-clamp-3 font-hz-text text-xl font-semibold leading-[1.4] text-hz-ink group-hover:text-hz-link">{p.title}</h2>
                   <span className="text-sm text-hz-caption">{formatDateHi(p.date)}</span>
                 </div>
               </a>
@@ -239,23 +239,30 @@ function PanchangTile({
 }
 
 /** Compact "today" card for category pages: moon, date and the four tiles. Renders nothing without a tithi. */
-export async function PanchangCompact({ aside = false }: { aside?: boolean } = {}) {
+export async function PanchangCompact({ aside = false, headerLink = false }: { aside?: boolean; headerLink?: boolean } = {}) {
   await connection();
   const tithi = await getTodayTithi(todayIst());
   if (!tithi) return null;
   return (
     <section
       aria-labelledby="panchang-compact-title"
-      className={`${aside ? "mb-[18px]" : "mb-3"} flex flex-col gap-3.5 rounded-[20px] border border-hz-rule bg-hz-band p-4 md:p-5`}
+      className={`${headerLink ? "" : aside ? "mb-[18px]" : "mb-3"} flex flex-col gap-3.5 rounded-[20px] border border-hz-rule bg-hz-band p-4 md:p-5`}
     >
-      <div className="flex items-center gap-3">
-        <MoonDisc percent={tithi.moon.percent} waxing={tithi.moon.waxing} size={44} />
-        <div className="flex flex-col">
-          <h2 id="panchang-compact-title" className="m-0 font-hz-text text-xl font-bold leading-snug text-bz-brown">
-            आज का पंचांग
-          </h2>
-          <span className="text-sm text-hz-body">{tithi.dateLine}</span>
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+        <div className="flex items-center gap-3">
+          <MoonDisc percent={tithi.moon.percent} waxing={tithi.moon.waxing} size={44} />
+          <div className="flex flex-col">
+            <h2 id="panchang-compact-title" className="m-0 font-hz-text text-xl font-bold leading-snug text-bz-brown">
+              आज का पंचांग
+            </h2>
+            <span className="text-sm text-hz-body">{tithi.dateLine}</span>
+          </div>
         </div>
+        {headerLink && (
+          <Link href={LINKS.vratKatha} className="py-2.5 text-[15px] font-semibold text-hz-link underline hover:text-bz-brown">
+            आगामी व्रत कथाएँ
+          </Link>
+        )}
       </div>
       <div className={`grid grid-cols-2 gap-2.5 ${aside ? "" : "md:grid-cols-4"}`}>
         <PanchangTile size="sm" name="तिथि" value={tithi.title} sub={tithi.tithiUntil ? `${tithi.tithiUntil} तक` : undefined} display />
@@ -277,6 +284,26 @@ export async function PanchangCompact({ aside = false }: { aside?: boolean } = {
         </Link>
       )}
     </section>
+  );
+}
+
+const MONTHS_HI = ["जन", "फ़र", "मार्च", "अप्रै", "मई", "जून", "जुला", "अग", "सितं", "अक्टू", "नवं", "दिसं"];
+const MONTHS_EN = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+/**
+ * Short month for a YYYY-MM-DD date. Google Translate expands "दिसं" to the full "December", so the English
+ * view gets its own 3-letter label: marked translate="no" and shown only once Google adds `translated-ltr`
+ * to <html>, while the Hindi label hides then.
+ */
+function ShortMonth({ iso }: { iso: string }) {
+  const m = Number(iso.slice(5, 7)) - 1;
+  return (
+    <span>
+      <span className="[.translated-ltr_&]:hidden">{MONTHS_HI[m]}</span>
+      <span translate="no" className="notranslate hidden [.translated-ltr_&]:inline">
+        {MONTHS_EN[m]}
+      </span>
+    </span>
   );
 }
 
@@ -357,9 +384,13 @@ export async function PanchangBand({ showAllLink = true }: { showAllLink?: boole
                       href={katha ? toSitePath(katha.link) : LINKS.vratKatha}
                       className={`group flex min-h-[52px] items-center gap-4 rounded-xl border border-hz-rule bg-white px-4 ${lift}`}
                     >
-                      <time dateTime={v.dateIso} className="w-16 shrink-0 text-sm font-bold text-hz-link">
-                        {v.dateLabel}
+                      <time
+                        dateTime={v.dateIso}
+                        className="w-16 shrink-0 whitespace-nowrap text-[15px] font-bold text-hz-link"
+                      >
+                        {Number(v.dateIso.slice(8, 10))} <ShortMonth iso={v.dateIso} />
                       </time>
+                      <span aria-hidden className="h-6 w-px shrink-0 bg-hz-rule" />
                       <span className="text-[17px] font-semibold text-hz-ink group-hover:text-hz-link">{v.name}</span>
                     </a>
                   </li>

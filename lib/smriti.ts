@@ -252,11 +252,8 @@ export type UpcomingVrat = {
   name: string;
   dateIso: string;
   /** "27 नवं" */
-  dateLabel: string;
   kathaSlug: string | null;
 };
-
-const SHORT_MONTHS = ["जन", "फ़र", "मार्च", "अप्रै", "मई", "जून", "जुला", "अग", "सितं", "अक्टू", "नवं", "दिसं"];
 
 /**
  * Vrats in the next `days` days (today included), in date order; all of them unless `limit` is given.
@@ -273,7 +270,6 @@ export async function getUpcomingVrats(fromIso: string, days = 30, limit = Infin
       out.push({
         name: v.nameHindi || v.name,
         dateIso: d,
-        dateLabel: `${Number(d.slice(8, 10))} ${SHORT_MONTHS[Number(d.slice(5, 7)) - 1]}`,
         kathaSlug: v.katha?.slug ?? null,
       });
     }

@@ -1,0 +1,307 @@
+"use client";
+
+import { useCallback, useEffect, useRef, useState } from "react";
+import { chunkParagraphs } from "@/lib/speech-text";
+
+/** Hindi speech runs at roughly this many characters a second at 1x; used until the real duration is known. */
+const CHARS_PER_SEC = 13;
+const RATES = [1, 1.25, 1.5, 0.75] as const;
+/** Utterance size for the browser voice (long ones stall in Chrome). */
+const MAX_CHUNK = 220;
+
+const fmt = (sec: number) => {
+  const s = Math.max(0, Math.round(sec));
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+};
+
+/** Block elements whose text is the article itself. */
+const BLOCKS = "p, h2, h3, h4, li, summary, blockquote";
+/** Parts of the body that are not read: the facts box, images and captions, video buttons, tables. */
+const SKIP = ".hz-facts, figure, figcaption, .hz-video, table, nav, button";
+
+/** The article's own text, one block per line; nested blocks are read once (from the innermost). */
+function readableText(root: HTMLElement): string {
+  const parts: string[] = [];
+  root.querySelectorAll<HTMLElement>(BLOCKS).forEach((el) => {
+    if (el.closest(SKIP) || el.querySelector(BLOCKS)) return;
+    const t = el.textContent ?? "";
+    if (t.trim()) parts.push(t);
+  });
+  return parts.length ? parts.join("\n") : root.innerText;
+}
+
+/** Male Hindi voices the browsers ship (Edge: Madhur, Windows: Hemant, Apple: Kunal), or any voice named "male". */
+const MALE = /madhur|hemant|kunal|\bmale\b|पुरुष/i;
+/** Known female Hindi voices, used only when no male one exists. */
+const FEMALE = /swara|kalpana|lekha|kiyara|female/i;
+
+/** Best browser Hindi voice: a male voice first (natural/online ones ahead). Null when there is none. */
+function pickHindiVoice(voices: SpeechSynthesisVoice[]): SpeechSynthesisVoice | null {
+  const hi = voices.filter((v) => v.lang.replace("_", "-").toLowerCase().startsWith("hi"));
+  const score = (v: SpeechSynthesisVoice) =>
+    (MALE.test(v.name) ? 10 : FEMALE.test(v.name) ? 0 : 5) + (/natural|online|google/i.test(v.name) ? 1 : 0);
+  return hi.sort((a, b) => score(b) - score(a))[0] ?? null;
+}
+
+/** The voice list loads asynchronously; wait for it (up to 2s) instead of falling back to an English voice. */
+function loadVoices(): Promise<SpeechSynthesisVoice[]> {
+  const synth = window.speechSynthesis;
+  const now = synth.getVoices();
+  if (now.length) return Promise.resolve(now);
+  return new Promise((resolve) => {
+    const done = () => {
+      synth.removeEventListener("voiceschanged", done);
+      clearTimeout(timer);
+      resolve(synth.getVoices());
+    };
+    const timer = setTimeout(done, 2000);
+    synth.addEventListener("voiceschanged", done);
+  });
+}
+
+/**
+ * "कथा सुनें" / "लेख सुनें" bar. Plays `audioSrc` (the article read by Azure's male Hindi voice, see
+ * /api/listen); if that is unavailable it reads the element `targetId` with the browser's own Hindi voice.
+ * Play/pause, progress, elapsed / total time and a speed button.
+ */
+export function ListenBar({
+  targetId,
+  title,
+  label = "कथा सुनें",
+  audioSrc,
+}: {
+  targetId: string;
+  title: string;
+  label?: string;
+  audioSrc?: string;
+}) {
+  const [mode, setMode] = useState<"audio" | "speech">(audioSrc ? "audio" : "speech");
+  const [playing, setPlaying] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [rateIdx, setRateIdx] = useState(0);
+  const [notice, setNotice] = useState<string | null>(null);
+  const rate = RATES[rateIdx];
+
+  // shared progress, in seconds
+  const [elapsed, setElapsed] = useState(0);
+  const [duration, setDuration] = useState(0);
+  const [estimate, setEstimate] = useState(0); // seconds at 1x, from the text length
+
+  /* ---------- browser voice ---------- */
+  const chunks = useRef<string[]>([]);
+  const starts = useRef<number[]>([]);
+  const idx = useRef(0);
+  const token = useRef(0);
+  const tick = useRef<ReturnType<typeof setInterval>>(undefined);
+  const voice = useRef<SpeechSynthesisVoice | null>(null);
+
+  const load = useCallback(() => {
+    if (chunks.current.length) return;
+    const body = document.getElementById(targetId);
+    const list = chunkParagraphs(`${title}\n${body ? readableText(body) : ""}`, MAX_CHUNK).map((p) => p.join(" "));
+    let n = 0;
+    starts.current = list.map((c) => {
+      const at = n;
+      n += c.length;
+      return at;
+    });
+    chunks.current = list;
+    setEstimate(n / CHARS_PER_SEC);
+  }, [targetId, title]);
+
+  const stopSpeech = useCallback(() => {
+    token.current++;
+    clearInterval(tick.current);
+    if ("speechSynthesis" in window) window.speechSynthesis.cancel();
+  }, []);
+
+  const speakRef = useRef<(i: number, r: number) => void>(() => {});
+  const speakFrom = useCallback(
+    (i: number, r: number) => {
+      stopSpeech();
+      const my = token.current;
+      if (i >= chunks.current.length) {
+        idx.current = 0;
+        setElapsed(0);
+        setPlaying(false);
+        return;
+      }
+      idx.current = i;
+      setElapsed(starts.current[i] / CHARS_PER_SEC);
+      const u = new SpeechSynthesisUtterance(chunks.current[i]);
+      u.lang = "hi-IN";
+      u.rate = r;
+      if (voice.current) u.voice = voice.current;
+      u.onend = () => {
+        if (my === token.current) speakRef.current(i + 1, r);
+      };
+      u.onerror = () => {
+        if (my === token.current) setPlaying(false);
+      };
+      window.speechSynthesis.speak(u);
+      const end = (starts.current[i] + chunks.current[i].length) / CHARS_PER_SEC;
+      tick.current = setInterval(() => setElapsed((e) => Math.min(end, e + r / 4)), 250);
+      setPlaying(true);
+    },
+    [stopSpeech],
+  );
+  useEffect(() => {
+    speakRef.current = speakFrom;
+  }, [speakFrom]);
+
+  const startSpeech = useCallback(
+    async (r: number) => {
+      if (!("speechSynthesis" in window)) {
+        setNotice("इस ब्राउज़र में सुनने की सुविधा उपलब्ध नहीं है");
+        return;
+      }
+      load();
+      if (!voice.current) voice.current = pickHindiVoice(await loadVoices());
+      if (!voice.current) {
+        setNotice("इस ब्राउज़र में हिंदी आवाज़ उपलब्ध नहीं है");
+        return;
+      }
+      speakRef.current(idx.current, r);
+    },
+    [load],
+  );
+
+  /* ---------- server voice (MP3) ---------- */
+  const audio = useRef<HTMLAudioElement | null>(null);
+  const rateRef = useRef<number>(rate);
+  useEffect(() => {
+    rateRef.current = rate;
+  }, [rate]);
+
+  const ensureAudio = useCallback(() => {
+    if (audio.current || !audioSrc) return audio.current;
+    const a = new Audio();
+    a.preload = "none";
+    a.src = audioSrc;
+    a.addEventListener("playing", () => {
+      setLoading(false);
+      setPlaying(true);
+    });
+    a.addEventListener("pause", () => setPlaying(false));
+    a.addEventListener("waiting", () => setLoading(true));
+    a.addEventListener("timeupdate", () => setElapsed(a.currentTime));
+    a.addEventListener("durationchange", () => setDuration(Number.isFinite(a.duration) ? a.duration : 0));
+    a.addEventListener("ended", () => {
+      setPlaying(false);
+      setElapsed(0);
+      // the stream's length is only known at the end
+      if (Number.isFinite(a.duration)) setDuration(a.duration);
+    });
+    a.addEventListener("error", () => {
+      // server voice unavailable: read with the browser's voice instead
+      setLoading(false);
+      setPlaying(false);
+      audio.current = null;
+      setMode("speech");
+      void startSpeech(rateRef.current);
+    });
+    audio.current = a;
+    return a;
+  }, [audioSrc, startSpeech]);
+
+  useEffect(() => {
+    const t = setTimeout(load, 0); // text length -> time estimate before the first play
+    const tokenRef = token;
+    const tickRef = tick;
+    const audioRef = audio;
+    return () => {
+      clearTimeout(t);
+      tokenRef.current++;
+      clearInterval(tickRef.current);
+      if ("speechSynthesis" in window) window.speechSynthesis.cancel();
+      audioRef.current?.pause();
+    };
+  }, [load]);
+
+  /* ---------- controls ---------- */
+  const toggle = () => {
+    setNotice(null);
+    if (mode === "audio") {
+      const a = ensureAudio();
+      if (!a) return;
+      if (playing) {
+        a.pause();
+      } else {
+        a.playbackRate = rate;
+        setLoading(true);
+        a.play().catch(() => setLoading(false));
+      }
+      return;
+    }
+    if (playing) {
+      stopSpeech();
+      setElapsed((starts.current[idx.current] ?? 0) / CHARS_PER_SEC);
+      setPlaying(false);
+    } else {
+      void startSpeech(rate);
+    }
+  };
+
+  const cycleRate = () => {
+    const next = (rateIdx + 1) % RATES.length;
+    setRateIdx(next);
+    if (mode === "audio") {
+      if (audio.current) audio.current.playbackRate = RATES[next];
+    } else if (playing) {
+      speakFrom(idx.current, RATES[next]);
+    }
+  };
+
+  const total = duration > 0 ? duration : estimate;
+  const shownTotal = mode === "speech" ? total / rate : total;
+  const shownElapsed = mode === "speech" ? elapsed / rate : elapsed;
+  const pct = total ? Math.min(100, (elapsed / total) * 100) : 0;
+
+  return (
+    <div className="mt-2 flex items-center gap-3.5 rounded-[32px] bg-bz-brown py-2.5 pl-2.5 pr-3.5 text-hz-page">
+      <button
+        type="button"
+        onClick={toggle}
+        aria-label={playing ? "रोकें" : label}
+        aria-pressed={playing}
+        className="flex size-12 shrink-0 items-center justify-center rounded-full bg-bz-saffron active:scale-[0.97] motion-safe:transition-transform motion-safe:duration-150 motion-safe:ease-out-strong"
+      >
+        {playing ? (
+          <svg aria-hidden width="20" height="20" viewBox="0 0 24 24" fill="#2B1A0E">
+            <path d="M7 5h4v14H7zM13 5h4v14h-4z" />
+          </svg>
+        ) : (
+          <svg aria-hidden width="20" height="20" viewBox="0 0 24 24" fill="#2B1A0E">
+            <path d="M8 5v14l11-7z" />
+          </svg>
+        )}
+      </button>
+      <div className="flex min-w-0 flex-auto flex-col gap-1.5">
+        <span className="text-[15px] font-bold" role="status">
+          {notice ?? (loading ? "आवाज़ तैयार हो रही है…" : label)}
+        </span>
+        <div
+          role="progressbar"
+          aria-label="ऑडियो प्रगति"
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-valuenow={Math.round(pct)}
+          className="h-1 overflow-hidden rounded-xl bg-[#7a5a3e]"
+        >
+          <div className="h-1 rounded-xl bg-bz-saffron" style={{ width: `${pct}%` }} />
+        </div>
+      </div>
+      <span className="shrink-0 text-sm tabular-nums text-hz-cream-text">
+        {fmt(shownElapsed)} / {total ? fmt(shownTotal) : "–:––"}
+      </span>
+      <button
+        type="button"
+        onClick={cycleRate}
+        aria-label={`गति बदलें (अभी ${rate}x)`}
+        className="h-11 min-w-11 shrink-0 rounded-[22px] border border-[#a98b6b] bg-transparent px-2.5 text-sm font-bold text-hz-page active:scale-[0.97] motion-safe:transition-transform motion-safe:duration-150"
+      >
+        {rate}x
+      </button>
+    </div>
+  );
+}

@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { extractElementorArticle } from "@/lib/article";
 import { CATEGORY_COPY } from "@/lib/category-copy";
 import {
   NEWS,
@@ -20,7 +19,8 @@ import {
   stripTags,
 } from "@/lib/wordpress";
 import type { FullPost } from "@/lib/wordpress";
-import { ArticleView } from "../_components/ArticleView";
+import { VratView } from "../_components/VratView";
+import { PostView } from "../_components/PostView";
 import { ArticleBody } from "../_components/ArticleBody";
 import { CategoryListing } from "../_components/CategoryListing";
 import { SectionHub } from "../_components/SectionHub";
@@ -176,10 +176,10 @@ export default async function Page({
     case "news":
       return <NewsArchive searchParams={searchParams} />;
     case "post":
-      return <ArticleView kind="post" post={resolved.post} body={resolved.post.content} />;
+      return <PostView post={resolved.post} />;
     case "vrat":
       return (
-        <ArticleView kind="vrat" post={resolved.post} body={extractElementorArticle(resolved.post.content)} />
+        <VratView post={resolved.post} />
       );
     case "page":
       return (
