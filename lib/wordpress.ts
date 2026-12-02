@@ -47,17 +47,6 @@ export type WebStory = {
   poster: { url: string; width: number; height: number } | null;
 };
 
-export type Panchang = {
-  day: string;
-  month: string;
-  paksha: string;
-  tithi: string;
-  samvata: string;
-  /** Moon phase for the header disc: illuminated percent and whether it is waxing (Shukla). */
-  moon: { percent: number; waxing: boolean };
-  rows: { label: string; value: string }[];
-};
-
 /** Category ids (verified against the live site). */
 export const CATEGORY_IDS = {
   news: 230,
@@ -373,15 +362,6 @@ export async function getPostsBySlugs(slugs: string[]): Promise<Post[]> {
   const data = await fetchJson<unknown[]>(url);
   const posts = data.map((raw) => ({ slug: String((raw as { slug?: string }).slug ?? ""), post: normalizePost(raw) }));
   return slugs.flatMap((slug) => posts.filter((p) => p.slug === slug).map((p) => p.post));
-}
-
-/** Latest items of the `vrat-katha` custom post type. */
-export async function getVratKatha(perPage: number): Promise<Post[]> {
-  "use cache";
-  cacheLife({ stale: 300, revalidate: 900, expire: 86400 });
-  cacheTag("wordpress-vrat-katha");
-  const data = await fetchJson<unknown[]>(`${apiBase()}/vrat-katha?_embed&per_page=${perPage}`);
-  return data.map(normalizePost);
 }
 
 /** One page of `vrat-katha` items in a vrat category, plus the total page count. */
