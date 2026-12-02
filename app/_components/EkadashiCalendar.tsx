@@ -1,0 +1,144 @@
+import { connection } from "next/server";
+import { ekadashiInfo } from "@/lib/ekadashi";
+import type { Paksha } from "@/lib/ekadashi";
+import { hindiOnlyTitle } from "@/lib/post-html";
+import { toSitePath } from "@/lib/routes";
+import { safe } from "@/lib/safe";
+import { getUpcomingVrats, todayIst } from "@/lib/smriti";
+
+export type EkadashiItem = { id: number; slug: string; title: string; link: string };
+
+/** Hover lift for the katha rows (hover is gated to real pointers by Tailwind v4), press feedback on all. */
+const row =
+  "group flex min-h-[52px] items-center justify-between gap-3 rounded-lg px-3 py-2 no-underline motion-safe:transition-[background-color,scale] motion-safe:duration-150 motion-safe:ease-out-strong hover:bg-hz-band active:scale-[0.98]";
+
+function Arrow() {
+  return (
+    <svg
+      aria-hidden
+      width="16"
+      height="16"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      className="shrink-0 text-hz-caption motion-safe:transition-transform motion-safe:duration-150 group-hover:translate-x-0.5 group-hover:text-hz-link"
+    >
+      <path d="M9 6l6 6-6 6" />
+    </svg>
+  );
+}
+
+/**
+ * "सालभर की 24 एकादशियाँ": one card per Hindu month (मार्गशीर्ष to कार्तिक), each with its कृष्ण and शुक्ल
+ * पक्ष Ekadashi linking to that katha. Kathas outside the 24 are listed after the months.
+ */
+export function EkadashiCalendar({ heading, items }: { heading: string; items: EkadashiItem[] }) {
+  const months: { month: string; days: Partial<Record<Paksha, EkadashiItem>> }[] = [];
+  const others: EkadashiItem[] = [];
+  for (const item of items) {
+    const info = ekadashiInfo(item.slug);
+    if (!info) {
+      others.push(item);
+      continue;
+    }
+    let m = months.find((x) => x.month === info.month);
+    if (!m) months.push((m = { month: info.month, days: {} }));
+    m.days[info.paksha] = item;
+  }
+  if (months.length === 0 && others.length === 0) return null;
+
+  return (
+    <section aria-labelledby="ekadashi-list" className="flex flex-col gap-5">
+      <div className="flex flex-col gap-1">
+        <h2 id="ekadashi-list" className="font-hz-display text-[28px] font-normal leading-tight text-bz-brown md:text-[34px]">
+          {heading}
+        </h2>
+        <p className="text-[15px] text-hz-body">हिन्दू पंचांग के क्रम में, मार्गशीर्ष से कार्तिक तक। किसी भी एकादशी की कथा पढ़ें या सुनें।</p>
+      </div>
+
+      <ol className="grid grid-cols-[repeat(auto-fill,minmax(min(300px,100%),1fr))] gap-3">
+        {months.map(({ month, days }, i) => (
+          <li key={month} className="flex flex-col rounded-xl border border-hz-rule bg-white p-2 pt-3">
+            <div className="flex items-baseline justify-between px-3 pb-1">
+              <h3 className="text-[17px] font-bold text-bz-brown">{month}</h3>
+              <span className="text-xs tabular-nums text-hz-caption">माह {i + 1}</span>
+            </div>
+            {(["कृष्ण", "शुक्ल"] as const).map((paksha) => {
+              const item = days[paksha];
+              if (!item) return null;
+              return (
+                <a key={paksha} href={toSitePath(item.link)} className={row}>
+                  <span className="flex min-w-0 flex-col">
+                    <span className="text-xs font-medium text-bz-saffron">{paksha} पक्ष</span>
+                    <span className="text-[17px] font-semibold text-hz-ink group-hover:text-hz-link">
+                      {hindiOnlyTitle(item.title)}
+                    </span>
+                  </span>
+                  <Arrow />
+                </a>
+              );
+            })}
+          </li>
+        ))}
+      </ol>
+
+      {others.length > 0 && (
+        <div className="flex flex-col gap-2">
+          <h3 className="text-lg font-bold text-bz-brown">एकादशी की और कथाएँ</h3>
+          <ul className="flex flex-col rounded-xl border border-hz-rule bg-white p-2">
+            {others.map((item) => (
+              <li key={item.id}>
+                <a href={toSitePath(item.link)} className={row}>
+                  <span className="text-[17px] font-semibold text-hz-ink group-hover:text-hz-link">{hindiOnlyTitle(item.title)}</span>
+                  <Arrow />
+                </a>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </section>
+  );
+}
+
+const dateHi = (iso: string) =>
+  new Intl.DateTimeFormat("hi-IN", { timeZone: "UTC", day: "numeric", month: "long", weekday: "long" }).format(
+    new Date(`${iso}T12:00:00Z`),
+  );
+
+/**
+ * "अगली एकादशी" strip: the next Ekadashi in the coming 30 days (Smriti panchang), linking to its katha.
+ * Read per request (IST day); render inside <Suspense>. Nothing when the panchang is unavailable.
+ */
+export async function NextEkadashi({ items }: { items: EkadashiItem[] }) {
+  await connection();
+  const today = todayIst();
+  const vrats = await safe(getUpcomingVrats(today, 30), []);
+  const bySlug = new Map(items.map((i) => [i.slug, i]));
+  const next = vrats.find((v) => v.kathaSlug && bySlug.has(v.kathaSlug));
+  const item = next?.kathaSlug ? bySlug.get(next.kathaSlug) : undefined;
+  if (!next || !item) return null;
+  const info = ekadashiInfo(item.slug);
+  const isToday = next.dateIso === today;
+
+  return (
+    <a
+      href={toSitePath(item.link)}
+      className="group flex flex-wrap items-center justify-between gap-x-6 gap-y-2 rounded-xl border border-bz-gold/50 bg-bz-cream px-5 py-4 no-underline motion-safe:transition-[translate,box-shadow,scale] motion-safe:duration-200 motion-safe:ease-out-strong hover:-translate-y-0.5 hover:shadow-[0_10px_24px_-12px_rgba(74,48,27,0.35)] active:scale-[0.98]"
+    >
+      <span className="flex flex-col gap-0.5">
+        <span className="text-sm font-semibold text-bz-saffron">
+          {isToday ? "आज एकादशी है" : "अगली एकादशी"} · <time dateTime={next.dateIso}>{dateHi(next.dateIso)}</time>
+        </span>
+        <span className="font-hz-display text-2xl text-bz-brown group-hover:text-hz-link">{hindiOnlyTitle(item.title)}</span>
+        {info && (
+          <span className="text-sm text-hz-body">
+            {info.month} मास, {info.paksha} पक्ष
+          </span>
+        )}
+      </span>
+      <span className="text-[15px] font-semibold text-hz-link underline underline-offset-4">कथा पढ़ें →</span>
+    </a>
+  );
+}

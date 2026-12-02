@@ -26,6 +26,8 @@ export type Post = {
 /** A single post / vrat katha / page with its body. */
 export type FullPost = Post & {
   slug: string;
+  /** WordPress parent id (0 when none). Ekadashi kathas have the "एकादशी व्रत कथा" page as parent. */
+  parent: number;
   /** Raw `content.rendered` HTML. */
   content: string;
   /** Raw WP last-modified date (site-local, no tz). */
@@ -219,6 +221,7 @@ function normalizeFull(raw: any): FullPost {
   return {
     ...normalizePost(raw),
     slug: String(raw.slug ?? ""),
+    parent: Number(raw.parent ?? 0) || 0,
     content: String(raw.content?.rendered ?? ""),
     modified: String(raw.modified ?? raw.date ?? ""),
     hero: media && !media.code && media.source_url ? String(media.source_url) : null,
@@ -229,6 +232,56 @@ function normalizeFull(raw: any): FullPost {
 async function getBySlug(type: "posts" | "vrat-katha" | "pages", slug: string): Promise<FullPost | null> {
   const data = await fetchJson<unknown[]>(`${apiBase()}/${type}?_embed=wp:featuredmedia,wp:term,author&slug=${encodeURIComponent(slug)}`);
   return data.length > 0 ? normalizeFull(data[0]) : null;
+}
+
+/** "https://beyondzasya.com/a/b/" -> "/a/b", decoded and lower-cased, for comparing permalinks. */
+function permalinkKey(link: string): string {
+  let path = link;
+  try {
+    path = new URL(link, "https://beyondzasya.com").pathname;
+  } catch {
+    /* keep as is */
+  }
+  try {
+    path = decodeURIComponent(path);
+  } catch {
+    /* already decoded */
+  }
+  return (path.replace(/\/+$/, "") || "/").toLowerCase();
+}
+
+/**
+ * Permalink -> slug for every post and vrat katha. Some items have a custom permalink in WordPress that is not
+ * their slug (e.g. slug "satayug-se-kaliyug", URL /stories/satayug-se-kaliyug-kyon-badla-insaan-ka-aakar), so
+ * the URL's last segment can't always be looked up as a slug. Only slug + link are fetched, so this stays small.
+ */
+async function getPermalinkIndex(): Promise<Record<string, { type: "posts" | "vrat-katha"; slug: string }>> {
+  "use cache";
+  cacheLife({ stale: 300, revalidate: 900, expire: 86400 });
+  cacheTag("wordpress-posts");
+  cacheTag("wordpress-vrat-katha");
+  const index: Record<string, { type: "posts" | "vrat-katha"; slug: string }> = {};
+  for (const type of ["posts", "vrat-katha"] as const) {
+    for (let page = 1; page <= 20; page++) {
+      const { data, totalPages } = await fetchJsonWithPages<{ slug: string; link: string }[]>(
+        `${apiBase()}/${type}?per_page=100&page=${page}&_fields=slug,link`,
+      );
+      for (const item of data) index[permalinkKey(item.link)] = { type, slug: item.slug };
+      if (page >= totalPages || data.length === 0) break;
+    }
+  }
+  return index;
+}
+
+/**
+ * The post or vrat katha whose WordPress permalink is `path` (e.g. "/gods/maa-baglamukhi-is-the-8th-mahavidya-goddess"),
+ * for URLs whose last segment is not the item's slug. Null when no item has that permalink.
+ */
+export async function getByPermalink(path: string): Promise<{ type: "posts" | "vrat-katha"; post: FullPost } | null> {
+  const hit = (await getPermalinkIndex())[permalinkKey(path)];
+  if (!hit) return null;
+  const post = hit.type === "posts" ? await getPostBySlug(hit.slug) : await getVratBySlug(hit.slug);
+  return post ? { type: hit.type, post } : null;
 }
 
 /** Single post by slug, or null when WordPress has none. */
@@ -339,6 +392,20 @@ export async function getVratPage(categoryId: number, page: number, perPage: num
   const url = `${apiBase()}/vrat-katha?_embed=wp:featuredmedia&per_page=${perPage}&page=${page}&categories=${categoryId}&${LIST_FIELDS}`;
   const { data, totalPages, total } = await fetchJsonWithPages<unknown[]>(url);
   return { posts: data.map(normalizePost), totalPages, total };
+}
+
+/**
+ * Child kathas of a vrat katha (WordPress `parent`), e.g. the 24 Ekadashis under /vrat-katha/ekadashi-vrat-katha.
+ * Empty for a katha without children.
+ */
+export async function getVratChildren(parentId: number): Promise<(Post & { slug: string })[]> {
+  "use cache";
+  cacheLife({ stale: 300, revalidate: 900, expire: 86400 });
+  cacheTag("wordpress-vrat-katha");
+  const data = await fetchJson<{ slug?: string }[]>(
+    `${apiBase()}/vrat-katha?_embed=wp:featuredmedia&parent=${parentId}&per_page=100&${LIST_FIELDS},slug`,
+  );
+  return data.map((raw) => ({ ...normalizePost(raw), slug: String(raw.slug ?? "") }));
 }
 
 /** `vrat-katha` items by id (for posts that have no category). */

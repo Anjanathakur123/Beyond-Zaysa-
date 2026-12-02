@@ -10,8 +10,13 @@ export type TocItem = { id: string; text: string; level: 2 | 3 };
  */
 export function extractElementorArticle(html: string): string {
   const startMarker = html.indexOf("contents_table");
-  const endMarker = html.indexOf("Previous Post");
-  const scope = html.slice(startMarker === -1 ? 0 : startMarker, endMarker === -1 ? undefined : endMarker);
+  const from = startMarker === -1 ? 0 : startMarker;
+  // The article ends at "Previous Post" or at the first post grid after it, whichever comes first: some kathas
+  // (e.g. the Ekadashis) carry a "लेटेस्ट पोस्ट" loop grid whose cards are heading / image widgets too.
+  const ends = ["Previous Post", "elementor-widget-loop-grid", "elementor-widget-posts"]
+    .map((m) => html.indexOf(m, from))
+    .filter((i) => i !== -1);
+  const scope = html.slice(from, ends.length ? Math.min(...ends) : undefined);
   const out: string[] = [];
   const re =
     /<div class="elementor-element [^"]*elementor-widget-(heading|text-editor|image)[^"]*"[^>]*>\s*<div class="elementor-widget-container">([\s\S]*?)<\/div>\s*<\/div>/g;
@@ -25,6 +30,9 @@ export function extractElementorArticle(html: string): string {
       out.push(inner);
     }
   }
+  // The grid's own title ("लेटेस्ट पोस्ट") is a heading widget just before it: drop it.
+  // Its title tag is a <p>, so match on the text.
+  while (out.length && /^(लेटेस्ट|latest|recent)/i.test(stripTags(out[out.length - 1]))) out.pop();
   return out.join("\n");
 }
 
