@@ -13,6 +13,7 @@ import { PageSkeleton } from "../_components/PageSkeleton";
 export const metadata: Metadata = {
   title: "Explore - BeyondZasya",
   description: "माइथोलॉजी, हैरिटेज और कल्चर के सभी लेख एक जगह।",
+  alternates: { canonical: "/explore/" },
 };
 
 const PER_PAGE = 9;
@@ -62,7 +63,7 @@ function href(sort: Sort, cat: Cat, page = 1) {
   if (cat !== "all") q.set("cat", cat);
   if (page > 1) q.set("page", String(page));
   const s = q.toString();
-  return s ? `/explore?${s}` : "/explore";
+  return s ? `/explore/?${s}` : "/explore/";
 }
 
 function Controls({ sort, cat }: { sort: Sort; cat: Cat }) {

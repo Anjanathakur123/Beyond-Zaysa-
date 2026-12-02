@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { pagedHref } from "@/lib/pagination";
 
 export function pageList(current: number, total: number): (number | "gap")[] {
   const set = new Set<number>([1, total, current - 1, current, current + 1]);
@@ -18,10 +19,10 @@ export function pageList(current: number, total: number): (number | "gap")[] {
 const item =
   "inline-flex min-h-11 min-w-8 items-center justify-center rounded px-1.5 text-sm text-bz-brown active:scale-[0.97] motion-safe:transition-[scale,background-color,color] motion-safe:duration-150 motion-safe:ease-out-strong";
 
-/** Numbered pagination with ellipsis + Next, active = brown square (live). Links use `?page=N`. */
+/** Numbered pagination with ellipsis + Next, active = brown square (live). Links use /page/N/ (lib/pagination.ts). */
 export function Pagination({ basePath, current, total }: { basePath: string; current: number; total: number }) {
   if (total <= 1) return null;
-  const href = (n: number) => (n <= 1 ? basePath : `${basePath}?page=${n}`);
+  const href = (n: number) => pagedHref(basePath, n);
   return (
     <nav aria-label="Pagination" className="flex justify-center pt-5">
       <ul className="flex flex-wrap items-center justify-center gap-0.5">
@@ -67,10 +68,10 @@ const pill =
   "flex items-center justify-center rounded-xl text-base active:scale-[0.97] motion-safe:transition-[scale,background-color,color] motion-safe:duration-150 motion-safe:ease-out-strong";
 const pillLink = `${pill} border border-[#C9B691] font-semibold text-hz-ink hover:bg-hz-band`;
 
-/** Redesigned pill pagination (Prev / numbers / Next) used by the new-design listings. Links use `?page=N`. */
+/** Redesigned pill pagination (Prev / numbers / Next) used by the new-design listings. Links use /page/N/ (lib/pagination.ts). */
 export function PagePills({ basePath, current, total }: { basePath: string; current: number; total: number }) {
   if (total <= 1) return null;
-  const href = (n: number) => (n <= 1 ? basePath : `${basePath}?page=${n}`);
+  const href = (n: number) => pagedHref(basePath, n);
   return (
     <nav aria-label="पेज" className="flex flex-wrap items-center justify-center gap-2 pt-2">
       {current > 1 && (

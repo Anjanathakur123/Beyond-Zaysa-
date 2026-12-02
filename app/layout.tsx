@@ -50,6 +50,8 @@ const mukta = Mukta({
 });
 
 export const metadata: Metadata = {
+  // Canonical and Open Graph URLs resolve against the production domain (with a trailing slash, see next.config.ts).
+  metadataBase: new URL("https://beyondzasya.com"),
   title: "Beyond Zasya | माइथोलॉजी, हेरिटेज और कल्चर",
   description:
     "धर्म, कथा और तथ्य: व्रत-त्योहार, मंदिर, माइथोलॉजी और ट्रेंडिंग खबरें, शोध-आधारित।",

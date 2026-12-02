@@ -105,7 +105,7 @@ export function VratArchive({
                 होम
               </Link>
               <span aria-hidden>/</span>
-              <Link href="/vrat-katha" className="hover:underline">
+              <Link href="/vrat-katha/" className="hover:underline">
                 व्रत कथा
               </Link>
               <span aria-hidden>/</span>
@@ -124,7 +124,7 @@ export function VratArchive({
             return (
               <Link
                 key={path}
-                href={`/${path}`}
+                href={`/${path}/`}
                 aria-current={active ? "page" : undefined}
                 className={`flex min-h-11 shrink-0 items-center border-b-[3px] px-0.5 py-3.5 text-base ${
                   active ? "border-bz-saffron font-bold text-bz-brown" : "border-transparent font-semibold text-hz-body hover:text-bz-brown"

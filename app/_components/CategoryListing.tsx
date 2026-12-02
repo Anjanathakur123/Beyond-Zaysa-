@@ -9,10 +9,10 @@ import { getPostsPage, stripTags } from "@/lib/wordpress";
 import { ArticleCard } from "./ArticleCard";
 import { IntroCard } from "./IntroCard";
 import { PagePills } from "./Pagination";
+import { PER_PAGE } from "@/lib/pagination";
 import { Container } from "./SectionHeading";
 import { Newsletter } from "./Newsletter";
 
-const PER_PAGE = 9;
 
 const tabBase = "flex min-h-11 shrink-0 items-center border-b-[3px] px-0.5 py-3 text-[17px] motion-safe:transition-colors motion-safe:duration-150 motion-safe:ease-out-strong";
 
@@ -28,7 +28,7 @@ function Tabs({ route, count }: { route: CategoryRoute; count: number | null }) 
           return (
             <Link
               key={s.path}
-              href={`/${s.path}`}
+              href={`/${s.path}/`}
               aria-current={active ? "page" : undefined}
               className={`${tabBase} ${active ? "border-bz-saffron font-bold text-bz-brown" : "border-transparent font-semibold text-hz-caption hover:text-bz-brown"}`}
             >
@@ -52,7 +52,7 @@ async function Listing({
   const sp = await searchParams;
   const raw = Array.isArray(sp.page) ? sp.page[0] : sp.page;
   const page = Math.max(1, Number.parseInt(raw ?? "1", 10) || 1);
-  const result = await safe(getPostsPage([route.id], page, PER_PAGE), null);
+  const result = await safe(getPostsPage([route.id], page, PER_PAGE.category), null);
   // WordPress rejects out-of-range pages (400 → null) or returns them empty: both are a 404 past page 1.
   if (page > 1 && (!result || result.posts.length === 0)) notFound();
   return (
@@ -69,7 +69,7 @@ async function Listing({
               <ArticleCard key={p.id} post={p} priority={i < 3} excerpt showCategory={false} />
             ))}
           </div>
-          <PagePills basePath={`/${route.path}`} current={page} total={result.totalPages} />
+          <PagePills basePath={`/${route.path}/`} current={page} total={result.totalPages} />
         </>
       )}
     </>
@@ -95,7 +95,7 @@ export function CategoryListing({
               होम
             </Link>
             <span aria-hidden>/</span>
-            <Link href={`/${pillar.path}`} className="text-hz-caption">
+            <Link href={`/${pillar.path}/`} className="text-hz-caption">
               {CATEGORY_COPY[pillar.slug].title}
             </Link>
             <span aria-hidden>/</span>
