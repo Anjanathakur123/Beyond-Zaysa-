@@ -60,31 +60,25 @@ function loadVoices(): Promise<SpeechSynthesisVoice[]> {
 }
 
 /**
- * "कथा सुनें" / "लेख सुनें" bar. Plays `audioSrc` (the article read by Azure's male Hindi voice, see
- * /api/listen); if that is unavailable it reads the element `targetId` with the browser's own Hindi voice.
- * Play/pause, progress, elapsed / total time and a speed button.
+ * "कथा सुनें" / "लेख सुनें" bar. Reads the element `targetId` with the browser's own Hindi voice.
+ * Play/pause, progress, elapsed / estimated total time and a speed button.
  */
 export function ListenBar({
   targetId,
   title,
   label = "कथा सुनें",
-  audioSrc,
 }: {
   targetId: string;
   title: string;
   label?: string;
-  audioSrc?: string;
 }) {
-  const [mode, setMode] = useState<"audio" | "speech">(audioSrc ? "audio" : "speech");
   const [playing, setPlaying] = useState(false);
-  const [loading, setLoading] = useState(false);
   const [rateIdx, setRateIdx] = useState(0);
   const [notice, setNotice] = useState<string | null>(null);
   const rate = RATES[rateIdx];
 
-  // shared progress, in seconds
+  // progress, in seconds
   const [elapsed, setElapsed] = useState(0);
-  const [duration, setDuration] = useState(0);
   const [estimate, setEstimate] = useState(0); // seconds at 1x, from the text length
 
   /* ---------- browser voice ---------- */
@@ -166,73 +160,21 @@ export function ListenBar({
     [load],
   );
 
-  /* ---------- server voice (MP3) ---------- */
-  const audio = useRef<HTMLAudioElement | null>(null);
-  const rateRef = useRef<number>(rate);
-  useEffect(() => {
-    rateRef.current = rate;
-  }, [rate]);
-
-  const ensureAudio = useCallback(() => {
-    if (audio.current || !audioSrc) return audio.current;
-    const a = new Audio();
-    a.preload = "none";
-    a.src = audioSrc;
-    a.addEventListener("playing", () => {
-      setLoading(false);
-      setPlaying(true);
-    });
-    a.addEventListener("pause", () => setPlaying(false));
-    a.addEventListener("waiting", () => setLoading(true));
-    a.addEventListener("timeupdate", () => setElapsed(a.currentTime));
-    a.addEventListener("durationchange", () => setDuration(Number.isFinite(a.duration) ? a.duration : 0));
-    a.addEventListener("ended", () => {
-      setPlaying(false);
-      setElapsed(0);
-      // the stream's length is only known at the end
-      if (Number.isFinite(a.duration)) setDuration(a.duration);
-    });
-    a.addEventListener("error", () => {
-      // server voice unavailable: read with the browser's voice instead
-      setLoading(false);
-      setPlaying(false);
-      audio.current = null;
-      setMode("speech");
-      void startSpeech(rateRef.current);
-    });
-    audio.current = a;
-    return a;
-  }, [audioSrc, startSpeech]);
-
   useEffect(() => {
     const t = setTimeout(load, 0); // text length -> time estimate before the first play
     const tokenRef = token;
     const tickRef = tick;
-    const audioRef = audio;
     return () => {
       clearTimeout(t);
       tokenRef.current++;
       clearInterval(tickRef.current);
       if ("speechSynthesis" in window) window.speechSynthesis.cancel();
-      audioRef.current?.pause();
     };
   }, [load]);
 
   /* ---------- controls ---------- */
   const toggle = () => {
     setNotice(null);
-    if (mode === "audio") {
-      const a = ensureAudio();
-      if (!a) return;
-      if (playing) {
-        a.pause();
-      } else {
-        a.playbackRate = rate;
-        setLoading(true);
-        a.play().catch(() => setLoading(false));
-      }
-      return;
-    }
     if (playing) {
       stopSpeech();
       setElapsed((starts.current[idx.current] ?? 0) / CHARS_PER_SEC);
@@ -245,16 +187,12 @@ export function ListenBar({
   const cycleRate = () => {
     const next = (rateIdx + 1) % RATES.length;
     setRateIdx(next);
-    if (mode === "audio") {
-      if (audio.current) audio.current.playbackRate = RATES[next];
-    } else if (playing) {
-      speakFrom(idx.current, RATES[next]);
-    }
+    if (playing) speakFrom(idx.current, RATES[next]);
   };
 
-  const total = duration > 0 ? duration : estimate;
-  const shownTotal = mode === "speech" ? total / rate : total;
-  const shownElapsed = mode === "speech" ? elapsed / rate : elapsed;
+  const total = estimate;
+  const shownTotal = total / rate;
+  const shownElapsed = elapsed / rate;
   const pct = total ? Math.min(100, (elapsed / total) * 100) : 0;
 
   return (
@@ -278,7 +216,7 @@ export function ListenBar({
       </button>
       <div className="flex min-w-0 flex-auto flex-col gap-1.5">
         <span className="text-[15px] font-bold" role="status">
-          {notice ?? (loading ? "आवाज़ तैयार हो रही है…" : label)}
+          {notice ?? label}
         </span>
         <div
           role="progressbar"

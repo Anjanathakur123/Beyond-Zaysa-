@@ -6,14 +6,14 @@ import type { FullPost } from "./wordpress";
 /** Cover image of a post: the full-size featured image, else the card size. */
 export const postCover = (post: FullPost): string | null => post.hero ?? post.image?.src ?? null;
 
-/** Body HTML of a blog post as PostView renders it (and as /api/listen reads it). */
+/** Body HTML of a blog post as PostView renders it. */
 export function postBody(post: FullPost): { html: string; toc: TocItem[] } {
   // The news posts are Elementor pages: keep only their article widgets, not the old page's sidebar.
   const content = post.content.includes("elementor-widget") ? extractElementorPost(post.content, post.title) : post.content;
   return prepareArticle(enhancePostHtml(dropTitleGloss(content, post.title), postCover(post)));
 }
 
-/** Body HTML of a vrat katha as VratView renders it (and as /api/listen reads it). */
+/** Body HTML of a vrat katha as VratView renders it. */
 export function vratBody(post: FullPost): { html: string; toc: TocItem[] } {
   return prepareArticle(
     hindiHeadings(dropTitleGloss(extractElementorArticle(post.content), post.title))

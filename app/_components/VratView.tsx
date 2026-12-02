@@ -10,7 +10,6 @@ import { getVratPage, stripTags } from "@/lib/wordpress";
 import type { FullPost, Post } from "@/lib/wordpress";
 import { ArticleBody } from "./ArticleBody";
 import { PanchangCompact } from "./home/HomeSections";
-import { listenSrc } from "@/lib/speech-text";
 import { ListenBar } from "./ListenBar";
 import { MoreList } from "./MoreList";
 import { Newsletter } from "./Newsletter";
@@ -81,7 +80,7 @@ export async function VratView({ post }: { post: FullPost }) {
             </span>
             <span>{readingMinutes(html)} मिनट में पढ़ें</span>
           </div>
-          <ListenBar targetId="katha-body" title={title} audioSrc={listenSrc("vrat", post)} />
+          <ListenBar targetId="katha-body" title={title} />
         </div>
       </section>
 

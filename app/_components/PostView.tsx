@@ -18,7 +18,6 @@ import { ArticleBody } from "./ArticleBody";
 import { MoreList } from "./MoreList";
 import { Newsletter } from "./Newsletter";
 import { CATEGORY_HI, PanchangCompact } from "./home/HomeSections";
-import { listenSrc } from "@/lib/speech-text";
 import { ListenBar } from "./ListenBar";
 import { VideoFacades } from "./VideoFacades";
 import { AuthorBox } from "./AuthorBox";
@@ -127,7 +126,7 @@ export async function PostView({ post }: { post: FullPost }) {
               <span>{readingMinutes(html)} मिनट में पढ़ें</span>
             </div>
           </div>
-          <ListenBar targetId="post-body" title={title} label="लेख सुनें" audioSrc={listenSrc("post", post)} />
+          <ListenBar targetId="post-body" title={title} label="लेख सुनें" />
         </div>
       </section>
 

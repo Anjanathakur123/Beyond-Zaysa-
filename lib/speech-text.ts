@@ -1,6 +1,5 @@
 /**
- * Text preparation for reading an article aloud. Shared by the browser reader (ListenBar) and the
- * server voice (/api/listen), so both speak exactly the same words. No server-only imports here.
+ * Text preparation for reading an article aloud with the browser voice (ListenBar).
  */
 
 /** Drops what a voice would read out as symbols: [notes], links, markdown stars, quotes, brackets, slashes. */
@@ -54,9 +53,4 @@ export function chunkParagraphs(text: string, max: number): string[][] {
   }
   if (cur.length) out.push(cur);
   return out;
-}
-
-/** URL of the server-voiced MP3 for a post or vrat katha (see app/api/listen). The date makes each version unique. */
-export function listenSrc(kind: "post" | "vrat", post: { slug: string; modified: string }): string {
-  return `/api/listen?kind=${kind}&slug=${encodeURIComponent(post.slug)}&v=${encodeURIComponent(post.modified)}`;
 }
