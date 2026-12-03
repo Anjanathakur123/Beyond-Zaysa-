@@ -18,13 +18,13 @@ export function MoreList({
   allHref: string;
   total: number;
   posts: Post[];
-  /** Blog posts: as wide as their article (1140px column); vrat kathas keep the 760px reading column. */
+  /** Blog posts: as wide as the site Container (1332px); vrat kathas keep the 760px reading column. */
   wide?: boolean;
 }) {
   if (posts.length === 0) return null;
   return (
     <section className="border-t border-hz-rule bg-hz-band">
-      <div className={`mx-auto flex ${wide ? "max-w-[1140px]" : "max-w-[760px]"} flex-col gap-4 px-4 py-8 md:px-8 md:py-12`}>
+      <div className={`mx-auto flex ${wide ? "w-full max-w-[1332px] md:py-12" : "max-w-[760px] md:px-8 md:py-12"} flex-col gap-4 px-4 py-8`}>
         <div className="flex items-baseline justify-between gap-4">
           <h2 className="font-hz-display text-2xl font-normal text-bz-brown md:text-[30px]">{heading}</h2>
           {total > 0 && (
