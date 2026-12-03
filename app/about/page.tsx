@@ -10,7 +10,7 @@ import {
   type WpAuthor,
 } from "@/lib/wordpress";
 import { authorPath, initials } from "@/lib/authors";
-import { LINKS } from "../_components/links";
+import { CONTACT_EMAIL, LINKS } from "../_components/links";
 import { Newsletter } from "../_components/Newsletter";
 import { Suspense } from "react";
 import { PageSkeleton } from "../_components/PageSkeleton";
@@ -97,7 +97,7 @@ function TopicLinks({ vratDesc }: { vratDesc: string }) {
     { title: "व्रत कथा", href: LINKS.vratKatha, desc: vratDesc },
   ];
   return (
-    <div className={`${GRID} text-base leading-[1.6]`}>
+    <div className="grid grid-cols-1 gap-4 text-base leading-[1.6] sm:grid-cols-2 lg:grid-cols-4">
       {cards.map((c) => (
         <Link
           key={c.href}
@@ -204,6 +204,20 @@ function AboutPageContent() {
               Zasya Solutions, 1st Floor Hall No. 102, STPI Building, SDA
               Complex, Kasumpti, Shimla, Himachal Pradesh 171009
             </address>
+          </div>
+          <div className="flex min-w-0 flex-[1_1_280px] flex-col gap-1">
+            <span className="text-[13px] font-bold tracking-[0.06em] text-hz-link">
+              ईमेल
+            </span>
+            {CONTACT_EMAIL ? (
+              <a href={`mailto:${CONTACT_EMAIL}`} className="w-fit break-all text-hz-link underline">
+                {CONTACT_EMAIL}
+              </a>
+            ) : (
+              <Link href="/contact" className="w-fit text-hz-link underline">
+                संपर्क फ़ॉर्म से लिखें
+              </Link>
+            )}
           </div>
           <div className="flex min-w-0 flex-[1_1_280px] flex-col gap-1">
             <span className="text-[13px] font-bold tracking-[0.06em] text-hz-link">

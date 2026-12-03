@@ -87,7 +87,7 @@ function SectionHead({
 /** Fill image inside a relatively positioned, aspect-sized box. Falls back to a cream box with the Om glyph. */
 function PostFill({ post, sizes, priority = false }: { post: Post; sizes: string; priority?: boolean }) {
   return post.image ? (
-    <Image src={post.image.src} alt={post.image.alt} fill sizes={sizes} priority={priority} className="object-cover" />
+    <Image src={post.image.src} alt={post.image.alt} fill sizes={sizes} priority={priority} loading="eager" className="object-cover" />
   ) : (
     <span aria-hidden className="absolute inset-0 flex items-center justify-center bg-hz-band font-hz-display text-4xl text-bz-brown/30">
       ॐ
@@ -463,9 +463,16 @@ export async function HomeWebStories() {
         <SectionHead id="stories-title" title="वेब स्टोरी" href={LINKS.stories} linkLabel="सभी स्टोरी" />
         <StoryCarousel label="वेब स्टोरी">
           {stories.map((s) => (
-            <li key={s.id} className="shrink-0 snap-start py-1">
-              <a href={s.link} className={`relative block h-80 w-45 overflow-hidden rounded-2xl bg-hz-band ${liftPlain}`}>
-                {s.poster && <Image src={s.poster.url} alt="" fill sizes="180px" className="object-cover" />}
+            // Same column width as the श्रेणियाँ tiles above (2 / 3 / 6 across, 16px gaps), so the two rows line up
+            // and a page of the rail always shows whole cards.
+            <li
+              key={s.id}
+              className="w-[calc((100%-16px)/2)] shrink-0 snap-start py-1 sm:w-[calc((100%-32px)/3)] lg:w-[calc((100%-80px)/6)]"
+            >
+              <a href={s.link} className={`relative block h-80 w-full overflow-hidden rounded-2xl bg-hz-band ${liftPlain}`}>
+                {s.poster && (
+                  <Image src={s.poster.url} alt="" fill sizes="(min-width: 1024px) 220px, (min-width: 640px) 33vw, 50vw" className="object-cover" />
+                )}
                 <span className="absolute inset-x-0 bottom-0 bg-linear-to-t from-[rgba(27,15,6,0.92)] to-transparent px-3 pb-3 pt-10 text-[15px] font-semibold leading-[1.35] text-white">
                   {s.title}
                 </span>

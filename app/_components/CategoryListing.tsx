@@ -9,6 +9,7 @@ import { getPostsPage, stripTags } from "@/lib/wordpress";
 import { ArticleCard } from "./ArticleCard";
 import { IntroCard } from "./IntroCard";
 import { PagePills } from "./Pagination";
+import { ScrollFade } from "./ScrollFade";
 import { Container } from "./SectionHeading";
 import { Newsletter } from "./Newsletter";
 
@@ -22,7 +23,8 @@ function Tabs({ route, count }: { route: CategoryRoute; count: number | null }) 
   const siblings = (CHILD_ORDER[pillar.path] ?? pillar.children).map((p) => CATEGORY_ROUTES[p]);
   return (
     <div className="flex flex-wrap items-center justify-between gap-3 border-b border-hz-rule">
-      <nav aria-label={`${pillarTitle} के विषय`} className="bz-hide-scrollbar flex max-w-full gap-5 overflow-x-auto">
+      <ScrollFade tone="page" className="min-w-0 max-w-full">
+      <nav aria-label={`${pillarTitle} के विषय`} className="bz-hide-scrollbar flex max-w-full gap-5 overflow-x-auto pr-8">
         {siblings.map((s) => {
           const active = s.path === route.path;
           return (
@@ -37,6 +39,7 @@ function Tabs({ route, count }: { route: CategoryRoute; count: number | null }) 
           );
         })}
       </nav>
+      </ScrollFade>
       {count !== null && <span className="pb-2 text-sm text-hz-caption">{count} लेख</span>}
     </div>
   );

@@ -35,3 +35,9 @@ export const NAV_LINKS = [
   { label: "About Us", href: LINKS.about },
   { label: "Contact", href: LINKS.contact },
 ] as const;
+
+/**
+ * Public contact email shown on /about. No public address is confirmed in the codebase (see the TODO in
+ * app/contact/page.tsx), so this is empty and /about links to the contact form instead. Set it to show a mailto row.
+ */
+export const CONTACT_EMAIL = "";
