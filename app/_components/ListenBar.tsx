@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { chunkParagraphs } from "@/lib/speech-text";
+import { STATE_COPY } from "@/lib/state-copy";
 
 /** Hindi speech runs at roughly this many characters a second at 1x; used until the real duration is known. */
 const CHARS_PER_SEC = 13;
@@ -61,7 +62,9 @@ function loadVoices(): Promise<SpeechSynthesisVoice[]> {
 
 /**
  * "कथा सुनें" / "लेख सुनें" bar. Reads the element `targetId` with the browser's own Hindi voice.
- * Play/pause, progress, elapsed / estimated total time and a speed button.
+ * Play/pause, progress, elapsed / estimated total time and a speed button. When the browser cannot speak Hindi
+ * (no speech support or no Hindi voice) it shows a disabled "ऑडियो अभी उपलब्ध नहीं" bar instead. Callers render it
+ * only when the article has text.
  */
 export function ListenBar({
   targetId,
@@ -74,7 +77,8 @@ export function ListenBar({
 }) {
   const [playing, setPlaying] = useState(false);
   const [rateIdx, setRateIdx] = useState(0);
-  const [notice, setNotice] = useState<string | null>(null);
+  /** null while the voice list is still loading; false when this browser has no Hindi voice. */
+  const [available, setAvailable] = useState<boolean | null>(null);
   const rate = RATES[rateIdx];
 
   // progress, in seconds
@@ -145,20 +149,29 @@ export function ListenBar({
 
   const startSpeech = useCallback(
     async (r: number) => {
-      if (!("speechSynthesis" in window)) {
-        setNotice("इस ब्राउज़र में सुनने की सुविधा उपलब्ध नहीं है");
-        return;
-      }
+      if (!("speechSynthesis" in window)) return setAvailable(false);
       load();
       if (!voice.current) voice.current = pickHindiVoice(await loadVoices());
-      if (!voice.current) {
-        setNotice("इस ब्राउज़र में हिंदी आवाज़ उपलब्ध नहीं है");
-        return;
-      }
+      if (!voice.current) return setAvailable(false);
       speakRef.current(idx.current, r);
     },
     [load],
   );
+
+  // Find out up front whether this browser can read Hindi, so the bar never offers a play that cannot work.
+  useEffect(() => {
+    let live = true;
+    const check = async () => {
+      const found = "speechSynthesis" in window ? pickHindiVoice(await loadVoices()) : null;
+      if (!live) return;
+      voice.current = found;
+      setAvailable(Boolean(found));
+    };
+    void check();
+    return () => {
+      live = false;
+    };
+  }, []);
 
   useEffect(() => {
     const t = setTimeout(load, 0); // text length -> time estimate before the first play
@@ -174,7 +187,6 @@ export function ListenBar({
 
   /* ---------- controls ---------- */
   const toggle = () => {
-    setNotice(null);
     if (playing) {
       stopSpeech();
       setElapsed((starts.current[idx.current] ?? 0) / CHARS_PER_SEC);
@@ -194,6 +206,21 @@ export function ListenBar({
   const shownTotal = total / rate;
   const shownElapsed = elapsed / rate;
   const pct = total ? Math.min(100, (elapsed / total) * 100) : 0;
+
+  if (available === false) {
+    return (
+      <div className="mt-2 flex items-center gap-3.5 rounded-[32px] bg-bz-brown py-2.5 pl-2.5 pr-3.5 text-hz-page">
+        <span aria-hidden className="flex size-12 shrink-0 items-center justify-center rounded-full bg-[#7a5a3e]">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="#2B1A0E">
+            <path d="M8 5v14l11-7z" />
+          </svg>
+        </span>
+        <span className="text-[15px] font-bold" role="status">
+          {STATE_COPY.audioUnavailable}
+        </span>
+      </div>
+    );
+  }
 
   return (
     <div className="mt-2 flex items-center gap-3.5 rounded-[32px] bg-bz-brown py-2.5 pl-2.5 pr-3.5 text-hz-page">
@@ -216,7 +243,7 @@ export function ListenBar({
       </button>
       <div className="flex min-w-0 flex-auto flex-col gap-1.5">
         <span className="text-[15px] font-bold" role="status">
-          {notice ?? label}
+          {label}
         </span>
         <div
           role="progressbar"

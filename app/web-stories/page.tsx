@@ -4,11 +4,13 @@ import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getWebStoriesPage } from "@/lib/wordpress";
-import { safe } from "@/lib/safe";
+import { safeResult } from "@/lib/safe";
+import { EMPTY_COPY, HUB } from "@/lib/state-copy";
 import { PagePills } from "../_components/Pagination";
 import { Container } from "../_components/SectionHeading";
 import { Newsletter } from "../_components/Newsletter";
-import { PageSkeleton } from "../_components/PageSkeleton";
+import { WebStoriesPageSkeleton } from "../_components/PageSkeleton";
+import { StateEmpty, StateError } from "../_components/StateViews";
 
 export const metadata: Metadata = {
   title: "Discover Trending Web Stories | Indian Temples, Festivals & Hindu Mythology - BeyondZasya",
@@ -26,11 +28,12 @@ async function StoriesGrid({ searchParams }: { searchParams: Promise<Record<stri
   const sp = await searchParams;
   const raw = Array.isArray(sp.page) ? sp.page[0] : sp.page;
   const page = Math.max(1, Math.min(500, Number.parseInt(raw ?? "1", 10) || 1));
-  const result = await safe(getWebStoriesPage(page, PER_PAGE), null);
-  if (!result) return <p className="py-8 text-hz-body">अभी वेब स्टोरीज़ लोड नहीं हो सकीं। कृपया थोड़ी देर बाद फिर कोशिश करें।</p>;
+  const res = await safeResult(getWebStoriesPage(page, PER_PAGE));
+  if (!res.ok) return <StateError />;
+  const result = res.data;
   if (result.stories.length === 0) {
     if (page > 1) notFound();
-    return <p className="py-8 text-hz-body">अभी कोई वेब स्टोरी उपलब्ध नहीं।</p>;
+    return <StateEmpty message={EMPTY_COPY.stories} hub={HUB.home} />;
   }
   return (
     <>
@@ -91,17 +94,17 @@ function WebStoriesPageContent({
         </Container>
       </section>
       <Container className="flex flex-col gap-8 pb-10 pt-6 md:pb-16 md:pt-10">
-          <StoriesGrid searchParams={searchParams} />
+        <StoriesGrid searchParams={searchParams} />
       </Container>
       <Newsletter />
     </main>
   );
 }
 
-/** Reads searchParams, so the whole page sits behind one Suspense boundary showing the full-page skeleton. */
+/** Reads searchParams, so the whole page sits behind one Suspense boundary: the stories skeleton shows until the header and grid are both ready, then they appear together. */
 export default function WebStoriesPage(props: Parameters<typeof WebStoriesPageContent>[0]) {
   return (
-    <Suspense fallback={<PageSkeleton />}>
+    <Suspense fallback={<WebStoriesPageSkeleton />}>
       <WebStoriesPageContent {...props} />
     </Suspense>
   );

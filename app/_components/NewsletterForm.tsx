@@ -1,12 +1,33 @@
 "use client";
 
-import { useActionState, useEffect, useRef } from "react";
+import { useActionState, useEffect, useId, useRef } from "react";
+import { EMAIL_RE, emailTypoError, emailTypoFix } from "@/lib/newsletter";
+import { NEWSLETTER_COPY as COPY } from "@/lib/state-copy";
 import { subscribeNewsletter, type NewsletterState } from "./newsletter-action";
 
 const INITIAL: NewsletterState = { status: "idle" };
 
+/** A thrown server action (network drop, deploy skew) must read as "error", not leave the form stuck or crash the page. */
+async function submit(prev: NewsletterState, formData: FormData): Promise<NewsletterState> {
+  const raw = formData.get("email");
+  const email = (typeof raw === "string" ? raw.trim() : "").slice(0, 254);
+  // Cheap precheck so an obviously bad address never costs a round trip; the server stays the authority.
+  if (!EMAIL_RE.test(email)) return { status: "invalid", email };
+  const suggestion = emailTypoFix(email);
+  if (suggestion) return { status: "invalid", email, suggestion };
+  try {
+    return await subscribeNewsletter(prev, formData);
+  } catch {
+    return { status: "error", email };
+  }
+}
+
 export function NewsletterForm() {
-  const [state, formAction, pending] = useActionState(subscribeNewsletter, INITIAL);
+  const [state, formAction, pending] = useActionState(submit, INITIAL);
+  const uid = useId();
+  const inputId = `${uid}-email`;
+  const msgId = `${uid}-msg`;
+  const errId = `${uid}-err`;
   const statusRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
@@ -23,8 +44,7 @@ export function NewsletterForm() {
         role="status"
         className="min-w-0 max-w-[460px] flex-[1_1_320px] rounded-[4px] border border-[#C9B691] bg-white px-4 py-3.5 text-base leading-[1.5] text-hz-ink outline-none"
       >
-        <span className="font-bold">सब्सक्राइब हो गया।</span>{" "}
-        {state.confirm ? "पुष्टि के लिए अपना इनबॉक्स देखें।" : "हर हफ्ते नई कथाएँ आपके इनबॉक्स में आएँगी।"}
+        <span className="font-bold">{COPY.sentTitle}</span> {state.confirm ? COPY.sentConfirm : COPY.sentWeekly}
       </div>
     );
   }
@@ -36,23 +56,24 @@ export function NewsletterForm() {
       action={formAction}
       noValidate
       aria-label="न्यूज़लेटर"
+      aria-busy={pending}
       className="flex min-w-0 max-w-[460px] flex-[1_1_320px] flex-col gap-1.5"
     >
       <div className="flex flex-wrap gap-2">
-        <label htmlFor="newsletter-email" className="sr-only">
-          ईमेल
+        <label htmlFor={inputId} className="sr-only">
+          {COPY.label}
         </label>
         <input
           ref={inputRef}
-          id="newsletter-email"
+          id={inputId}
           name="email"
           type="email"
           autoComplete="email"
-          placeholder="अपना ईमेल लिखें"
+          placeholder={COPY.placeholder}
           defaultValue={state.email}
           disabled={pending}
           aria-invalid={invalid || undefined}
-          aria-describedby={invalid ? "newsletter-msg" : state.status === "error" ? "newsletter-err" : undefined}
+          aria-describedby={invalid ? msgId : state.status === "error" ? errId : undefined}
           className={`h-12 min-w-0 flex-[1_1_200px] rounded-[4px] border bg-white px-4 text-base text-hz-ink placeholder:text-hz-caption focus-visible:border-bz-brown disabled:bg-[#F3EBDB] disabled:text-hz-body ${
             invalid ? "border-[#A32A12]" : "border-[#C9B691]"
           }`}
@@ -62,17 +83,17 @@ export function NewsletterForm() {
           disabled={pending}
           className="h-12 shrink-0 rounded-[4px] bg-bz-saffron px-6 text-base font-bold text-hz-ink hover:bg-[#E09600] active:scale-[0.97] disabled:bg-[#E7D6B8] disabled:text-hz-body disabled:active:scale-100 motion-safe:transition-[scale,background-color] motion-safe:duration-150 motion-safe:ease-out-strong"
         >
-          {pending ? "भेजा जा रहा है" : "सब्सक्राइब करें"}
+          {pending ? COPY.sending : COPY.submit}
         </button>
       </div>
       {invalid && (
-        <p id="newsletter-msg" className="m-0 text-[15px] font-semibold text-[#A32A12]">
-          पूरा ईमेल पता लिखें, जैसे naam@example.com
+        <p id={msgId} className="m-0 text-[15px] font-semibold text-[#A32A12]">
+          {state.suggestion ? emailTypoError(state.suggestion) : COPY.invalid}
         </p>
       )}
       {state.status === "error" && (
-        <p id="newsletter-err" role="alert" className="m-0 text-[15px] font-semibold text-[#A32A12]">
-          अभी सब्सक्राइब नहीं हो पाया। कृपया थोड़ी देर बाद कोशिश करें।
+        <p id={errId} role="alert" className="m-0 text-[15px] font-semibold text-[#A32A12]">
+          {COPY.error}
         </p>
       )}
     </form>

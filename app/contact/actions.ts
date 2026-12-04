@@ -1,6 +1,7 @@
 "use server";
 
 import nodemailer from "nodemailer";
+import { emailTypoError, emailTypoFix } from "@/lib/newsletter";
 import {
   EMAIL_ERROR,
   EMAIL_RE,
@@ -37,7 +38,9 @@ export async function sendContact(
 
   const fieldErrors: ContactState["fieldErrors"] = {};
   if (!values.name) fieldErrors.name = "अपना नाम लिखें";
+  const typo = emailTypoFix(values.email);
   if (!EMAIL_RE.test(values.email)) fieldErrors.email = EMAIL_ERROR;
+  else if (typo) fieldErrors.email = emailTypoError(typo);
   if (!(TOPICS as readonly string[]).includes(values.topic))
     fieldErrors.topic = "एक विषय चुनें";
   if (!values.message) fieldErrors.message = "अपना संदेश लिखें";

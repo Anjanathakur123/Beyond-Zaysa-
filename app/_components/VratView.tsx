@@ -1,4 +1,3 @@
-import { Suspense } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { postCover, vratBody } from "@/lib/post-body";
@@ -7,7 +6,7 @@ import { formatDateHi } from "@/lib/format";
 import { ekadashiInfo, inCalendarOrder } from "@/lib/ekadashi";
 import { getVratRoute, localPath } from "@/lib/routes";
 import type { VratRoute } from "@/lib/routes";
-import { safe } from "@/lib/safe";
+import { safe, safeResult } from "@/lib/safe";
 import { getVratByIds, getVratChildren, getVratPage, stripTags } from "@/lib/wordpress";
 import type { FullPost, Post } from "@/lib/wordpress";
 import { ArticleBody } from "./ArticleBody";
@@ -37,15 +36,12 @@ function wrapAfter<T extends { id: number }>(items: T[], id: number, count: numb
 
 const readingMinutes = (html: string) => Math.max(1, Math.round(stripTags(html).split(/\s+/).filter(Boolean).length / 200));
 
-/** Up to 100 kathas of the category (for previous / next and the "और कथाएँ" list); empty on failure. */
-async function siblings(route: VratRoute | undefined): Promise<{ posts: Post[]; total: number }> {
-  if (!route) return { posts: [], total: 0 };
-  try {
-    const page = await getVratPage(route.id, 1, 100);
-    return { posts: page.posts, total: page.total || page.posts.length };
-  } catch {
-    return { posts: [], total: 0 };
-  }
+/** Up to 100 kathas of the category (for previous / next and the "और कथाएँ" list); `failed` when the fetch failed (posts empty). */
+async function siblings(route: VratRoute | undefined): Promise<{ posts: Post[]; total: number; failed: boolean }> {
+  if (!route) return { posts: [], total: 0, failed: false };
+  const res = await safeResult(getVratPage(route.id, 1, 100));
+  if (!res.ok) return { posts: [], total: 0, failed: true };
+  return { posts: res.data.posts, total: res.data.total || res.data.posts.length, failed: false };
 }
 
 /**
@@ -86,7 +82,9 @@ export async function VratView({ post }: { post: FullPost }) {
   const body = vratBody(post).html;
   const cut = children.length > 0 ? cutChildGrid(body, children) : { html: body, heading: null };
   const html = cut.html;
-  const { posts, total } = child ? { posts: child.siblings, total: child.siblings.length } : await siblings(route);
+  const { posts, total, failed } = child
+    ? { posts: child.siblings, total: child.siblings.length, failed: false }
+    : await siblings(route);
   const { prev, next } = neighbours(posts, post.id);
   const more = child ? wrapAfter(posts, post.id, 4) : posts.filter((p) => p.id !== post.id).slice(0, 4);
   const banner = postCover(post);
@@ -135,7 +133,7 @@ export async function VratView({ post }: { post: FullPost }) {
             </span>
             <span>{readingMinutes(html)} मिनट में पढ़ें</span>
           </div>
-          <ListenBar targetId="katha-body" title={title} />
+          {stripTags(html) && <ListenBar targetId="katha-body" title={title} />}
         </div>
       </section>
 
@@ -151,18 +149,14 @@ export async function VratView({ post }: { post: FullPost }) {
             className="h-auto w-full rounded-xl bg-hz-rule"
           />
         )}
-        <Suspense fallback={null}>
-          <PanchangCompact headerLink />
-        </Suspense>
+        <PanchangCompact headerLink />
         <div id="katha-body">
           <ArticleBody html={html} className="hz-prose hz-katha" />
         </div>
 
         {children.length > 0 && (
           <>
-            <Suspense fallback={null}>
-              <NextEkadashi items={children} />
-            </Suspense>
+            <NextEkadashi items={children} />
             <EkadashiCalendar heading={cut.heading ?? "सालभर की एकादशियाँ"} items={children} />
           </>
         )}
@@ -187,6 +181,7 @@ export async function VratView({ post }: { post: FullPost }) {
           allHref={`/${route.path}`}
           total={total}
           posts={more}
+          failed={failed}
         />
       )}
       <Newsletter />

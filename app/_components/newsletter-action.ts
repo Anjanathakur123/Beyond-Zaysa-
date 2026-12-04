@@ -1,13 +1,15 @@
 "use server";
 
+import { EMAIL_RE, emailTypoFix } from "@/lib/newsletter";
+
 export type NewsletterState = {
   status: "idle" | "invalid" | "error" | "sent";
   /** true when Brevo sent a confirmation email (double opt-in). */
   confirm?: boolean;
   email?: string;
+  /** Corrected address when the domain looks mistyped (status "invalid"). */
+  suggestion?: string;
 };
-
-const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
 /**
  * Adds the email to a Brevo contact list.
@@ -22,6 +24,8 @@ export async function subscribeNewsletter(
   const raw = formData.get("email");
   const email = (typeof raw === "string" ? raw.trim() : "").slice(0, 254);
   if (!EMAIL_RE.test(email)) return { status: "invalid", email };
+  const suggestion = emailTypoFix(email);
+  if (suggestion) return { status: "invalid", email, suggestion };
 
   const { BREVO_API_KEY, BREVO_LIST_ID, BREVO_DOI_TEMPLATE_ID, BREVO_DOI_REDIRECT_URL } = process.env;
   const listId = Number(BREVO_LIST_ID);

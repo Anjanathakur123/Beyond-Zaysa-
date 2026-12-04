@@ -5,11 +5,13 @@ import { getLatestPosts, getPostsPage, CATEGORY_IDS } from "@/lib/wordpress";
 import type { Post } from "@/lib/wordpress";
 import { formatDateHi } from "@/lib/format";
 import { toSitePath } from "@/lib/routes";
-import { safe } from "@/lib/safe";
+import { safe, safeResult } from "@/lib/safe";
+import { EMPTY_COPY, HUB } from "@/lib/state-copy";
 import { Newsletter } from "./Newsletter";
 import { PagePills } from "./Pagination";
 import { Container } from "./SectionHeading";
 import { PanchangCompact } from "./home/HomeSections";
+import { StateEmpty, StateError } from "./StateViews";
 
 const PER_PAGE = 10;
 
@@ -88,11 +90,12 @@ async function NewsList({ searchParams }: { searchParams: Promise<Record<string,
   const sp = await searchParams;
   const raw = Array.isArray(sp.page) ? sp.page[0] : sp.page;
   const page = Math.max(1, Math.min(500, Number.parseInt(raw ?? "1", 10) || 1));
-  const result = await safe(getPostsPage([CATEGORY_IDS.news], page, PER_PAGE), null);
-  if (!result) return <p className="py-8 text-hz-body">अभी खबरें लोड नहीं हो सकीं। कृपया थोड़ी देर बाद फिर कोशिश करें।</p>;
+  const res = await safeResult(getPostsPage([CATEGORY_IDS.news], page, PER_PAGE));
+  if (!res.ok) return <StateError />;
+  const result = res.data;
   if (result.posts.length === 0) {
     if (page > 1) notFound();
-    return <p className="py-8 text-hz-body">अभी कोई खबर उपलब्ध नहीं।</p>;
+    return <StateEmpty message={EMPTY_COPY.news} hub={HUB.home} />;
   }
   const lead = page === 1 ? result.posts[0] : undefined;
   const rest = page === 1 ? result.posts.slice(1) : result.posts;
@@ -160,11 +163,11 @@ export function NewsArchive({
       </section>
       <Container className="flex flex-wrap gap-12 pb-10 pt-6 md:pb-[72px] md:pt-12">
         <div className="flex min-w-0 flex-[3_1_560px] flex-col">
-            <NewsList searchParams={searchParams} />
+          <NewsList searchParams={searchParams} />
         </div>
         <aside className="flex min-w-0 flex-[1_1_300px] flex-col gap-3.5">
             <PanchangCompact aside />
-            <LatestPosts />
+          <LatestPosts />
         </aside>
       </Container>
       <Newsletter />

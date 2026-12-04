@@ -2,7 +2,8 @@ import { getAllVratForSearch, getVratByIds, getVratPage } from "@/lib/wordpress"
 import type { Post } from "@/lib/wordpress";
 import { toSitePath, VRAT_ROUTES } from "@/lib/routes";
 import type { VratRoute } from "@/lib/routes";
-import { safe } from "@/lib/safe";
+import { safe, safeResult } from "@/lib/safe";
+import type { Result } from "@/lib/safe";
 
 /** Hub order of the vrat categories. */
 export const VRAT_HUB_ORDER = [
@@ -45,7 +46,8 @@ export const VRAT_WEEKDAYS = [
   { day: "शनिवार", deity: "शनि देव", match: ["शनिवार", "शनिदेव"] },
 ] as const;
 
-export type VratCategoryData = { route: VratRoute; posts: Post[]; total: number };
+/** `failed`: the category fetch failed (posts is empty), as opposed to a category that really has no kathas. */
+export type VratCategoryData = { route: VratRoute; posts: Post[]; total: number; failed: boolean };
 
 /** Vrat kathas that have no WordPress category (so the category query misses them), by category path. */
 const VRAT_EXTRA_IDS: Record<string, number[]> = {
@@ -71,7 +73,7 @@ export async function getAllVratKathas(): Promise<VratCategoryData[]> {
   return Promise.all(
     routes.map(async (route) => {
       const page = await getVratCategoryPosts(route);
-      return { route, posts: page?.posts ?? [], total: page?.total ?? 0 };
+      return { route, posts: page?.posts ?? [], total: page?.total ?? 0, failed: page === null };
     }),
   );
 }
@@ -87,9 +89,11 @@ export const cleanVratTitle = (t: string) =>
 /** One entry of the vrat search: what is shown plus extra text that may match (slug, deity, excerpt). */
 export type VratSearchEntry = { title: string; href: string; slug: string; deity: string; excerpt: string };
 
-/** Every vrat katha on the site (not just the hub categories) as search entries. Empty if WordPress is down. */
-export async function getVratSearchEntries(): Promise<VratSearchEntry[]> {
-  const posts = await safe(getAllVratForSearch(), [] as Post[]);
+/** Every vrat katha on the site (not just the hub categories) as search entries; `ok: false` if WordPress is down. */
+export async function getVratSearchEntries(): Promise<Result<VratSearchEntry[]>> {
+  const res = await safeResult(getAllVratForSearch());
+  if (!res.ok) return res;
+  const posts = res.data;
   const seen = new Set<string>();
   const entries: VratSearchEntry[] = [];
   for (const p of posts) {
@@ -102,5 +106,5 @@ export async function getVratSearchEntries(): Promise<VratSearchEntry[]> {
     const day = VRAT_WEEKDAYS.find((w) => w.match.some((m) => title.includes(m)));
     entries.push({ title, href, slug: slug.replace(/-/g, " "), deity: day?.deity ?? "", excerpt: p.excerpt.slice(0, 300) });
   }
-  return entries;
+  return { ok: true, data: entries };
 }

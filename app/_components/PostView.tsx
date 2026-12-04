@@ -1,4 +1,4 @@
-import { Suspense } from "react";
+import { connection } from "next/server";
 import Image from "next/image";
 import Link from "next/link";
 import { SUB_NAME } from "@/lib/category-names";
@@ -12,6 +12,7 @@ import {
   routeBySlug,
 } from "@/lib/routes";
 import type { CategoryRoute } from "@/lib/routes";
+import { safeResult } from "@/lib/safe";
 import { getPostsPage, getSeoDescription, stripTags } from "@/lib/wordpress";
 import type { FullPost } from "@/lib/wordpress";
 import { ArticleBody } from "./ArticleBody";
@@ -126,7 +127,7 @@ export async function PostView({ post }: { post: FullPost }) {
               <span>{readingMinutes(html)} मिनट में पढ़ें</span>
             </div>
           </div>
-          <ListenBar targetId="post-body" title={title} label="लेख सुनें" />
+          {stripTags(html) && <ListenBar targetId="post-body" title={title} label="लेख सुनें" />}
         </div>
       </section>
 
@@ -149,32 +150,28 @@ export async function PostView({ post }: { post: FullPost }) {
       {/* body: same width as the head and the cover */}
       <section className="mx-auto max-w-[1140px] px-4 pb-10 pt-7 md:px-8 md:pb-[72px] md:pt-10">
         <article className="flex min-w-0 flex-col gap-6">
-          <Suspense fallback={null}>
-            <PanchangCompact headerLink />
-          </Suspense>
+          <PanchangCompact headerLink />
           <PostTocMobile items={tocItems} />
           <div id="post-body">
             <ArticleBody html={html} className="hz-prose" />
           </div>
           <VideoFacades />
           <ShareRow label="यह लेख भेजें" url={post.link} title={title} />
-          <Suspense fallback={null}>
-            <PostNeighbours post={post} />
-          </Suspense>
+          <PostNeighbours post={post} />
           {post.author && <AuthorBox author={post.author} />}
         </article>
       </section>
 
-      <Suspense fallback={null}>
-        <RelatedPosts post={post} />
-      </Suspense>
+      <RelatedPosts post={post} />
       <Newsletter />
     </main>
   );
 }
 
-/** Up to 100 posts of the post's category (cached; shared by previous / next and the "और लेख" list). */
-/** The post's category list (news included), its archive path and the "और …" heading. */
+/**
+ * The post's category list (news included), its archive path and the "और …" heading: up to 100 posts (cached; shared
+ * by previous / next and the "और लेख" list). Null when the post has no listable category; `{ failed: true }` when the fetch failed.
+ */
 async function categoryPosts(post: FullPost) {
   if (!post.category) return null;
   let ids: number[];
@@ -191,14 +188,14 @@ async function categoryPosts(post: FullPost) {
     path = route.path;
     heading = `${hindiName(route)} के और लेख`;
   }
-  const page = await getPostsPage(ids, 1, 100).catch(() => null);
-  return page ? { path, heading, page } : null;
+  const res = await safeResult(getPostsPage(ids, 1, 100));
+  return res.ok ? { failed: false as const, path, heading, page: res.data } : { failed: true as const, path, heading };
 }
 
 /** "पिछला लेख / अगला लेख" cards from the category list. */
 async function PostNeighbours({ post }: { post: FullPost }) {
   const found = await categoryPosts(post);
-  if (!found) return null;
+  if (!found || found.failed) return null;
   const { prev, next } = neighbours(found.page.posts, post.id);
   return <PrevNext prev={prev} next={next} labels={{ prev: "पिछला लेख", next: "अगला लेख", nav: "पिछला और अगला लेख" }} />;
 }
@@ -207,6 +204,11 @@ async function PostNeighbours({ post }: { post: FullPost }) {
 async function RelatedPosts({ post }: { post: FullPost }) {
   const found = await categoryPosts(post);
   if (!found) return null;
+  if (found.failed) {
+    // Request-time only: keeps a failed fetch out of the prerendered static shell.
+    await connection();
+    return <MoreList heading={found.heading} allHref={`/${found.path}`} total={0} posts={[]} wide failed />;
+  }
   const { path, heading, page } = found;
   const posts = page.posts.filter((p) => p.id !== post.id).slice(0, 4);
   return <MoreList heading={heading} allHref={`/${path}`} total={page.total} posts={posts} wide />;

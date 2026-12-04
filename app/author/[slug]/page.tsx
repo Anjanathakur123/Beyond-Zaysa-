@@ -2,12 +2,15 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { AUTHOR_DETAILS, authorPath, initials } from "@/lib/authors";
-import { safe } from "@/lib/safe";
+import { safe, safeResult } from "@/lib/safe";
+import { EMPTY_COPY, HUB } from "@/lib/state-copy";
 import { getAuthorBySlug, getAuthorPostsPage, getAuthors } from "@/lib/wordpress";
 import type { WpAuthorProfile } from "@/lib/wordpress";
 import { Container } from "../../_components/SectionHeading";
-import { ArticleCard, MORE_BUTTON } from "../../_components/ArticleCard";
+import { ArticleCard } from "../../_components/ArticleCard";
+import { MORE_BUTTON } from "../../_components/button-styles";
 import { Newsletter } from "../../_components/Newsletter";
+import { StateEmpty, StateError } from "../../_components/StateViews";
 
 /**
  * Which author (or a 404) is decided from the URL, so there's no URL-independent shell; blocking keeps unknown
@@ -103,18 +106,23 @@ async function AuthorArticles({ author, searchParams }: { author: WpAuthorProfil
   const sp = await searchParams;
   const raw = Array.isArray(sp.page) ? sp.page[0] : sp.page;
   const page = Math.max(1, Math.min(MAX_PAGE, Number.parseInt(raw ?? "1", 10) || 1));
-  const result = await safe(getAuthorPostsPage(author.id, 1, PER_PAGE * page), null);
-  const posts = result?.posts ?? [];
-  const total = result?.total ?? 0;
+  const res = await safeResult(getAuthorPostsPage(author.id, 1, PER_PAGE * page));
+  if (!res.ok) {
+    return (
+      <Container className={SECTION}>
+        <ArticlesHeading />
+        <StateError />
+      </Container>
+    );
+  }
+  const { posts, total } = res.data;
   const hasMore = page < MAX_PAGE && posts.length < total;
 
   return (
     <Container className={SECTION}>
       <ArticlesHeading count={total} />
-      {!result ? (
-        <p className="py-10 text-center text-[17px] text-hz-body">अभी लेख लोड नहीं हो सके। कृपया थोड़ी देर बाद फिर कोशिश करें।</p>
-      ) : posts.length === 0 ? (
-        <p className="py-10 text-center text-[17px] text-hz-body">इस लेखक के अभी कोई लेख प्रकाशित नहीं हुए हैं।</p>
+      {posts.length === 0 ? (
+        <StateEmpty message={EMPTY_COPY.author} hub={HUB.explore} />
       ) : (
         <>
           <div className={GRID}>
@@ -141,7 +149,7 @@ export default async function AuthorPage({ params, searchParams }: { params: Par
   return (
     <main id="main" className="flex-1 bg-hz-page font-hz-text text-hz-ink">
       <AuthorHeader author={author} />
-        <AuthorArticles author={author} searchParams={searchParams} />
+      <AuthorArticles author={author} searchParams={searchParams} />
       <Newsletter />
     </main>
   );

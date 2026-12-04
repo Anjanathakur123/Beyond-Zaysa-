@@ -92,6 +92,16 @@
   }
 }
 
+/* List skeletons: invisible for 300ms so fast (cached) loads never flash. */
+.bz-skeleton-delay {
+  animation: bz-fade 200ms var(--ease-out-strong) 300ms both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .bz-skeleton-delay {
+    animation-duration: 1ms;
+  }
+}
+
 /* Article body (WP content.rendered). Values follow the live single-post template. */
 .bz-prose {
   color: #000;
