@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { extractElementorArticle } from "@/lib/article";
 import { CATEGORY_COPY } from "@/lib/category-copy";
 import {
   NEWS,
@@ -13,6 +12,7 @@ import {
 } from "@/lib/routes";
 import type { CategoryRoute, VratRoute } from "@/lib/routes";
 import {
+  getByPermalink,
   getPageBySlug,
   getPostBySlug,
   getRecentLinks,
@@ -20,13 +20,24 @@ import {
   stripTags,
 } from "@/lib/wordpress";
 import type { FullPost } from "@/lib/wordpress";
-import { ArticleView } from "../_components/ArticleView";
+import { VratView } from "../_components/VratView";
+import { PostView } from "../_components/PostView";
 import { ArticleBody } from "../_components/ArticleBody";
-import { CategoryArchive } from "../_components/CategoryArchive";
+import { CategoryListing } from "../_components/CategoryListing";
+import { SectionHub } from "../_components/SectionHub";
 import { NewsArchive } from "../_components/NewsArchive";
 import { VratArchive } from "../_components/VratArchive";
 import { PageHero } from "../_components/PageHero";
 import { Container } from "../_components/SectionHeading";
+import { Newsletter } from "../_components/Newsletter";
+
+/**
+ * Every catch-all path depends on `params`: even which page renders (article, archive, vrat, 404) is decided from
+ * the URL, so there's no URL-independent shell to show. Blocking here also keeps unknown paths a real HTTP 404
+ * (notFound() inside a streamed Suspense boundary would answer 200). Known paths are prerendered via
+ * generateStaticParams.
+ */
+export const instant = false;
 
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 
@@ -47,9 +58,20 @@ function decode(segment: string): string {
 }
 
 /**
+ * A post or vrat katha whose custom WordPress permalink is this path even though its slug differs
+ * (e.g. /gods/maa-baglamukhi-is-the-8th-mahavidya-goddess has slug "maa-baglamukhi-konsi-mahavidya-hai").
+ */
+async function byPermalink(parts: string[]): Promise<Resolved | null> {
+  const hit = await getByPermalink(`/${parts.join("/")}`);
+  if (!hit) return null;
+  return hit.type === "posts" ? { kind: "post", post: hit.post } : { kind: "vrat", post: hit.post };
+}
+
+/**
  * One resolver for every dynamic path:
- *  1 segment  -> pillar archive | news archive | vrat katha | WP page | null
- *  2 segments -> sub-category archive (checked first) | post whose permalink matches | null
+ *  1 segment  -> pillar archive | news archive | vrat katha | WP page | custom permalink | null
+ *  2 segments -> sub-category archive (checked first) | post whose permalink matches | custom permalink | null
+ *  3 segments -> child vrat katha (/vrat-katha/<parent>/<child>, e.g. the Ekadashis) | null
  */
 async function resolve(segments: string[]): Promise<Resolved | null> {
   const parts = segments.map(decode);
@@ -65,20 +87,29 @@ async function resolve(segments: string[]): Promise<Resolved | null> {
     if (vrat) return { kind: "vrat", post: vrat };
     const page = await getPageBySlug(slug);
     if (page) return { kind: "page", post: page };
-    return null;
+    return byPermalink(parts);
   }
   if (parts.length === 2) {
     if (parts[0] === "vrat-katha") {
       const vrat = await getVratBySlug(parts[1]);
-      return vrat ? { kind: "vrat", post: vrat } : null;
+      return vrat ? { kind: "vrat", post: vrat } : byPermalink(parts);
     }
     const route = getCategoryRoute(parts.join("/"));
     if (route) return { kind: "category", route };
     const post = await getPostBySlug(parts[1]);
-    if (!post) return null;
     // Only serve the post at its real permalink (the category segment must match).
-    if (decode(localPath(post.link)).toLowerCase() !== `/${parts.join("/")}`.toLowerCase()) return null;
-    return { kind: "post", post };
+    if (post && decode(localPath(post.link)).toLowerCase() === `/${parts.join("/")}`.toLowerCase()) {
+      return { kind: "post", post };
+    }
+    return byPermalink(parts);
+  }
+  if (parts.length === 3 && parts[0] === "vrat-katha") {
+    // Child kathas: /vrat-katha/ekadashi-vrat-katha/<ekadashi>. Served only at their real permalink.
+    const vrat = await getVratBySlug(parts[2]);
+    if (vrat && decode(localPath(vrat.link)).toLowerCase() === `/${parts.join("/")}`.toLowerCase()) {
+      return { kind: "vrat", post: vrat };
+    }
+    return byPermalink(parts);
   }
   return null;
 }
@@ -156,16 +187,20 @@ export default async function Page({
 
   switch (resolved.kind) {
     case "category":
-      return <CategoryArchive route={resolved.route} searchParams={searchParams} />;
+      return resolved.route.parent === null ? (
+        <SectionHub route={resolved.route} />
+      ) : (
+        <CategoryListing route={resolved.route} searchParams={searchParams} />
+      );
     case "vratCategory":
       return <VratArchive route={resolved.route} searchParams={searchParams} />;
     case "news":
       return <NewsArchive searchParams={searchParams} />;
     case "post":
-      return <ArticleView kind="post" post={resolved.post} body={resolved.post.content} />;
+      return <PostView post={resolved.post} />;
     case "vrat":
       return (
-        <ArticleView kind="vrat" post={resolved.post} body={extractElementorArticle(resolved.post.content)} />
+        <VratView post={resolved.post} />
       );
     case "page":
       return (
@@ -174,6 +209,7 @@ export default async function Page({
           <Container className="py-10">
             <ArticleBody html={resolved.post.content} />
           </Container>
+          <Newsletter />
         </main>
       );
   }

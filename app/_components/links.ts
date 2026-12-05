@@ -5,14 +5,14 @@ export const LINKS = {
   home: "/",
   /** Local route (not on the WordPress site). */
   explore: "/explore",
-  latestPosts: `${SITE}/explore/latest-posts/`,
-  mostPopular: `${SITE}/explore/most-popular/`,
   stories: "/web-stories",
   /** Local route. */
   news: "/news",
   videos: "/videos",
   vratKatha: "/vrat-katha",
   about: "/about",
+  contact: "/contact",
+  privacyPolicy: "/privacy-policy",
   /** Local category routes (same paths as the live site). */
   mythology: "/hindu-mythology",
   heritage: "/heritage",
@@ -33,4 +33,5 @@ export const NAV_LINKS = [
   { label: "News", href: LINKS.news },
   { label: "Videos", href: LINKS.videos },
   { label: "About Us", href: LINKS.about },
+  { label: "Contact", href: LINKS.contact },
 ] as const;

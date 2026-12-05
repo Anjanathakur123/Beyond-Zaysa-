@@ -1,4 +1,3 @@
-import { Suspense } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { CATEGORY_IDS, getLatestPosts, getPosts, getWebStories } from "@/lib/wordpress";
@@ -9,7 +8,6 @@ import { safe } from "@/lib/safe";
 import { toSitePath } from "@/lib/routes";
 import { LINKS } from "./links";
 import { LatestPostIcon, NewsDocIcon } from "./icons";
-import { Skeleton } from "./Skeletons";
 
 const shadow = "shadow-[1px_3px_18.1px_0_rgba(255,200,89,0.19)]";
 
@@ -226,25 +224,17 @@ export function Sidebar({
   return (
     <aside
       aria-label="साइडबार"
-      className="bz-hide-scrollbar flex min-w-0 flex-col gap-[30px] lg:sticky lg:top-4 lg:max-h-[calc(100dvh-2rem)] lg:self-start lg:overflow-y-auto lg:-m-3 lg:p-3"
+      className="bz-hide-scrollbar flex min-w-0 flex-col gap-[30px] md:grid md:grid-cols-2 md:items-start lg:flex lg:items-stretch lg:sticky lg:top-4 lg:max-h-[calc(100dvh-2rem)] lg:self-start lg:overflow-y-auto lg:-m-3 lg:p-3"
     >
       {variant === "article" && toc && <TocWidget rootTitle={toc.rootTitle} items={toc.items} />}
       {variant === "news" && (
-        <Suspense fallback={<Skeleton className="h-[430px]" />}>
           <PopularNewsList />
-        </Suspense>
       )}
-      <Suspense fallback={<Skeleton className="h-[465px]" />}>
         <LatestPostsList />
-      </Suspense>
       {variant !== "news" && variant !== "videos" && (
-        <Suspense fallback={<Skeleton className="h-[320px]" />}>
           <LatestNewsList />
-        </Suspense>
       )}
-      <Suspense fallback={<Skeleton className="h-[340px]" />}>
         <StoriesGrid />
-      </Suspense>
     </aside>
   );
 }

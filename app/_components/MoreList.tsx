@@ -1,0 +1,49 @@
+import Link from "next/link";
+import { hindiOnlyTitle } from "@/lib/post-html";
+import { toSitePath } from "@/lib/routes";
+import type { Post } from "@/lib/wordpress";
+
+/**
+ * "और कथाएँ / और लेख" band above the newsletter: Tiro heading, "सभी N" link to the archive, and a ruled list
+ * of titles with "सुनें और पढ़ें". Shared by posts and vrat kathas.
+ */
+export function MoreList({
+  heading,
+  allHref,
+  total,
+  posts,
+  wide = false,
+}: {
+  heading: string;
+  allHref: string;
+  total: number;
+  posts: Post[];
+  /** Blog posts: as wide as their article (1140px column); vrat kathas keep the 760px reading column. */
+  wide?: boolean;
+}) {
+  if (posts.length === 0) return null;
+  return (
+    <section className="border-t border-hz-rule bg-hz-band">
+      <div className={`mx-auto flex ${wide ? "max-w-[1140px]" : "max-w-[760px]"} flex-col gap-4 px-4 py-8 md:px-8 md:py-12`}>
+        <div className="flex items-baseline justify-between gap-4">
+          <h2 className="font-hz-display text-2xl font-normal text-bz-brown md:text-[30px]">{heading}</h2>
+          {total > 0 && (
+            <Link href={allHref} className="whitespace-nowrap py-2.5 text-[15px] font-semibold text-hz-link underline hover:text-bz-brown">
+              सभी {total}
+            </Link>
+          )}
+        </div>
+        <ul className="flex flex-col">
+          {posts.map((p) => (
+            <li key={p.id} className="border-t border-hz-rule-strong last:border-b">
+              <a href={toSitePath(p.link)} className="group flex min-h-[52px] items-center justify-between gap-3 py-2 no-underline">
+                <span className="text-lg font-semibold text-hz-ink group-hover:text-hz-link">{hindiOnlyTitle(p.title)}</span>
+                <span className="whitespace-nowrap text-sm font-semibold text-hz-link">सुनें और पढ़ें</span>
+              </a>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </section>
+  );
+}

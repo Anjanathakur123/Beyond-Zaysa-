@@ -1,91 +1,147 @@
-import { Suspense } from "react";
 import Link from "next/link";
-import { notFound } from "next/navigation";
-import { getVratPage } from "@/lib/wordpress";
+import { connection } from "next/server";
+import { stripTags } from "@/lib/wordpress";
+import type { Post } from "@/lib/wordpress";
 import { safe } from "@/lib/safe";
 import { toSitePath } from "@/lib/routes";
 import type { VratRoute } from "@/lib/routes";
+import { todayIst } from "@/lib/smriti";
+import { cleanVratTitle, getVratCategoryPosts, VRAT_TAB_ORDER, VRAT_WEEKDAYS } from "@/lib/vrat";
 import { ChevronRight } from "./icons";
-import { Pagination } from "./Pagination";
-import { PageHero } from "./PageHero";
 import { Container } from "./SectionHeading";
-import { Sidebar } from "./Sidebar";
-import { GridSkeleton } from "./Skeletons";
+import { Newsletter } from "./Newsletter";
+import { PanchangCompact } from "./home/HomeSections";
 
-const PER_PAGE = 8;
+const display = "font-hz-display font-normal";
 
-async function VratCards({
-  route,
-  searchParams,
-}: {
-  route: VratRoute;
-  searchParams: Promise<Record<string, string | string[] | undefined>>;
-}) {
-  const sp = await searchParams;
-  const raw = Array.isArray(sp.page) ? sp.page[0] : sp.page;
-  const page = Math.max(1, Math.min(500, Number.parseInt(raw ?? "1", 10) || 1));
-  const result = await safe(getVratPage(route.id, page, PER_PAGE), null);
-  if (!result) return <p className="py-8 text-bz-muted">अभी व्रत कथाएँ लोड नहीं हो सकीं। कृपया थोड़ी देर बाद फिर कोशिश करें।</p>;
-  if (result.posts.length === 0) {
-    if (page > 1) notFound();
-    return <p className="py-8 text-bz-muted">इस श्रेणी में अभी कोई व्रत कथा उपलब्ध नहीं।</p>;
+/** Index (0 = Sunday) of the weekday named in a title, or -1. */
+function weekdayOf(title: string): number {
+  return VRAT_WEEKDAYS.findIndex((w) => w.match.some((m) => title.includes(m)));
+}
+
+/** 0 = Sunday for the IST calendar date (YYYY-MM-DD). */
+function istWeekday(dateIso: string): number {
+  return new Date(`${dateIso}T00:00:00Z`).getUTCDay();
+}
+
+type Row = { post: Post; day: number; order: number };
+
+async function VratList({ route }: { route: VratRoute }) {
+  const weekly = route.path === "weekly-vrat-katha";
+  // Read per request so the "आज" highlight follows the IST day.
+  let today = -1;
+  if (weekly) {
+    await connection();
+    today = istWeekday(todayIst());
   }
+  const result = await safe(getVratCategoryPosts(route), null);
+  if (!result) return <p className="py-8 text-hz-body">अभी व्रत कथाएँ लोड नहीं हो सकीं। कृपया थोड़ी देर बाद फिर कोशिश करें।</p>;
+  if (result.posts.length === 0) return <p className="py-8 text-hz-body">इस श्रेणी में अभी कोई व्रत कथा उपलब्ध नहीं।</p>;
+
+  let rows: Row[] = result.posts.map((post, i) => ({ post, day: weekly ? weekdayOf(post.title) : -1, order: i + 1 }));
+  if (weekly) rows = [...rows].sort((a, b) => (a.day < 0 ? 7 : a.day) - (b.day < 0 ? 7 : b.day));
+
   return (
     <>
-      <ul className="grid grid-cols-[minmax(0,1fr)] gap-5 sm:grid-cols-2">
-        {result.posts.map((v) => (
-          <li key={v.id}>
-            <article className="group relative flex h-full flex-col gap-2 rounded-xl bg-white p-5 shadow-[1px_3px_18.1px_0_rgba(255,200,89,0.19)] has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-bz-saffron active:scale-[0.97] motion-safe:transition-[scale] motion-safe:duration-150 motion-safe:ease-out-strong">
-              <h3 className="font-body text-xl font-semibold leading-snug text-bz-brown">
-                <Link href={toSitePath(v.link)} className="after:absolute after:inset-0 after:content-[''] focus-visible:outline-none">
-                  {v.title}
-                </Link>
-              </h3>
-              <p className="text-xs text-bz-meta">व्रत कथा</p>
-              {v.excerpt && <p className="line-clamp-3 text-base leading-normal text-black">{v.excerpt}</p>}
-              <span className="mt-auto inline-flex items-center gap-2 pt-3 text-base text-bz-saffron underline-offset-4 group-hover:underline">
-                और पढ़ें <ChevronRight />
+      <div className="flex items-baseline justify-between gap-4">
+        <h2 className={`m-0 ${display} text-2xl leading-[1.3] text-bz-brown md:text-[30px]`}>{route.section}</h2>
+        <span className="whitespace-nowrap text-sm text-hz-caption">{rows.length} कथाएँ</span>
+      </div>
+      <div className="flex flex-col overflow-hidden rounded-2xl border border-hz-rule bg-white">
+        {rows.map(({ post, day, order }, i) => {
+          const isToday = weekly && day >= 0 && day === today;
+          const title = cleanVratTitle(post.title);
+          const sub = weekly ? (day >= 0 ? VRAT_WEEKDAYS[day].deity : "") : post.excerpt;
+          return (
+            <a
+              key={post.id}
+              href={toSitePath(post.link)}
+              className={`group flex min-h-[72px] items-center gap-4 px-3.5 py-4 hover:bg-hz-band active:scale-[0.99] motion-safe:transition-[background-color,scale] motion-safe:duration-150 motion-safe:ease-out-strong md:px-6 ${i > 0 ? "border-t border-hz-rule" : ""} ${isToday ? "bg-hz-band" : ""}`}
+            >
+              <span className={`flex ${weekly ? "flex-[0_0_84px] md:flex-[0_0_130px]" : "flex-[0_0_40px] md:flex-[0_0_56px]"}`}>
+                {weekly ? (
+                  <span className={`${display} text-[22px] leading-snug text-bz-brown`}>{day >= 0 ? VRAT_WEEKDAYS[day].day : ""}</span>
+                ) : (
+                  <span className={`${display} text-[22px] leading-snug text-hz-link`}>{order}</span>
+                )}
               </span>
-            </article>
-          </li>
-        ))}
-      </ul>
-      <Pagination basePath={`/${route.path}`} current={page} total={result.totalPages} />
+              <span className="flex min-w-0 flex-1 flex-col">
+                <span className="flex flex-wrap items-center gap-2">
+                  <span className={`text-lg leading-[1.4] text-hz-ink group-hover:text-hz-link ${isToday ? "font-bold" : "font-semibold"}`}>{title}</span>
+                  {isToday && <span className="hz-tag bg-bz-saffron text-hz-ink">आज</span>}
+                </span>
+                {sub && <span className={`text-[15px] text-hz-body ${weekly ? "" : "line-clamp-1"}`}>{sub}</span>}
+              </span>
+              <span
+                aria-hidden
+                className={`flex size-11 shrink-0 items-center justify-center rounded-full text-bz-brown ${isToday ? "bg-bz-saffron" : "bg-hz-band"}`}
+              >
+                <ChevronRight className="motion-safe:transition-transform motion-safe:duration-150 motion-safe:ease-out-strong group-hover:translate-x-0.5" />
+              </span>
+            </a>
+          );
+        })}
+      </div>
     </>
   );
 }
 
-/** Vrat katha category archive (weekly, masik, ...): live hero + the category's `vrat-katha` items as cards. */
+/** Vrat katha category page (weekly, masik, ...): dark header, sibling tabs, compact panchang and the category's katha list. */
 export function VratArchive({
   route,
-  searchParams,
 }: {
   route: VratRoute;
-  searchParams: Promise<Record<string, string | string[] | undefined>>;
+  /** Accepted for the route file; this page lists every item, so ?page is ignored. */
+  searchParams?: Promise<Record<string, string | string[] | undefined>>;
 }) {
+  const shortLabel = VRAT_TAB_ORDER.find(([p]) => p === route.path)?.[1] ?? route.heading;
   return (
-    <main id="main" className="flex-1 bg-white">
-      <PageHero
-        image={route.hero}
-        overlay="brown"
-        title={route.heading}
-        titleClassName="font-heading font-semibold"
-        imageClassName="object-center"
-        heightClassName="min-h-[275px] md:min-h-[375px]"
-        description={route.desc}
-        descriptionClassName="max-w-[780px] text-sm md:text-base"
-      />
-      <Container className="grid grid-cols-[minmax(0,1fr)] gap-[30px] py-6 lg:grid-cols-[minmax(0,1fr)_29.3%] lg:py-[34px]">
-        <div className="flex min-w-0 flex-col lg:px-6">
-          <h2 className="pb-5 pt-3 font-heading text-2xl font-semibold leading-[1.4] text-bz-brown md:text-[30px]">
-            {route.section}
-          </h2>
-          <Suspense fallback={<GridSkeleton count={4} height="h-44" />}>
-            <VratCards route={route} searchParams={searchParams} />
-          </Suspense>
-        </div>
-        <Sidebar />
+    <main id="main" className="flex-1 bg-hz-page font-hz-text text-hz-ink">
+      <section className="bg-bz-brown text-hz-page">
+        <Container className="flex flex-wrap items-end justify-between gap-6 py-7 md:py-12">
+          <div className="flex min-w-0 flex-[2_1_420px] flex-col gap-2.5">
+            <nav aria-label="ब्रेडक्रम्ब" className="flex flex-wrap gap-2 text-sm text-[#E7D6B8]">
+              <Link href="/" className="hover:underline">
+                होम
+              </Link>
+              <span aria-hidden>/</span>
+              <Link href="/vrat-katha" className="hover:underline">
+                व्रत कथा
+              </Link>
+              <span aria-hidden>/</span>
+              <span>{shortLabel}</span>
+            </nav>
+            <h1 className="m-0 font-hz-display text-[32px] font-normal leading-[1.2] text-white md:text-[48px]">{route.heading}</h1>
+            <p className="m-0 max-w-[720px] text-lg leading-[1.65] text-[#F3E7D3]">{stripTags(route.desc)}</p>
+          </div>
+        </Container>
+      </section>
+
+      <nav aria-label="व्रत कथा के प्रकार" className="border-b border-hz-rule bg-hz-band">
+        <Container className="bz-hide-scrollbar flex gap-6 overflow-x-auto whitespace-nowrap">
+          {VRAT_TAB_ORDER.map(([path, label]) => {
+            const active = path === route.path;
+            return (
+              <Link
+                key={path}
+                href={`/${path}`}
+                aria-current={active ? "page" : undefined}
+                className={`flex min-h-11 shrink-0 items-center border-b-[3px] px-0.5 py-3.5 text-base ${
+                  active ? "border-bz-saffron font-bold text-bz-brown" : "border-transparent font-semibold text-hz-body hover:text-bz-brown"
+                }`}
+              >
+                {label}
+              </Link>
+            );
+          })}
+        </Container>
+      </nav>
+
+      <Container className="flex flex-col gap-5 pb-10 pt-7 md:pb-[72px] md:pt-12">
+          <PanchangCompact />
+          <VratList route={route} />
       </Container>
+      <Newsletter />
     </main>
   );
 }

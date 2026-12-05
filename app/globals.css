@@ -20,12 +20,26 @@
   --shadow-bz-pill: 0 3px 6px 0 rgba(0, 0, 0, 0.22);
 
   --ease-out-strong: cubic-bezier(0.23, 1, 0.32, 1);
+
+  /* Home page redesign palette */
+  --color-hz-ink: #2b1a0e;
+  --color-hz-body: #4d3a2b;
+  --color-hz-caption: #6b5645;
+  --color-hz-link: #8a4b00;
+  --color-hz-page: #fffdf8;
+  --color-hz-band: #fef6e6;
+  --color-hz-rule: #eadfcb;
+  --color-hz-rule-strong: #e2d2b4;
+  --color-hz-gold-text: #fbd47a;
+  --color-hz-cream-text: #f3e7d3;
 }
 
 @theme inline {
   --font-heading: var(--font-avenue), var(--font-noto-deva), sans-serif;
   --font-body: var(--font-roboto), var(--font-noto-deva), sans-serif;
   --font-slab: var(--font-roboto-slab), var(--font-noto-deva), serif;
+  --font-hz-display: var(--font-tiro), Georgia, serif;
+  --font-hz-text: var(--font-mukta), system-ui, sans-serif;
 }
 
 @layer base {
@@ -88,6 +102,12 @@
   }
 }
 
+/* Slim, on-brand scrollbar for short in-page scroll boxes (upcoming vrats list). */
+.bz-scroll-thin {
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-hz-rule-strong) transparent;
+}
+
 .bz-hide-scrollbar {
   scrollbar-width: none;
 }
@@ -101,6 +121,14 @@
   }
   to {
     opacity: 1;
+  }
+}
+
+/* Vrat katha cards: short rise + fade, staggered per card via inline animation-delay. */
+@keyframes bz-card-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
   }
 }
 
@@ -231,6 +259,303 @@
   }
 }
 
+/* Blog post body (PostView): the redesign's reading type over WordPress HTML. */
+.bz-prose.hz-prose {
+  color: var(--color-hz-ink);
+  font-family: var(--font-hz-text);
+  font-size: 18px;
+  line-height: 1.85;
+}
+@media (min-width: 768px) {
+  .bz-prose.hz-prose {
+    font-size: 19px;
+  }
+}
+.hz-prose p {
+  margin: 0 0 1.5rem;
+}
+.hz-prose h2,
+.hz-prose h3,
+.hz-prose h4 {
+  scroll-margin-top: 1.5rem;
+  color: var(--color-bz-brown);
+  text-wrap: balance;
+}
+.bz-prose.hz-prose h2 {
+  margin: 40px 0 24px;
+  font-family: var(--font-hz-display);
+  font-weight: 400;
+  font-size: 24px;
+  line-height: 1.3;
+}
+.bz-prose.hz-prose h3 {
+  margin: 2rem 0 0.75rem;
+  font-family: var(--font-hz-text);
+  font-weight: 700;
+  font-size: 21px;
+  line-height: 1.35;
+}
+.bz-prose.hz-prose h4 {
+  margin: 1.5rem 0 0.5rem;
+  font-family: var(--font-hz-text);
+  font-weight: 700;
+  font-size: 19px;
+  line-height: 1.4;
+}
+@media (min-width: 768px) {
+  .bz-prose.hz-prose h2 {
+    font-size: 30px;
+  }
+  .bz-prose.hz-prose h3 {
+    font-size: 23px;
+  }
+}
+.bz-prose.hz-prose a {
+  color: var(--color-hz-link);
+  font-weight: 600;
+  text-decoration-color: color-mix(in srgb, var(--color-hz-link) 35%, transparent);
+  text-underline-offset: 3px;
+}
+.bz-prose.hz-prose a:hover {
+  color: var(--color-bz-brown);
+  text-decoration-color: currentColor;
+}
+.hz-prose ul,
+.hz-prose ol {
+  margin: 0 0 1.5rem;
+}
+.hz-prose li::marker {
+  color: var(--color-hz-link);
+}
+.hz-prose figure,
+.hz-prose .wp-block-image,
+.hz-prose .wp-block-embed {
+  margin: 2rem 0;
+}
+.hz-prose img {
+  border-radius: 12px;
+}
+.bz-prose.hz-prose figcaption {
+  margin-top: 0.5rem;
+  color: var(--color-hz-caption);
+  font-size: 14px;
+  line-height: 1.5;
+  text-align: left;
+}
+.hz-prose iframe {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 16 / 9;
+  border: 0;
+  border-radius: 12px;
+}
+.bz-prose.hz-prose blockquote {
+  margin: 2rem 0;
+  padding: 1rem 1.25rem;
+  border-left: 3px solid var(--color-bz-saffron);
+  border-radius: 0 12px 12px 0;
+  background: var(--color-hz-band);
+  color: var(--color-hz-body);
+}
+.hz-prose blockquote p:last-child {
+  margin-bottom: 0;
+}
+/* Tables read like the design's "Quick Facts" box. */
+.bz-prose.hz-prose .wp-block-table,
+.bz-prose.hz-prose > table {
+  margin: 2rem 0;
+  border: 1px solid var(--color-hz-rule);
+  border-radius: 12px;
+  background: var(--color-hz-band);
+  overflow-x: auto;
+}
+.bz-prose.hz-prose table {
+  border: 0;
+  font-size: 16px;
+  line-height: 1.6;
+}
+.bz-prose.hz-prose td,
+.bz-prose.hz-prose th {
+  padding: 0.625rem 1.25rem;
+  border: 0;
+  border-top: 1px solid var(--color-hz-rule-strong);
+  background: transparent;
+  color: var(--color-hz-ink);
+  text-align: left;
+  vertical-align: top;
+}
+.bz-prose.hz-prose tr:first-child td,
+.bz-prose.hz-prose tr:first-child th {
+  border-top: 0;
+}
+.bz-prose.hz-prose td:first-child,
+.bz-prose.hz-prose th {
+  font-weight: 700;
+}
+.bz-prose.hz-prose tbody tr:nth-child(odd):not(:first-child) td,
+.bz-prose.hz-prose tr:first-child td {
+  background: transparent;
+}
+/* Headings keep Tiro's single weight even when the editor wrapped them in <strong>. */
+.hz-prose h2 strong,
+.hz-prose h2 b {
+  font-weight: inherit;
+}
+.hz-prose > :last-child {
+  margin-bottom: 0;
+}
+.hz-prose figure img {
+  width: 100%;
+}
+
+/* "Quick Facts" box (lib/post-html.ts). */
+.hz-facts {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0 0 24px;
+  padding: 16px;
+  border: 1px solid var(--color-hz-rule);
+  border-radius: 12px;
+  background: var(--color-hz-band);
+}
+@media (min-width: 768px) {
+  .hz-facts {
+    padding: 24px;
+  }
+}
+.bz-prose .hz-facts-title {
+  margin: 0 0 8px;
+  color: var(--color-bz-brown);
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1.3;
+}
+.hz-facts dl {
+  margin: 0;
+}
+.hz-fact {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 16px;
+  padding: 8px 0;
+  border-top: 1px solid var(--color-hz-rule-strong);
+  font-size: 16px;
+  line-height: 1.6;
+}
+.hz-fact dt {
+  flex: 0 0 130px;
+  font-weight: 700;
+}
+.hz-fact dd {
+  flex: 1 1 220px;
+  min-width: 0;
+  margin: 0;
+}
+
+/* FAQ accordion (lib/post-html.ts) and native <details>. */
+.hz-faq {
+  display: flex;
+  flex-direction: column;
+  margin: 0 0 24px;
+}
+.hz-prose details {
+  border-top: 1px solid var(--color-hz-rule);
+  padding: 6px 0;
+}
+.hz-prose details:last-child {
+  border-bottom: 1px solid var(--color-hz-rule);
+}
+.hz-prose summary {
+  display: flex;
+  align-items: center;
+  min-height: 48px;
+  cursor: pointer;
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1.4;
+}
+.hz-prose summary::-webkit-details-marker {
+  display: none;
+}
+.bz-prose.hz-prose details > :not(summary) {
+  margin: 0 0 12px;
+  font-size: 17px;
+  line-height: 1.75;
+}
+
+/* YouTube facade: thumbnail + saffron play button; VideoFacades swaps in the player on click. */
+.hz-video,
+.hz-video-frame {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  margin: 2rem 0;
+  border: 0;
+  border-radius: 12px;
+}
+.hz-video {
+  position: relative;
+  overflow: hidden;
+  padding: 0;
+  background: var(--color-hz-ink);
+  cursor: pointer;
+}
+.wp-block-embed__wrapper > .hz-video,
+.wp-block-embed__wrapper > .hz-video-frame {
+  margin: 0;
+}
+.bz-prose .hz-video img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: 0;
+}
+.hz-play {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 68px;
+  height: 68px;
+  margin: -34px 0 0 -34px;
+  border-radius: 50%;
+  background: var(--color-bz-saffron);
+  transition: transform 160ms var(--ease-out-strong);
+}
+@media (hover: hover) and (pointer: fine) {
+  .hz-video:hover .hz-play {
+    transform: scale(1.06);
+  }
+}
+.hz-video:active .hz-play {
+  transform: scale(0.97);
+}
+@media (prefers-reduced-motion: reduce) {
+  .hz-play {
+    transition: none;
+  }
+}
+.hz-prose .rank-math-question,
+.hz-prose .schema-faq-question {
+  display: block;
+  margin: 1.25rem 0 0.25rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--color-hz-rule);
+  font-family: var(--font-hz-text);
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1.4;
+}
+.hz-prose .rank-math-answer p,
+.hz-prose .schema-faq-answer {
+  font-size: 17px;
+  line-height: 1.75;
+}
+
 /* Intro copy on category archives ("परिचय"). */
 .bz-intro p {
   margin: 0 0 1rem;
@@ -239,6 +564,11 @@
   margin: 0 0 1rem;
   padding-left: 1.5rem;
   list-style: disc;
+}
+.bz-intro ol {
+  margin: 0 0 1rem;
+  padding-left: 1.5rem;
+  list-style: decimal;
 }
 .bz-intro li {
   margin-bottom: 0.5rem;
@@ -254,6 +584,121 @@
 .bz-intro a {
   color: var(--color-bz-saffron);
   text-decoration: underline;
+}
+
+/* Accordion items inside the category "और पढ़ें" copy, styled like the live Elementor accordion:
+   square bordered box, chevron on the right, divider under the title when open. */
+.bz-intro details {
+  margin-bottom: 1rem;
+  border: 1px solid #69727d;
+  border-radius: 3px;
+  background: #fff;
+}
+.bz-intro summary {
+  display: flex;
+  min-height: 2.75rem;
+  cursor: pointer;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.5rem 1rem;
+  font-size: 1rem;
+  font-weight: 500;
+  line-height: 1.4;
+  color: #1f1f1f;
+  list-style: none;
+}
+.bz-intro summary::-webkit-details-marker {
+  display: none;
+}
+/* Chevron: down when closed, up when open. */
+.bz-intro summary::after {
+  content: "";
+  flex-shrink: 0;
+  width: 0.5rem;
+  height: 0.5rem;
+  margin: -0.25rem 0.25rem 0 0;
+  border-right: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  transform: rotate(45deg);
+}
+.bz-intro details[open] > summary {
+  border-bottom: 1px solid #69727d;
+}
+.bz-intro details[open] > summary::after {
+  margin-top: 0.25rem;
+  transform: rotate(-135deg);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .bz-intro summary::after {
+    transition: transform 200ms var(--ease-out-strong), margin-top 200ms var(--ease-out-strong);
+  }
+}
+@media (hover: hover) and (pointer: fine) {
+  .bz-intro summary:hover {
+    color: var(--color-bz-brown);
+  }
+}
+.bz-intro summary:focus-visible {
+  outline: 2px solid var(--color-bz-saffron);
+  outline-offset: 2px;
+}
+.bz-intro details > ul {
+  margin: 0;
+  padding: 1rem 1rem 0.5rem 2.75rem;
+}
+.bz-intro details > ul li {
+  margin-bottom: 0.75rem;
+  font-size: 0.9375rem;
+}
+
+/* Accordion content wrapper (mythology characters) and its tables. */
+.bz-intro details > div {
+  padding: 1rem;
+  overflow-x: auto;
+}
+.bz-intro details > div > :last-child {
+  margin-bottom: 0;
+}
+.bz-intro table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9375rem;
+  line-height: 1.5;
+}
+.bz-intro th,
+.bz-intro td {
+  border: 1px solid var(--color-bz-line);
+  padding: 0.5rem 0.75rem;
+  text-align: left;
+  vertical-align: top;
+}
+.bz-intro th {
+  background: var(--color-bz-cream);
+  font-weight: 600;
+  color: var(--color-bz-brown);
+}
+.bz-intro tbody tr:nth-child(even) td {
+  background: #fffdf9;
+}
+
+/* Name lists (weapons, navagraha, rudras, festivals, ...) shown as chips. */
+.bz-intro ul.bz-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 0.25rem 0 1rem;
+  padding: 0;
+  list-style: none;
+}
+.bz-intro ul.bz-tags li {
+  margin: 0;
+  border: 1px solid var(--color-bz-line);
+  border-radius: 999px;
+  background: var(--color-bz-cream);
+  padding: 0.25rem 0.75rem;
+  font-size: 0.875rem;
+  color: var(--color-bz-brown);
 }
 
 /* Section headings inside the expandable vrat katha copy ("और पढ़ें"). */
@@ -272,15 +717,6 @@
   text-decoration: none;
 }
 .bz-vrat a:hover {
-  text-decoration: underline;
-}
-
-/* About page copy. */
-.bz-about a {
-  color: #cc3366;
-  text-decoration: none;
-}
-.bz-about a:hover {
   text-decoration: underline;
 }
 
@@ -306,4 +742,128 @@ body {
 font {
   /* Google wraps text in <font>; keep it visually transparent. */
   background: none;
+}
+
+@keyframes contact-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+/* Shared tag/pill: one height, one padding, text centered. Colour is set per use. */
+@utility hz-tag {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  height: 1.75rem;
+  padding-inline: 0.75rem;
+  border-radius: 9999px;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1;
+  text-align: center;
+  white-space: nowrap;
+}
+
+/* Vrat katha body (VratView): larger reading type, Tiro pull quotes, numbered puja steps. */
+.bz-prose.hz-katha {
+  font-size: 19px;
+  line-height: 1.95;
+}
+@media (min-width: 768px) {
+  .bz-prose.hz-katha {
+    font-size: 20px;
+  }
+}
+.bz-prose.hz-katha h2 {
+  margin: 32px 0 24px;
+}
+.bz-prose.hz-katha blockquote {
+  margin: 32px 0;
+  padding: 4px 0 4px 20px;
+  border-radius: 0;
+  background: none;
+  color: var(--color-bz-brown);
+  font-family: var(--font-hz-display);
+  font-size: 22px;
+  line-height: 1.6;
+}
+@media (min-width: 768px) {
+  .bz-prose.hz-katha blockquote {
+    font-size: 26px;
+  }
+}
+.bz-prose.hz-katha ol {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 0;
+  list-style: none;
+  counter-reset: hz-step;
+}
+.bz-prose.hz-katha ol > li {
+  position: relative;
+  margin: 0;
+  padding-left: 46px;
+  counter-increment: hz-step;
+}
+.bz-prose.hz-katha ol > li::before {
+  content: counter(hz-step);
+  position: absolute;
+  left: 0;
+  top: 4px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: var(--color-bz-brown);
+  color: var(--color-hz-page);
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+/* Images inside a post: one shape for all, as wide as the text and not too tall (16:9 on phones, 21:9 wider). */
+.bz-prose.hz-prose figure,
+.bz-prose.hz-prose .wp-block-image {
+  max-width: none;
+  margin-inline: 0;
+  float: none;
+}
+.bz-prose.hz-prose img {
+  display: block;
+  width: 100%;
+  max-width: none;
+  height: auto;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  border-radius: 12px;
+  background: var(--color-hz-band);
+}
+@media (min-width: 768px) {
+  .bz-prose.hz-prose img {
+    aspect-ratio: 21 / 9;
+  }
+}
+/* Video thumbnails: as wide as the text and the same shape as the images; the player itself stays 16:9. */
+.bz-prose.hz-prose .hz-video {
+  max-width: none;
+  margin-inline: 0;
+}
+@media (min-width: 768px) {
+  .bz-prose.hz-prose .hz-video {
+    aspect-ratio: 21 / 9;
+  }
+}
+.bz-prose.hz-prose .hz-video img {
+  height: 100%;
+  aspect-ratio: auto;
+  border-radius: 0;
+}
+.bz-prose.hz-prose figcaption {
+  text-align: center;
 }

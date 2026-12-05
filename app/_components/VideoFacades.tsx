@@ -1,0 +1,26 @@
+"use client";
+
+import { useEffect } from "react";
+
+/** Swaps a `.hz-video` thumbnail (see lib/post-html.ts) for the YouTube player when it is clicked. */
+export function VideoFacades() {
+  useEffect(() => {
+    const onClick = (e: MouseEvent) => {
+      const btn = (e.target as Element | null)?.closest<HTMLButtonElement>("button.hz-video[data-yt]");
+      if (!btn) return;
+      const id = btn.dataset.yt;
+      if (!id || !/^[\w-]{11}$/.test(id)) return;
+      const iframe = document.createElement("iframe");
+      iframe.src = `https://www.youtube-nocookie.com/embed/${id}?autoplay=1&rel=0`;
+      iframe.title = btn.dataset.title || "YouTube वीडियो";
+      iframe.allow = "accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture";
+      iframe.allowFullscreen = true;
+      iframe.className = "hz-video-frame";
+      btn.replaceWith(iframe);
+      iframe.focus();
+    };
+    document.addEventListener("click", onClick);
+    return () => document.removeEventListener("click", onClick);
+  }, []);
+  return null;
+}

@@ -16,7 +16,7 @@ export function PostsGridSkeleton({ count = 4 }: { count?: number }) {
 }
 
 /**
- * Paginated 2-column card grid. Reads `?page=N` from `searchParams`, so it must render inside <Suspense>
+ * Paginated 2-column card grid. Reads `?page=N` from `searchParams`, so it must render inside a Suspense boundary
  * (runtime data under cacheComponents). Out-of-range pages 404 the response only when streaming allows; otherwise
  * they show an empty state with a way back.
  */

@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Noto_Sans_Devanagari, Roboto, Roboto_Slab } from "next/font/google";
+import { Mukta, Noto_Sans_Devanagari, Roboto, Roboto_Slab, Tiro_Devanagari_Hindi } from "next/font/google";
 import localFont from "next/font/local";
 import "./globals.css";
 import { UtilityBar } from "./_components/UtilityBar";
@@ -34,6 +34,21 @@ const notoDeva = Noto_Sans_Devanagari({
   display: "swap",
 });
 
+// Home page redesign: Tiro Devanagari Hindi for display headings, Mukta for text (both have Devanagari glyphs).
+const tiro = Tiro_Devanagari_Hindi({
+  variable: "--font-tiro",
+  subsets: ["devanagari", "latin"],
+  weight: "400",
+  display: "swap",
+});
+
+const mukta = Mukta({
+  variable: "--font-mukta",
+  subsets: ["devanagari", "latin"],
+  weight: ["400", "500", "600", "700"],
+  display: "swap",
+});
+
 export const metadata: Metadata = {
   title: "Beyond Zasya | माइथोलॉजी, हेरिटेज और कल्चर",
   description:
@@ -44,9 +59,10 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
       lang="hi"
-      className={`${avenue.variable} ${roboto.variable} ${robotoSlab.variable} ${notoDeva.variable} antialiased`}
+      className={`${avenue.variable} ${roboto.variable} ${robotoSlab.variable} ${notoDeva.variable} ${tiro.variable} ${mukta.variable} antialiased`}
     >
-      <body className="flex min-h-screen flex-col"><UtilityBar />
+      {/* Extensions (e.g. ColorZilla's cz-shortcut-listen) add attributes to <body> before hydration. Only this element's own attributes are exempt. */}
+      <body className="flex min-h-screen flex-col" suppressHydrationWarning><UtilityBar />
         <Header />
         {children}
         <Footer />

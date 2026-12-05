@@ -22,7 +22,7 @@ function Arrow({ dir }: { dir: "prev" | "next" }) {
 
 /**
  * Horizontally scrolling rail with round prev/next buttons overlapping its edges.
- * Children are the <li> items. Scrolls one "page" (the visible width) per click; smooth scrolling
+ * Children are the <li> items. Scrolls one card per click; smooth scrolling
  * comes from the `motion-safe:scroll-smooth` class so reduced-motion users jump instead.
  */
 export function RailCarousel({
@@ -54,10 +54,13 @@ export function RailCarousel({
     return () => ro.disconnect();
   }, [update]);
 
-  function page(dir: 1 | -1) {
+  /** Moves by one card: the distance between the first two items (card width + gap). */
+  function step(dir: 1 | -1) {
     const el = rail.current;
     if (!el) return;
-    el.scrollBy({ left: dir * el.clientWidth });
+    const [a, b] = el.children as HTMLCollectionOf<HTMLElement>;
+    const size = a && b ? b.offsetLeft - a.offsetLeft : a?.offsetWidth ?? el.clientWidth;
+    el.scrollBy({ left: dir * size });
   }
 
   const btn =
@@ -78,7 +81,7 @@ export function RailCarousel({
       <button
         type="button"
         aria-label={`${label}: previous`}
-        onClick={() => page(-1)}
+        onClick={() => step(-1)}
         disabled={!canPrev}
         className={`${btn} left-1.5`}
       >
@@ -89,7 +92,7 @@ export function RailCarousel({
       <button
         type="button"
         aria-label={`${label}: next`}
-        onClick={() => page(1)}
+        onClick={() => step(1)}
         disabled={!canNext}
         className={`${btn} right-1.5`}
       >
