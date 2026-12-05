@@ -5,8 +5,6 @@ export const TOPICS = [
   "कुछ और",
 ] as const;
 
-export type Topic = (typeof TOPICS)[number];
-
 export type ContactField = "name" | "email" | "topic" | "message";
 
 export type ContactState = {
