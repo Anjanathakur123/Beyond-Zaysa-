@@ -36,7 +36,7 @@ async function SubCategoryCards({ route }: { route: CategoryRoute }) {
       {children.map((child) => (
         <li key={child.path} className="flex">
           <Link
-            href={`/${child.path}`}
+            href={`/${child.path}/`}
             className={`flex w-full min-w-0 flex-col gap-1.5 rounded-2xl border border-hz-rule bg-white p-6 no-underline ${lift}`}
           >
             <span className="flex items-baseline justify-between gap-3">
@@ -87,7 +87,7 @@ async function LatestArticles({ route }: { route: CategoryRoute }) {
           )}
           <div className="flex justify-center">
             <Link
-              href={`/explore?cat=${route.slug}`}
+              href={`/explore/?cat=${route.slug}`}
               className="flex h-12 items-center rounded-xl border-2 border-bz-brown px-8 text-base font-bold text-bz-brown no-underline hover:bg-bz-brown hover:text-hz-page active:scale-[0.97] motion-safe:transition-[scale,background-color,color] motion-safe:duration-150 motion-safe:ease-out-strong"
             >
               {total > 0 ? `${copy.label} के सभी ${total} लेख` : "सभी लेख देखें"}

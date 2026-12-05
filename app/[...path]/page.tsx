@@ -17,6 +17,7 @@ import {
   getPostBySlug,
   getRecentLinks,
   getVratBySlug,
+  liveTitle,
   stripTags,
 } from "@/lib/wordpress";
 import type { FullPost } from "@/lib/wordpress";
@@ -137,6 +138,13 @@ export async function generateMetadata({ params }: { params: Promise<{ path: str
   const resolved = await resolve(path);
   if (!resolved) return { title: "Page not found - BeyondZasya" };
   const canonical = `/${path.map(decode).join("/")}`;
+  const meta = ownMetadata(resolved, canonical);
+  // The title WordPress (Rank Math) gives this URL on the live site, so search results keep the same title.
+  return { ...meta, title: { absolute: await liveTitle(`${canonical}/`, String(meta.title)) } };
+}
+
+/** Metadata built from this app's own data; its title is the fallback when WordPress has no title for the URL. */
+function ownMetadata(resolved: Resolved, canonical: string): Metadata {
   if (resolved.kind === "category") {
     const copy = CATEGORY_COPY[resolved.route.slug];
     return {

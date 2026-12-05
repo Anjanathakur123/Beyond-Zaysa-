@@ -8,8 +8,12 @@ import { LanguageShortToggle, LanguageToggle } from "./LanguageSwitcher";
 
 /** The current section: exact match, or a page inside it (/hindu-mythology/temples is in माइथोलॉजी). */
 function isCurrent(pathname: string, href: string): boolean {
-  if (href === "/") return pathname === "/";
-  return pathname === href || pathname.startsWith(`${href}/`);
+  // Links and paths end in "/" (trailingSlash), so compare without it.
+  const strip = (p: string) => p.replace(/\/+$/, "") || "/";
+  const path = strip(pathname);
+  const base = strip(href);
+  if (base === "/") return path === "/";
+  return path === base || path.startsWith(`${base}/`);
 }
 
 const current = (on: boolean) => (on ? ({ "aria-current": "page" } as const) : {});

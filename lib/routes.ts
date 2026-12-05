@@ -220,8 +220,9 @@ export function toSitePath(link: string): string {
   if (!link) return link;
   const parts = splitSiteLink(link);
   if (!parts) return link;
-  if (LINK_POSTS_TO_LIVE_SITE) return `${SITE_ORIGIN}${parts.path === "/" ? "/" : `${parts.path}/`}${parts.rest}`;
-  return `${parts.path}${parts.rest}`;
+  // Trailing slash, like the live permalinks (next.config.ts sets trailingSlash), so links don't go through a redirect.
+  const path = parts.path === "/" ? "/" : `${parts.path}/`;
+  return LINK_POSTS_TO_LIVE_SITE ? `${SITE_ORIGIN}${path}${parts.rest}` : `${path}${parts.rest}`;
 }
 
 /**

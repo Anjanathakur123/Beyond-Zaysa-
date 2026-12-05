@@ -4,7 +4,7 @@ import Link from "next/link";
 import { searchContent } from "@/lib/wordpress";
 import { safe } from "@/lib/safe";
 import { Container } from "../_components/SectionHeading";
-import { ListCard, MORE_BUTTON } from "../_components/ListCard";
+import { ArticleCard, MORE_BUTTON } from "../_components/ArticleCard";
 import { Newsletter } from "../_components/Newsletter";
 import { PageSkeleton } from "../_components/PageSkeleton";
 
@@ -80,7 +80,7 @@ async function SearchPageContent({ searchParams }: { searchParams: SearchParams 
           <>
             <div className={GRID}>
               {posts.map((post, i) => (
-                <ListCard key={post.id} post={post} priority={i < 3} />
+                <ArticleCard key={post.id} post={post} priority={i < 3} />
               ))}
             </div>
             {hasMore && (

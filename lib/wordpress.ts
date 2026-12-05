@@ -298,38 +298,47 @@ export async function getPageBySlug(slug: string): Promise<FullPost | null> {
 }
 
 /**
- * The post's SEO meta description (Rank Math), used as the article dek. The REST API does not include it, so
- * this asks Rank Math's headless endpoint first, then reads the `<meta name="description">` of the WordPress
- * page itself. Null when neither answers (callers fall back to the excerpt).
+ * The `<title>` and meta description WordPress (Rank Math) renders for a path, read from the page's `<head>` on the
+ * WordPress host (the REST API doesn't carry them and Rank Math's headless endpoint is off). `path` is a local path
+ * such as "/gods/golok-dham-kaisa-hai/". Null when WordPress doesn't answer 200; callers fall back to their own values.
  */
-export async function getSeoDescription(link: string): Promise<string | null> {
+export async function getLiveHead(path: string): Promise<{ title: string | null; description: string | null } | null> {
   "use cache";
   cacheLife({ stale: 3600, revalidate: 21600, expire: 604800 });
-  cacheTag("wordpress-posts");
-  const pick = (html: string) => {
-    const tag = html.match(/<meta\s+name=["']description["'][^>]*>/i)?.[0];
-    const content = tag?.match(/content=["']([^"']*)["']/i)?.[1];
-    return content ? decodeEntities(content).trim() || null : null;
-  };
+  cacheTag("wordpress-head");
+  const url = new URL(path.endsWith("/") ? path : `${path}/`, new URL(apiBase()).origin);
   try {
-    const res = await fetch(`${wpJsonRoot()}/rankmath/v1/getHead?url=${encodeURIComponent(link)}`, { signal: AbortSignal.timeout(8000) });
-    if (res.ok) {
-      const data = (await res.json()) as { head?: string };
-      const found = data.head ? pick(data.head) : null;
-      if (found) return found;
-    }
-  } catch {
-    /* endpoint off or unreachable: try the page */
-  }
-  try {
-    const res = await fetch(link, { signal: AbortSignal.timeout(8000) });
+    const res = await fetch(url, { signal: AbortSignal.timeout(8000), headers: { accept: "text/html" } });
     if (!res.ok) return null;
-    // the description sits in <head>; no need to keep the whole page
     const html = await res.text();
-    return pick(html.slice(0, html.indexOf("</head>") > 0 ? html.indexOf("</head>") : 200000));
+    const end = html.search(/<\/head>/i);
+    const head = end > 0 ? html.slice(0, end) : html.slice(0, 200000);
+    const title = head.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1];
+    const tag = head.match(/<meta\s+name=["']description["'][^>]*>/i)?.[0];
+    const content = tag?.match(/content=["']([^"']*)["']/i)?.[1];
+    return {
+      title: title ? decodeEntities(title).replace(/\s+/g, " ").trim() || null : null,
+      description: content ? decodeEntities(content).trim() || null : null,
+    };
   } catch {
     return null;
   }
+}
+
+/** Live title for a path, or `fallback` when WordPress has none. For generateMetadata. */
+export async function liveTitle(path: string, fallback: string): Promise<string> {
+  return (await getLiveHead(path))?.title ?? fallback;
+}
+
+/** The post's SEO meta description (Rank Math), used as the article dek. Null when WordPress has none. */
+export async function getSeoDescription(link: string): Promise<string | null> {
+  let path = link;
+  try {
+    path = new URL(link).pathname;
+  } catch {
+    /* already a path */
+  }
+  return (await getLiveHead(path))?.description ?? null;
 }
 
 /** Links of the most recent posts and vrat kathas, for generateStaticParams. */
