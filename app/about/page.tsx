@@ -44,7 +44,8 @@ const AUTHOR_SUBTITLES: Record<string, string> = {
 
 const VRAT_FALLBACK_DESC = "साप्ताहिक, मासिक और पर्वों की कथाएँ।";
 
-const COLUMN = "mx-auto w-full max-w-[880px] px-4 md:px-8";
+/** Same width as the header and footer (`Container`: 1332px, 16px sides). */
+const COLUMN = "mx-auto w-full max-w-[1332px] px-4";
 const H2 =
   "m-0 font-hz-display text-2xl font-normal leading-[1.3] text-bz-brown md:text-[30px]";
 const GRID =

@@ -888,3 +888,11 @@ font {
 .bz-prose.hz-prose figcaption {
   text-align: center;
 }
+
+/* Listen bar docking to the bottom of a phone screen once it is playing and its inline spot scrolls away. */
+@keyframes hz-dock-in {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+}

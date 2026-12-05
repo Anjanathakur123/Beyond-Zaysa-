@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Mukta, Noto_Sans_Devanagari, Tiro_Devanagari_Hindi } from "next/font/google";
 import localFont from "next/font/local";
 import "./globals.css";
@@ -35,6 +35,11 @@ const mukta = Mukta({
   weight: ["400", "500", "600", "700"],
   display: "swap",
 });
+
+// viewport-fit=cover lets env(safe-area-inset-bottom) report the home-indicator height (the sticky listen bar uses it).
+export const viewport: Viewport = {
+  viewportFit: "cover",
+};
 
 export const metadata: Metadata = {
   // Canonical and Open Graph URLs resolve against the production domain (with a trailing slash, see next.config.ts).

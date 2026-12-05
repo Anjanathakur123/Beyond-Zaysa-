@@ -1,4 +1,5 @@
 import { cacheLife, cacheTag } from "next/cache";
+import { cleanListenLead } from "./excerpt";
 
 /* ------------------------------------------------------------------ */
 /* Types                                                               */
@@ -105,9 +106,11 @@ export function stripTags(html: string): string {
 }
 
 /** Plain-text excerpt without WordPress's trailing "[…]" / "[...]" more-marker. */
-export function cleanExcerpt(html: string): string {
-  const text = stripTags(html).replace(/\s*\[\s*(?:…|\.\.\.)\s*\]\s*$/u, "").trim();
-  return text && text !== stripTags(html) ? `${text}…` : text;
+export function cleanExcerpt(html: string, title = ""): string {
+  const plain = stripTags(html);
+  const text = plain.replace(/\s*\[\s*(?:…|\.\.\.)\s*\]\s*$/u, "").trim();
+  const lead = cleanListenLead(text, title);
+  return text && text !== plain ? `${lead}…` : lead;
 }
 
 async function fetchJson<T>(url: string): Promise<T> {
@@ -148,11 +151,12 @@ function pickImage(raw: any): PostImage | null {
 
 function normalizePost(raw: any): Post {
   const cat = raw?._embedded?.["wp:term"]?.[0]?.[0];
+  // Some WordPress titles end with the site name ("… | Beyond Zasya"); cards never show it.
+  const title = decodeEntities(String(raw.title?.rendered ?? "")).trim().replace(/\s*\|\s*Beyond\s*Zasya\s*$/i, "");
   return {
     id: raw.id,
-    // Some WordPress titles end with the site name ("… | Beyond Zasya"); cards never show it.
-    title: decodeEntities(String(raw.title?.rendered ?? "")).trim().replace(/\s*\|\s*Beyond\s*Zasya\s*$/i, ""),
-    excerpt: cleanExcerpt(String(raw.excerpt?.rendered ?? "")),
+    title,
+    excerpt: cleanExcerpt(String(raw.excerpt?.rendered ?? ""), title),
     link: raw.link,
     date: raw.date,
     category: cat ? { name: decodeEntities(String(cat.name)), slug: String(cat.slug) } : null,
