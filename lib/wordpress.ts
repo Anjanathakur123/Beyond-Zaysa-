@@ -505,3 +505,23 @@ export async function getAuthors(): Promise<WpAuthor[]> {
     .filter((u) => u.slug !== "admin" && u.name.trim())
     .map((u) => ({ id: u.id, name: decodeEntities(u.name).trim(), slug: u.slug }));
 }
+
+/**
+ * Site search (WordPress `search=`, ranked by relevance) across articles and vrat kathas.
+ * Returns up to `limit` results — articles first, then kathas — plus the combined total.
+ */
+export async function searchContent(query: string, limit: number): Promise<{ posts: Post[]; total: number }> {
+  "use cache";
+  cacheLife({ stale: 300, revalidate: 900, expire: 86400 });
+  cacheTag("wordpress-posts", "wordpress-vrat-katha");
+  const q = encodeURIComponent(query);
+  const perPage = Math.min(100, limit);
+  const [posts, vrat] = await Promise.all([
+    fetchJsonWithPages<unknown[]>(`${apiBase()}/posts?_embed=wp:featuredmedia,wp:term&search=${q}&per_page=${perPage}&${LIST_FIELDS}`),
+    fetchJsonWithPages<unknown[]>(`${apiBase()}/vrat-katha?_embed=wp:featuredmedia&search=${q}&per_page=${perPage}&${LIST_FIELDS}`),
+  ]);
+  return {
+    posts: [...posts.data, ...vrat.data].slice(0, limit).map(normalizePost),
+    total: posts.total + vrat.total,
+  };
+}

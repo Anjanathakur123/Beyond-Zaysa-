@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import Image from "next/image";
+import { videoAllowed } from "./consent";
 
 type Props = {
   id: string;
@@ -50,7 +51,11 @@ export function VideoPlayer({ id, title, variant, priority = false }: Props) {
   return (
     <button
       type="button"
-      onClick={() => setPlaying(true)}
+      onClick={() => {
+        // Without video consent (cookie settings), play on YouTube instead of embedding it here.
+        if (videoAllowed()) setPlaying(true);
+        else window.open(`https://www.youtube.com/watch?v=${id}`, "_blank", "noopener");
+      }}
       aria-label={`वीडियो चलाएँ: ${title}`}
       className="group absolute inset-0 block size-full cursor-pointer overflow-hidden bg-black text-left"
     >
