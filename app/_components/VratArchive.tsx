@@ -2,7 +2,8 @@ import Link from "next/link";
 import { connection } from "next/server";
 import { stripTags } from "@/lib/wordpress";
 import type { Post } from "@/lib/wordpress";
-import { safe } from "@/lib/safe";
+import { safeResult } from "@/lib/safe";
+import { EMPTY_COPY, HUB } from "@/lib/state-copy";
 import { toSitePath } from "@/lib/routes";
 import type { VratRoute } from "@/lib/routes";
 import { todayIst } from "@/lib/smriti";
@@ -12,6 +13,7 @@ import { Container } from "./SectionHeading";
 import { ScrollFade } from "./ScrollFade";
 import { Newsletter } from "./Newsletter";
 import { PanchangCompact } from "./home/HomeSections";
+import { StateEmpty, StateError } from "./StateViews";
 
 const display = "font-hz-display font-normal";
 
@@ -45,9 +47,14 @@ async function VratList({ route }: { route: VratRoute }) {
     await connection();
     today = istWeekday(todayIst());
   }
-  const result = await safe(getVratCategoryPosts(route), null);
-  if (!result) return <p className="py-8 text-hz-body">अभी व्रत कथाएँ लोड नहीं हो सकीं। कृपया थोड़ी देर बाद फिर कोशिश करें।</p>;
-  if (result.posts.length === 0) return <p className="py-8 text-hz-body">इस श्रेणी में अभी कोई व्रत कथा उपलब्ध नहीं।</p>;
+  const res = await safeResult(getVratCategoryPosts(route));
+  if (!res.ok || !res.data) {
+    // Request-time only: keeps a failed fetch out of the prerendered static shell (it would otherwise be baked in as "error").
+    if (!weekly) await connection();
+    return <StateError />;
+  }
+  const result = res.data;
+  if (result.posts.length === 0) return <StateEmpty message={EMPTY_COPY.vrat} hub={HUB.vratKatha} />;
 
   let rows: Row[] = result.posts.map((post, i) => ({ post, day: weekly ? weekdayOf(post.title) : -1, order: i + 1 }));
   if (weekly) rows = [...rows].sort((a, b) => (a.day < 0 ? 7 : a.day) - (b.day < 0 ? 7 : b.day));

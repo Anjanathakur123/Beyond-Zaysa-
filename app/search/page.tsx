@@ -4,7 +4,8 @@ import Link from "next/link";
 import { searchContent } from "@/lib/wordpress";
 import { safe } from "@/lib/safe";
 import { Container } from "../_components/SectionHeading";
-import { ArticleCard, MORE_BUTTON } from "../_components/ArticleCard";
+import { ArticleCard } from "../_components/ArticleCard";
+import { MORE_BUTTON } from "../_components/button-styles";
 import { Newsletter } from "../_components/Newsletter";
 import { PageSkeleton } from "../_components/PageSkeleton";
 

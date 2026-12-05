@@ -109,7 +109,7 @@ const dateHi = (iso: string) =>
 
 /**
  * "अगली एकादशी" strip: the next Ekadashi in the coming 30 days (Smriti panchang), linking to its katha.
- * Read per request (IST day); render inside <Suspense>. Nothing when the panchang is unavailable.
+ * Read per request (IST day); the post page is a blocking route, so it resolves with the rest of the page. Nothing when the panchang is unavailable.
  */
 export async function NextEkadashi({ items }: { items: EkadashiItem[] }) {
   await connection();

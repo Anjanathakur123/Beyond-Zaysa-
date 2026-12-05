@@ -3,6 +3,7 @@
 import { useActionState, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { LINKS } from "../_components/links";
+import { emailTypoError, emailTypoFix } from "@/lib/newsletter";
 import { sendContact } from "./actions";
 import {
   EMAIL_ERROR,
@@ -47,7 +48,9 @@ export function ContactForm() {
     const get = (k: string) => String(fd.get(k) ?? "").trim();
     const next: Partial<Record<ContactField, string>> = {};
     if (!get("name")) next.name = "अपना नाम लिखें";
+    const typo = emailTypoFix(get("email"));
     if (!EMAIL_RE.test(get("email"))) next.email = EMAIL_ERROR;
+    else if (typo) next.email = emailTypoError(typo);
     if (!get("message")) next.message = "अपना संदेश लिखें";
     setClientErrors(next);
     const first = ORDER.find((k) => next[k]);
@@ -57,32 +60,19 @@ export function ContactForm() {
     }
   }
 
-  if (state.status === "sent") {
-    return (
-      <div
-        ref={doneRef}
-        tabIndex={-1}
-        role="status"
-        className="rounded-[12px] border border-[#C9B691] bg-white px-4 py-3.5 text-base leading-[1.5] outline-none motion-safe:animate-[contact-in_200ms_var(--ease-out-strong)]"
-      >
-        <span className="font-bold">संदेश भेज दिया गया।</span> हम जल्द ही आपके
-        ईमेल पर जवाब देंगे।
-      </div>
-    );
-  }
-
   const bad = (k: ContactField) => Boolean(errors[k]);
   const desc = (k: ContactField, extra?: string) =>
     [bad(k) ? `err-${k}` : null, extra].filter(Boolean).join(" ") || undefined;
 
   return (
-    <form
-      ref={formRef}
-      action={action}
-      noValidate
-      onSubmit={validate}
-      className="flex min-w-0 flex-col gap-5"
-    >
+    <div className="flex min-w-0 flex-col gap-5">
+      <form
+        ref={formRef}
+        action={action}
+        noValidate
+        onSubmit={validate}
+        className="flex min-w-0 flex-col gap-5"
+      >
       <fieldset disabled={pending} className="m-0 flex min-w-0 flex-col gap-5 border-0 p-0">
         <legend className="sr-only">संपर्क फ़ॉर्म</legend>
 
@@ -182,6 +172,20 @@ export function ContactForm() {
           </span>
         </div>
       </fieldset>
-    </form>
+      </form>
+
+      {/* Sent: the form stays (React resets it after a successful action); the confirmation shows below it. */}
+      {state.status === "sent" && !pending && (
+        <div
+          ref={doneRef}
+          tabIndex={-1}
+          role="status"
+          className="rounded-[12px] border border-[#C9B691] bg-white px-4 py-3.5 text-base leading-[1.5] outline-none motion-safe:animate-[contact-in_200ms_var(--ease-out-strong)]"
+        >
+          <span className="font-bold">संदेश भेज दिया गया।</span> हम जल्द ही आपके
+          ईमेल पर जवाब देंगे।
+        </div>
+      )}
+    </div>
   );
 }
