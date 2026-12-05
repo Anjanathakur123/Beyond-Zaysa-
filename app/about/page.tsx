@@ -6,6 +6,7 @@ import { getAllVratKathas } from "@/lib/vrat";
 import {
   getAuthors,
   getPageBySlug,
+  liveTitle,
   stripTags,
   type WpAuthor,
 } from "@/lib/wordpress";
@@ -15,12 +16,14 @@ import { Newsletter } from "../_components/Newsletter";
 import { Suspense } from "react";
 import { PageSkeleton } from "../_components/PageSkeleton";
 
-export const metadata: Metadata = {
-  title: "हमारे बारे में - BeyondZasya",
-  description:
-    "Beyond Zasya के बारे में: हिंदू माइथोलॉजी, मंदिर, व्रत-त्योहार और संस्कृति पर प्रमाणिक जानकारी।",
-  alternates: { canonical: "/about" },
-};
+export async function generateMetadata(): Promise<Metadata> {
+  return {
+    title: { absolute: await liveTitle("/about/", "About - BeyondZasya") },
+    description:
+      "Beyond Zasya के बारे में: हिंदू माइथोलॉजी, मंदिर, व्रत-त्योहार और संस्कृति पर प्रमाणिक जानकारी।",
+    alternates: { canonical: "/about/" },
+  };
+}
 
 /** Fallback copy, identical to the live page, used only when the WordPress page cannot be fetched or parsed. */
 const FALLBACK = `<p>Beyond Zasya एक आध्यात्मिक और सांस्कृतिक डिजिटल माध्यम है, जहाँ आपको हिंदू माइथोलॉजी, देवी-देवताओं की कथाएँ, मंदिरों से जुड़े रहस्य, व्रत-त्योहारों की सही विधियाँ और हमारी प्राचीन परंपराओं से जुड़ी प्रमाणिक जानकारी मिलती है।</p>

@@ -34,15 +34,3 @@ export function Container({ children, className = "" }: { children: React.ReactN
   return <div className={`mx-auto w-full max-w-[1332px] px-4 ${className}`}>{children}</div>;
 }
 
-/** Full-bleed coloured band with the live site's ~60px vertical rhythm. */
-export function Band({
-  children,
-  className = "",
-  ...rest
-}: { children: React.ReactNode; className?: string } & React.HTMLAttributes<HTMLElement>) {
-  return (
-    <section {...rest} className={`py-10 lg:py-[60px] ${className}`}>
-      <Container>{children}</Container>
-    </section>
-  );
-}

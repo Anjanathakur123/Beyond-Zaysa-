@@ -3,10 +3,10 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { AUTHOR_DETAILS, authorPath, initials } from "@/lib/authors";
 import { safe } from "@/lib/safe";
-import { getAuthorBySlug, getAuthorPostsPage, getAuthors } from "@/lib/wordpress";
+import { getAuthorBySlug, getAuthorPostsPage, getAuthors, liveTitle } from "@/lib/wordpress";
 import type { WpAuthorProfile } from "@/lib/wordpress";
 import { Container } from "../../_components/SectionHeading";
-import { ListCard, MORE_BUTTON } from "../../_components/ListCard";
+import { ArticleCard, MORE_BUTTON } from "../../_components/ArticleCard";
 import { Newsletter } from "../../_components/Newsletter";
 
 /**
@@ -35,7 +35,7 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
   const author = await loadAuthor(params);
   if (!author) return {};
   return {
-    title: `${author.name} - BeyondZasya`,
+    title: { absolute: await liveTitle(authorPath(author.slug), `${author.name} - BeyondZasya`) },
     description: AUTHOR_DETAILS[author.slug]?.bio?.[0] || author.bio || `${author.name} के Beyond Zasya पर लिखे सभी लेख।`,
     alternates: { canonical: authorPath(author.slug) },
   };
@@ -119,7 +119,7 @@ async function AuthorArticles({ author, searchParams }: { author: WpAuthorProfil
         <>
           <div className={GRID}>
             {posts.map((post, i) => (
-              <ListCard key={post.id} post={post} priority={i < 3} />
+              <ArticleCard key={post.id} post={post} priority={i < 3} />
             ))}
           </div>
           {hasMore && (

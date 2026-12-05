@@ -108,7 +108,7 @@ export async function VratView({ post }: { post: FullPost }) {
               होम
             </Link>
             <span aria-hidden>/</span>
-            <Link href="/vrat-katha" className="text-hz-caption underline underline-offset-2 hover:text-hz-link">
+            <Link href="/vrat-katha/" className="text-hz-caption underline underline-offset-2 hover:text-hz-link">
               व्रत कथा
             </Link>
             {child && parentHref && (
@@ -122,7 +122,7 @@ export async function VratView({ post }: { post: FullPost }) {
             {!child && route && (
               <>
                 <span aria-hidden>/</span>
-                <Link href={`/${route.path}`} className="text-hz-caption underline underline-offset-2 hover:text-hz-link">
+                <Link href={`/${route.path}/`} className="text-hz-caption underline underline-offset-2 hover:text-hz-link">
                   {route.heading}
                 </Link>
               </>
@@ -201,7 +201,7 @@ export async function VratView({ post }: { post: FullPost }) {
         <MoreList
           wide
           heading={MORE_HEADING[route.path] ?? `${route.heading}: और कथाएँ`}
-          allHref={`/${route.path}`}
+          allHref={`/${route.path}/`}
           total={total}
           posts={more}
         />

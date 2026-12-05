@@ -8,10 +8,10 @@ import { toSitePath } from "@/lib/routes";
 import { safe } from "@/lib/safe";
 import { Newsletter } from "./Newsletter";
 import { PagePills } from "./Pagination";
+import { PER_PAGE } from "@/lib/pagination";
 import { Container } from "./SectionHeading";
 import { PanchangCompact } from "./home/HomeSections";
 
-const PER_PAGE = 10;
 
 function LeadStory({ post }: { post: Post }) {
   return (
@@ -88,7 +88,7 @@ async function NewsList({ searchParams }: { searchParams: Promise<Record<string,
   const sp = await searchParams;
   const raw = Array.isArray(sp.page) ? sp.page[0] : sp.page;
   const page = Math.max(1, Math.min(500, Number.parseInt(raw ?? "1", 10) || 1));
-  const result = await safe(getPostsPage([CATEGORY_IDS.news], page, PER_PAGE), null);
+  const result = await safe(getPostsPage([CATEGORY_IDS.news], page, PER_PAGE.news), null);
   if (!result) return <p className="py-8 text-hz-body">अभी खबरें लोड नहीं हो सकीं। कृपया थोड़ी देर बाद फिर कोशिश करें।</p>;
   if (result.posts.length === 0) {
     if (page > 1) notFound();
@@ -101,7 +101,7 @@ async function NewsList({ searchParams }: { searchParams: Promise<Record<string,
       {lead && <LeadStory post={lead} />}
       <NewsRows posts={rest} />
       <div className="mt-5">
-        <PagePills basePath="/news" current={page} total={result.totalPages} />
+        <PagePills basePath="/news/" current={page} total={result.totalPages} />
       </div>
     </>
   );

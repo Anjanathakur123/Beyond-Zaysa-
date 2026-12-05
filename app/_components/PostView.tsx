@@ -44,13 +44,13 @@ function crumbsFor(post: FullPost): Crumb[] {
   const crumbs: Crumb[] = [{ label: "होम", href: "/" }];
   if (!post.category) return crumbs;
   if (post.category.slug === NEWS.slug)
-    return [...crumbs, { label: "न्यूज़", href: "/news" }];
+    return [...crumbs, { label: "न्यूज़", href: "/news/" }];
   const route = routeBySlug(post.category.slug);
   if (!route) return crumbs;
   const parent = route.parent ? CATEGORY_ROUTES[route.parent] : undefined;
   if (parent)
-    crumbs.push({ label: hindiName(parent), href: `/${parent.path}` });
-  crumbs.push({ label: hindiName(route), href: `/${route.path}` });
+    crumbs.push({ label: hindiName(parent), href: `/${parent.path}/` });
+  crumbs.push({ label: hindiName(route), href: `/${route.path}/` });
   return crumbs;
 }
 
@@ -108,7 +108,7 @@ export async function PostView({ post }: { post: FullPost }) {
             <div className="flex flex-wrap items-center gap-x-3.5 gap-y-2 text-[15px] text-hz-body">
               {post.author && (
                 <Link
-                  href={`/author/${post.author.slug}`}
+                  href={`/author/${post.author.slug}/`}
                   className="py-2.5 font-bold text-hz-ink underline underline-offset-2 hover:text-hz-link"
                 >
                   {post.author.name}
@@ -206,5 +206,5 @@ async function RelatedPosts({ post }: { post: FullPost }) {
   if (!found) return null;
   const { path, heading, page } = found;
   const posts = page.posts.filter((p) => p.id !== post.id).slice(0, 4);
-  return <MoreList heading={heading} allHref={`/${path}`} total={page.total} posts={posts} wide />;
+  return <MoreList heading={heading} allHref={`/${path}/`} total={page.total} posts={posts} wide />;
 }
