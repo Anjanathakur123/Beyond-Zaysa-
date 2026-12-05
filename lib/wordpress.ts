@@ -47,17 +47,6 @@ export type WebStory = {
   poster: { url: string; width: number; height: number } | null;
 };
 
-export type Panchang = {
-  day: string;
-  month: string;
-  paksha: string;
-  tithi: string;
-  samvata: string;
-  /** Moon phase for the header disc: illuminated percent and whether it is waxing (Shukla). */
-  moon: { percent: number; waxing: boolean };
-  rows: { label: string; value: string }[];
-};
-
 /** Category ids (verified against the live site). */
 export const CATEGORY_IDS = {
   news: 230,
@@ -384,15 +373,6 @@ export async function getPostsBySlugs(slugs: string[]): Promise<Post[]> {
   return slugs.flatMap((slug) => posts.filter((p) => p.slug === slug).map((p) => p.post));
 }
 
-/** Latest items of the `vrat-katha` custom post type. */
-export async function getVratKatha(perPage: number): Promise<Post[]> {
-  "use cache";
-  cacheLife({ stale: 300, revalidate: 900, expire: 86400 });
-  cacheTag("wordpress-vrat-katha");
-  const data = await fetchJson<unknown[]>(`${apiBase()}/vrat-katha?_embed&per_page=${perPage}`);
-  return data.map(normalizePost);
-}
-
 /** One page of `vrat-katha` items in a vrat category, plus the total page count. */
 export async function getVratPage(categoryId: number, page: number, perPage: number): Promise<PostsPage> {
   "use cache";
@@ -513,4 +493,24 @@ export async function getAuthors(): Promise<WpAuthor[]> {
   return data
     .filter((u) => u.slug !== "admin" && u.name.trim())
     .map((u) => ({ id: u.id, name: decodeEntities(u.name).trim(), slug: u.slug }));
+}
+
+/**
+ * Site search (WordPress `search=`, ranked by relevance) across articles and vrat kathas.
+ * Returns up to `limit` results — articles first, then kathas — plus the combined total.
+ */
+export async function searchContent(query: string, limit: number): Promise<{ posts: Post[]; total: number }> {
+  "use cache";
+  cacheLife({ stale: 300, revalidate: 900, expire: 86400 });
+  cacheTag("wordpress-posts", "wordpress-vrat-katha");
+  const q = encodeURIComponent(query);
+  const perPage = Math.min(100, limit);
+  const [posts, vrat] = await Promise.all([
+    fetchJsonWithPages<unknown[]>(`${apiBase()}/posts?_embed=wp:featuredmedia,wp:term&search=${q}&per_page=${perPage}&${LIST_FIELDS}`),
+    fetchJsonWithPages<unknown[]>(`${apiBase()}/vrat-katha?_embed=wp:featuredmedia&search=${q}&per_page=${perPage}&${LIST_FIELDS}`),
+  ]);
+  return {
+    posts: [...posts.data, ...vrat.data].slice(0, limit).map(normalizePost),
+    total: posts.total + vrat.total,
+  };
 }

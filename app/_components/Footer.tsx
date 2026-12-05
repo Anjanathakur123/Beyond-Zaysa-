@@ -1,55 +1,93 @@
+import Image from "next/image";
 import Link from "next/link";
 import { LINKS } from "./links";
-import { FacebookIcon, InstagramIcon, YouTubeIcon } from "./icons";
-import { Container } from "./SectionHeading";
+import { CookieSettingsLink } from "./CookieConsent";
 
-const link =
-  "inline-flex min-h-11 items-center rounded text-xs text-white hover:underline lg:min-h-7";
-const title = "text-base font-medium text-white";
-const social =
-  "inline-flex size-11 items-center justify-center rounded-full text-white hover:text-bz-gold active:scale-[0.97] motion-safe:transition-[scale,color] motion-safe:duration-150 motion-safe:ease-out-strong";
+/** Every footer link is at least 44px tall (tap target), 16px text. */
+const linkBase = "flex min-h-11 items-center self-start rounded text-[#fbe7bd] no-underline underline-offset-4 hover:underline";
+const link = `${linkBase} text-base`;
+const legal = `${linkBase} text-sm`;
+const heading = "pb-1.5 font-hz-text text-[13px] font-semibold uppercase tracking-[0.08em] text-bz-saffron";
 
+/**
+ * Site footer (Footer board): logo and address, then Hindi link columns (एक्सप्लोर, रिसोर्स, फ़ॉलो करें) and a
+ * legal row with Privacy Policy and Cookies Settings. The newsletter band above it is rendered by each page.
+ */
 export function Footer() {
   return (
-    <footer className="bg-bz-ink text-white">
-      <Container className="grid grid-cols-[minmax(0,1fr)] gap-8 pb-8 pt-[70px] sm:grid-cols-2 lg:grid-cols-[1.7fr_1fr_1fr_0.9fr] lg:gap-6">
-        <div>
-          <h2 className={title}>Address</h2>
-          <address className="mt-4 max-w-[260px] text-xs not-italic leading-[1.5] text-white">
-            Zasya Solutions, 1st Floor Hall No. 102, STPI Building, SDA Complex, Kasumpti, Shimla, Himachal Pradesh 171009
-          </address>
+    <footer className="bz-on-dark bg-[#3a2414] font-hz-text text-hz-cream-text">
+      <div className="mx-auto flex max-w-[1332px] flex-col gap-8 px-4 pb-6 pt-12">
+        <div className="flex flex-wrap gap-10">
+          <div className="flex min-w-0 flex-[2_1_280px] flex-col gap-3">
+            <Image
+              src="/images/site/logo.webp"
+              alt="Beyond Zasya"
+              width={131}
+              height={40}
+              translate="no"
+              className="notranslate h-11 w-auto self-start"
+            />
+            <address className="m-0 max-w-[360px] text-[15px] not-italic leading-[1.6]">
+              Zasya Solutions, 1st Floor Hall No. 102, STPI Building, SDA Complex, Kasumpti, Shimla, Himachal Pradesh 171009
+            </address>
+          </div>
+          <nav aria-label="एक्सप्लोर" className="flex flex-[1_1_150px] flex-col">
+            <h2 className={heading}>एक्सप्लोर</h2>
+            <a className={link} href={LINKS.mythology}>
+              हिंदू माइथोलॉजी
+            </a>
+            <a className={link} href={LINKS.heritage}>
+              हैरिटेज
+            </a>
+            <a className={link} href={LINKS.culture}>
+              कल्चर
+            </a>
+            <Link className={link} href={LINKS.vratKatha}>
+              व्रत कथा
+            </Link>
+            <Link className={link} href={LINKS.stories}>
+              वेब स्टोरी
+            </Link>
+          </nav>
+          <nav aria-label="रिसोर्स" className="flex flex-[1_1_150px] flex-col">
+            <h2 className={heading}>रिसोर्स</h2>
+            <Link className={link} href={LINKS.news}>
+              न्यूज़
+            </Link>
+            <Link className={link} href={LINKS.videos}>
+              वीडियो
+            </Link>
+            <Link className={link} href={LINKS.about}>
+              हमारे बारे में
+            </Link>
+            <Link className={link} href={LINKS.contact}>
+              संपर्क
+            </Link>
+          </nav>
+          <nav aria-label="फ़ॉलो करें" className="flex flex-[1_1_150px] flex-col">
+            <h2 className={heading}>फ़ॉलो करें</h2>
+            <a className={link} href={LINKS.instagram}>
+              Instagram
+            </a>
+            <a className={link} href={LINKS.facebook}>
+              Facebook
+            </a>
+            <a className={link} href={LINKS.youtube}>
+              YouTube
+            </a>
+          </nav>
         </div>
-        <nav aria-label="Explore">
-          <h2 className={title}>Explore</h2>
-          <ul className="mt-3">
-            <li><a className={link} href={LINKS.mythology}>Hindu Mythology</a></li>
-            <li><a className={link} href={LINKS.heritage}>Heritage</a></li>
-            <li><a className={link} href={LINKS.culture}>Culture</a></li>
-            <li><Link className={link} href={LINKS.stories}>Web Stories</Link></li>
-          </ul>
-        </nav>
-        <nav aria-label="Resources">
-          <h2 className={title}>Resources</h2>
-          <ul className="mt-3">
-            <li><Link className={link} href={LINKS.news}>News</Link></li>
-            <li><Link className={link} href={LINKS.videos}>Videos</Link></li>
-            <li><Link className={link} href={LINKS.contact}>Contact Us</Link></li>
-            <li><Link className={link} href={LINKS.privacyPolicy}>Privacy Policy</Link></li>
-          </ul>
-        </nav>
-        <nav aria-label="Follow us">
-          <h2 className={title}>Follow Us On:</h2>
-          <ul className="-ml-2.5 mt-3 flex items-center">
-            <li><a className={social} href={LINKS.facebook} aria-label="Beyond Zasya on Facebook"><FacebookIcon className="size-6" /></a></li>
-            <li><a className={social} href={LINKS.instagram} aria-label="Beyond Zasya on Instagram"><InstagramIcon className="size-6" /></a></li>
-            <li><a className={social} href={LINKS.youtube} aria-label="Beyond Zasya on YouTube"><YouTubeIcon className="size-6" /></a></li>
-          </ul>
-        </nav>
-      </Container>
-      <div className="border-t border-white/15">
-        <Container className="py-5 text-center text-xs text-white">
-          Copyright © 2026 Beyond Zasya - All rights reserved
-        </Container>
+        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-t border-[#5c422d] pt-5 text-sm">
+          <span>© 2026 Beyond Zasya</span>
+          <div className="flex flex-wrap gap-x-5">
+            <Link className={legal} href={LINKS.privacyPolicy}>
+              Privacy Policy
+            </Link>
+            <CookieSettingsLink
+              className={`${legal} cursor-pointer border-0 bg-transparent p-0 font-[inherit]`}
+            />
+          </div>
+        </div>
       </div>
     </footer>
   );

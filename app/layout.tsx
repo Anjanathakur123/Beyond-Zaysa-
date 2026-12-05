@@ -1,11 +1,12 @@
 import type { Metadata } from "next";
-import { Mukta, Noto_Sans_Devanagari, Roboto, Roboto_Slab, Tiro_Devanagari_Hindi } from "next/font/google";
+import { Mukta, Noto_Sans_Devanagari, Tiro_Devanagari_Hindi } from "next/font/google";
 import localFont from "next/font/local";
 import "./globals.css";
 import { UtilityBar } from "./_components/UtilityBar";
 import { Header } from "./_components/Header";
 import { Footer } from "./_components/Footer";
 import { GoogleTranslateLoader } from "./_components/GoogleTranslateLoader";
+import { CookieConsent } from "./_components/CookieConsent";
 
 const avenue = localFont({
   src: "./fonts/Avenue.ttf",
@@ -13,28 +14,14 @@ const avenue = localFont({
   display: "swap",
 });
 
-const roboto = Roboto({
-  variable: "--font-roboto",
-  subsets: ["latin"],
-  weight: ["400", "500", "700"],
-  display: "swap",
-});
-
-const robotoSlab = Roboto_Slab({
-  variable: "--font-roboto-slab",
-  subsets: ["latin"],
-  weight: ["400"],
-  display: "swap",
-});
-
-// Avenue and Roboto have no Devanagari glyphs, so Noto Sans Devanagari is the fallback in both stacks.
+// Avenue has no Devanagari glyphs, so Noto Sans Devanagari is its fallback (headings).
 const notoDeva = Noto_Sans_Devanagari({
   variable: "--font-noto-deva",
   subsets: ["devanagari", "latin"],
   display: "swap",
 });
 
-// Home page redesign: Tiro Devanagari Hindi for display headings, Mukta for text (both have Devanagari glyphs).
+// Redesign: Tiro Devanagari Hindi for display headings, Mukta for text and the site chrome (both have Devanagari).
 const tiro = Tiro_Devanagari_Hindi({
   variable: "--font-tiro",
   subsets: ["devanagari", "latin"],
@@ -61,14 +48,16 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
       lang="hi"
-      className={`${avenue.variable} ${roboto.variable} ${robotoSlab.variable} ${notoDeva.variable} ${tiro.variable} ${mukta.variable} antialiased`}
+      className={`${avenue.variable} ${notoDeva.variable} ${tiro.variable} ${mukta.variable} antialiased`}
     >
       {/* Extensions (e.g. ColorZilla's cz-shortcut-listen) add attributes to <body> before hydration. Only this element's own attributes are exempt. */}
-      <body className="flex min-h-screen flex-col" suppressHydrationWarning><UtilityBar />
+      <body className="flex min-h-screen flex-col" suppressHydrationWarning>
+        <UtilityBar />
         <Header />
         {children}
         <Footer />
         <GoogleTranslateLoader />
+        <CookieConsent />
       </body>
     </html>
   );

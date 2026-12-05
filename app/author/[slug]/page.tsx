@@ -6,7 +6,7 @@ import { safe } from "@/lib/safe";
 import { getAuthorBySlug, getAuthorPostsPage, getAuthors, liveTitle } from "@/lib/wordpress";
 import type { WpAuthorProfile } from "@/lib/wordpress";
 import { Container } from "../../_components/SectionHeading";
-import { ListCard, MORE_BUTTON } from "../../_components/ListCard";
+import { ArticleCard, MORE_BUTTON } from "../../_components/ArticleCard";
 import { Newsletter } from "../../_components/Newsletter";
 
 /**
@@ -119,7 +119,7 @@ async function AuthorArticles({ author, searchParams }: { author: WpAuthorProfil
         <>
           <div className={GRID}>
             {posts.map((post, i) => (
-              <ListCard key={post.id} post={post} priority={i < 3} />
+              <ArticleCard key={post.id} post={post} priority={i < 3} />
             ))}
           </div>
           {hasMore && (

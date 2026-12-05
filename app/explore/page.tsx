@@ -7,7 +7,7 @@ import { getMostReadPosts } from "@/lib/popular";
 import { safe } from "@/lib/safe";
 import { Container } from "../_components/SectionHeading";
 import { Newsletter } from "../_components/Newsletter";
-import { ListCard, MORE_BUTTON } from "../_components/ListCard";
+import { ArticleCard, MORE_BUTTON } from "../_components/ArticleCard";
 import { PageSkeleton } from "../_components/PageSkeleton";
 
 export const metadata: Metadata = {
@@ -142,7 +142,7 @@ async function ExploreResults({ searchParams }: { searchParams: SearchParams }) 
         <>
           <div className="grid grid-cols-1 gap-x-8 gap-y-10 sm:grid-cols-2 lg:grid-cols-3">
             {posts.map((post, i) => (
-              <ListCard key={post.id} post={post} priority={i < 3} />
+              <ArticleCard key={post.id} post={post} priority={i < 3} />
             ))}
           </div>
           <div className="flex flex-col items-center gap-2.5 pt-2">
