@@ -1,16 +1,21 @@
 import type { Metadata } from "next";
+import { absoluteCanonical, seoMetadata, wpLink } from "@/lib/seo";
+import { JsonLd } from "../_components/JsonLd";
 import Link from "next/link";
 import { LINKS } from "../_components/links";
 import { Newsletter } from "../_components/Newsletter";
 import { INTRO, SECTIONS, UPDATED, type Block, type Inline } from "./content";
 import { TocDesktop, TocMobile } from "./Toc";
 
-export const metadata: Metadata = {
-  title: "Privacy Policy - BeyondZasya",
-  description:
-    "Beyond Zasya आपकी कौन-सी जानकारी लेता है, उसका क्या करता है और आपके क्या अधिकार हैं, यह सब सीधे शब्दों में।",
-  alternates: { canonical: LINKS.privacyPolicy },
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const meta = await seoMetadata(LINKS.privacyPolicy, {
+    title: "Privacy Policy - BeyondZasya",
+    description:
+      "Beyond Zasya आपकी कौन-सी जानकारी लेता है, उसका क्या करता है और आपके क्या अधिकार हैं, यह सब सीधे शब्दों में।",
+  }, wpLink("/home-page/privacy-policy/"));
+  // WordPress serves this page under /home-page/; the public URL is /privacy-policy/.
+  return { ...meta, alternates: { ...meta.alternates, canonical: absoluteCanonical(LINKS.privacyPolicy) } };
+}
 
 const TOC = SECTIONS.map(({ id, title }) => ({ id, title }));
 const INLINE_LINK = "font-semibold text-hz-link underline-offset-4 hover:underline";
@@ -101,6 +106,7 @@ export default function PrivacyPolicyPage() {
       </section>
 
       <Newsletter />
+      <JsonLd wpUrl={wpLink("/home-page/privacy-policy/")} />
     </main>
   );
 }

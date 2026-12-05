@@ -6,10 +6,11 @@ import { getAllVratKathas } from "@/lib/vrat";
 import {
   getAuthors,
   getPageBySlug,
-  liveTitle,
   stripTags,
   type WpAuthor,
 } from "@/lib/wordpress";
+import { seoMetadata, wpLink } from "@/lib/seo";
+import { JsonLd } from "../_components/JsonLd";
 import { authorPath, initials } from "@/lib/authors";
 import { LINKS } from "../_components/links";
 import { Newsletter } from "../_components/Newsletter";
@@ -17,12 +18,11 @@ import { Suspense } from "react";
 import { PageSkeleton } from "../_components/PageSkeleton";
 
 export async function generateMetadata(): Promise<Metadata> {
-  return {
-    title: { absolute: await liveTitle("/about/", "About - BeyondZasya") },
+  return seoMetadata("/about/", {
+    title: { absolute: "About - BeyondZasya" },
     description:
       "Beyond Zasya के बारे में: हिंदू माइथोलॉजी, मंदिर, व्रत-त्योहार और संस्कृति पर प्रमाणिक जानकारी।",
-    alternates: { canonical: "/about/" },
-  };
+  });
 }
 
 /** Fallback copy, identical to the live page, used only when the WordPress page cannot be fetched or parsed. */
@@ -234,6 +234,7 @@ export default function AboutPage() {
   return (
     <Suspense fallback={<PageSkeleton />}>
       <AboutPageContent />
+      <JsonLd wpUrl={wpLink("/about/")} />
     </Suspense>
   );
 }

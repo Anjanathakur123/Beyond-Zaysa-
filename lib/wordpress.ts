@@ -78,6 +78,11 @@ function apiBase(): string {
   return url.replace(/\/+$/, "");
 }
 
+/** WordPress origin, e.g. https://beyondzasya.com (where WP serves sitemaps, feeds and Rank Math). */
+export function wpOrigin(): string {
+  return new URL(apiBase()).origin;
+}
+
 /** wp-json root, e.g. https://beyondzasya.com/wp-json (the base minus the trailing /wp/v2). */
 export function wpJsonRoot(): string {
   return apiBase().replace(/\/wp\/v2$/, "");
@@ -306,50 +311,6 @@ export async function getPageBySlug(slug: string): Promise<FullPost | null> {
   cacheLife({ stale: 60, revalidate: 300, expire: 86400 });
   cacheTag("wordpress-pages");
   return getBySlug("pages", slug);
-}
-
-/**
- * The `<title>` and meta description WordPress (Rank Math) renders for a path, read from the page's `<head>` on the
- * WordPress host (the REST API doesn't carry them and Rank Math's headless endpoint is off). `path` is a local path
- * such as "/gods/golok-dham-kaisa-hai/". Null when WordPress doesn't answer 200; callers fall back to their own values.
- */
-export async function getLiveHead(path: string): Promise<{ title: string | null; description: string | null } | null> {
-  "use cache";
-  cacheLife({ stale: 3600, revalidate: 21600, expire: 604800 });
-  cacheTag("wordpress-head");
-  const url = new URL(path.endsWith("/") ? path : `${path}/`, new URL(apiBase()).origin);
-  try {
-    const res = await fetch(url, { signal: AbortSignal.timeout(8000), headers: { accept: "text/html" } });
-    if (!res.ok) return null;
-    const html = await res.text();
-    const end = html.search(/<\/head>/i);
-    const head = end > 0 ? html.slice(0, end) : html.slice(0, 200000);
-    const title = head.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1];
-    const tag = head.match(/<meta\s+name=["']description["'][^>]*>/i)?.[0];
-    const content = tag?.match(/content=["']([^"']*)["']/i)?.[1];
-    return {
-      title: title ? decodeEntities(title).replace(/\s+/g, " ").trim() || null : null,
-      description: content ? decodeEntities(content).trim() || null : null,
-    };
-  } catch {
-    return null;
-  }
-}
-
-/** Live title for a path, or `fallback` when WordPress has none. For generateMetadata. */
-export async function liveTitle(path: string, fallback: string): Promise<string> {
-  return (await getLiveHead(path))?.title ?? fallback;
-}
-
-/** The post's SEO meta description (Rank Math), used as the article dek. Null when WordPress has none. */
-export async function getSeoDescription(link: string): Promise<string | null> {
-  let path = link;
-  try {
-    path = new URL(link).pathname;
-  } catch {
-    /* already a path */
-  }
-  return (await getLiveHead(path))?.description ?? null;
 }
 
 /** Links of the most recent posts and vrat kathas, for generateStaticParams. */

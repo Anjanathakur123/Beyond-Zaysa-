@@ -36,7 +36,7 @@ const CATEGORY_ARCHIVE_REDIRECTS: Record<string, string> = {
 
 /**
  * WordPress category archives that have a page in this app (the hub or archive for the same category). They are
- * served from that page at their /category/ URL, so the canonical points to the hub. Archives without one (e.g.
+ * served from that page at their /category/ URL, with the archive's own Rank Math head. Archives without one (e.g.
  * /category/masik-vrat-katha/pradosh/) still come from WordPress.
  */
 const CATEGORY_ARCHIVE_HUBS: Record<string, string> = {
@@ -68,14 +68,22 @@ const nextConfig: NextConfig = {
       })),
       // Page 1 of a listing is the listing itself (lib/pagination.ts).
       { source: "/:path+/page/1/", destination: "/:path+/", statusCode: 301 as const },
+      { source: "/sitemap.xml", destination: "/sitemap_index.xml", statusCode: 301 as const },
     ];
   },
   async rewrites() {
     return [
+      // Rank Math sitemaps and stylesheet, served by a route handler that proxies WordPress.
+      {
+        source: "/:file((?:sitemap_index|main-sitemap|[a-z-]+-sitemap\\d*)\\.(?:xml|xsl))",
+        destination: "/wp-sitemaps/:file",
+      },
       // Category archives with a page in this app, including their pagination.
       ...Object.entries(CATEGORY_ARCHIVE_HUBS).flatMap(([from, to]) => [
-        { source: `/${from}/`, destination: `/${to}/` },
-        { source: `/${from}/page/:n(\\d+)/`, destination: `/${to}/?page=:n` },
+        // ?wpArchive= tells the page which WordPress archive this is, so its SEO head (title, canonical, JSON-LD)
+        // is the archive's own, as on the live site.
+        { source: `/${from}/`, destination: `/${to}/?wpArchive=${from}` },
+        { source: `/${from}/page/:n(\\d+)/`, destination: `/${to}/?page=:n&wpArchive=${from}/page/:n` },
       ]),
       // Served by WordPress at their live URLs: individual web stories (AMP), the remaining category archives and
       // uploaded media (images linked from post HTML). The /web-stories/ listing itself is this app's page.

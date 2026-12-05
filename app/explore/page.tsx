@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+import { seoMetadata, wpLink } from "@/lib/seo";
+import { JsonLd } from "../_components/JsonLd";
 import { Suspense } from "react";
 import Link from "next/link";
 import { CATEGORY_IDS, getPostsPage } from "@/lib/wordpress";
@@ -10,11 +12,12 @@ import { Newsletter } from "../_components/Newsletter";
 import { ListCard, MORE_BUTTON } from "../_components/ListCard";
 import { PageSkeleton } from "../_components/PageSkeleton";
 
-export const metadata: Metadata = {
-  title: "Explore - BeyondZasya",
-  description: "माइथोलॉजी, हैरिटेज और कल्चर के सभी लेख एक जगह।",
-  alternates: { canonical: "/explore/" },
-};
+export async function generateMetadata(): Promise<Metadata> {
+  return seoMetadata("/explore/", {
+    title: "Explore - BeyondZasya",
+    description: "माइथोलॉजी, हैरिटेज और कल्चर के सभी लेख एक जगह।",
+  });
+}
 
 const PER_PAGE = 9;
 const MAX_PAGE = 11; // WordPress caps per_page at 100, so 9 * 11 = 99.
@@ -192,6 +195,7 @@ export default function ExplorePage(props: Parameters<typeof ExplorePageContent>
   return (
     <Suspense fallback={<PageSkeleton />}>
       <ExplorePageContent {...props} />
+      <JsonLd wpUrl={wpLink("/explore/")} />
     </Suspense>
   );
 }

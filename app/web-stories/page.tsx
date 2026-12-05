@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+import { seoMetadata, wpLink } from "@/lib/seo";
+import { JsonLd } from "../_components/JsonLd";
 import { Suspense } from "react";
 import Image from "next/image";
 import Link from "next/link";
@@ -11,12 +13,13 @@ import { Container } from "../_components/SectionHeading";
 import { Newsletter } from "../_components/Newsletter";
 import { PageSkeleton } from "../_components/PageSkeleton";
 
-export const metadata: Metadata = {
-  title: "Discover Trending Web Stories | Indian Temples, Festivals & Hindu Mythology - BeyondZasya",
-  description:
-    "Discover Web Stories: Dive into Hindu mythology, temples across India, major festivals, gods & goddesses legends, and cultural heritage in engaging visual format.",
-  alternates: { canonical: "/web-stories/" },
-};
+export async function generateMetadata(): Promise<Metadata> {
+  return seoMetadata("/web-stories/", {
+    title: "Discover Trending Web Stories | Indian Temples, Festivals & Hindu Mythology - BeyondZasya",
+    description:
+      "Discover Web Stories: Dive into Hindu mythology, temples across India, major festivals, gods & goddesses legends, and cultural heritage in engaging visual format.",
+  });
+}
 
 
 const gridCls =
@@ -100,6 +103,7 @@ export default function WebStoriesPage(props: Parameters<typeof WebStoriesPageCo
   return (
     <Suspense fallback={<PageSkeleton />}>
       <WebStoriesPageContent {...props} />
+      <JsonLd wpUrl={wpLink("/web-stories/")} />
     </Suspense>
   );
 }

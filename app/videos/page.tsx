@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+import { seoMetadata, wpLink } from "@/lib/seo";
+import { JsonLd } from "../_components/JsonLd";
 import { Suspense } from "react";
 import { notFound } from "next/navigation";
 import { getAllVideos } from "@/lib/youtube";
@@ -9,11 +11,12 @@ import { VideosHeader } from "../_components/VideosHeader";
 import { Newsletter } from "../_components/Newsletter";
 import { PageSkeleton } from "../_components/PageSkeleton";
 
-export const metadata: Metadata = {
-  title: "Videos - BeyondZasya",
-  description: "सभी वीडियो - BeyondZasya YouTube चैनल के नवीनतम वीडियो।",
-  alternates: { canonical: "/videos/" },
-};
+export async function generateMetadata(): Promise<Metadata> {
+  return seoMetadata("/videos/", {
+    title: "Videos - BeyondZasya",
+    description: "सभी वीडियो - BeyondZasya YouTube चैनल के नवीनतम वीडियो।",
+  });
+}
 
 const PER_PAGE = 6;
 
@@ -58,6 +61,7 @@ export default function VideosPage(props: Parameters<typeof VideosPageContent>[0
   return (
     <Suspense fallback={<PageSkeleton />}>
       <VideosPageContent {...props} />
+      <JsonLd wpUrl={wpLink("/videos/")} />
     </Suspense>
   );
 }
