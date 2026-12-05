@@ -29,9 +29,9 @@ export const HUBS = [
     all: "सभी माइथोलॉजी",
     href: LINKS.mythology,
     children: [
-      { label: "मंदिर", href: "/hindu-mythology/temples" },
-      { label: "कहानियाँ", href: "/hindu-mythology/stories" },
-      { label: "हिंदू देवी-देवता", href: "/hindu-mythology/gods" },
+      { label: "मंदिर", href: "/hindu-mythology/temples/" },
+      { label: "कहानियाँ", href: "/hindu-mythology/stories/" },
+      { label: "हिंदू देवी-देवता", href: "/hindu-mythology/gods/" },
     ],
   },
   {
@@ -39,9 +39,9 @@ export const HUBS = [
     all: "सभी हैरिटेज",
     href: LINKS.heritage,
     children: [
-      { label: "पवित्र स्थल", href: "/heritage/sacred-sites" },
-      { label: "लेजेंड्स", href: "/heritage/legends" },
-      { label: "पुस्तकें", href: "/heritage/books" },
+      { label: "पवित्र स्थल", href: "/heritage/sacred-sites/" },
+      { label: "लेजेंड्स", href: "/heritage/legends/" },
+      { label: "पुस्तकें", href: "/heritage/books/" },
     ],
   },
   {
@@ -49,9 +49,9 @@ export const HUBS = [
     all: "सभी कल्चर",
     href: LINKS.culture,
     children: [
-      { label: "त्योहार", href: "/culture/festivals" },
-      { label: "रीति-रिवाज", href: "/culture/rituals" },
-      { label: "प्रतीक", href: "/culture/symbols" },
+      { label: "त्योहार", href: "/culture/festivals/" },
+      { label: "रीति-रिवाज", href: "/culture/rituals/" },
+      { label: "प्रतीक", href: "/culture/symbols/" },
     ],
   },
 ] as const;
