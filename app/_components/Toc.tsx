@@ -8,7 +8,7 @@ const LINK =
   "block px-4 py-[11px] text-[15px] leading-[1.45] text-hz-body no-underline hover:text-hz-ink";
 const ACTIVE = "-ml-[2px] border-l-2 border-bz-saffron font-bold text-hz-ink";
 
-/** Desktop sticky table of contents with scroll-spy. */
+/** Desktop table of contents with scroll-spy (the caller makes it sticky). */
 export function TocDesktop({ items }: { items: Item[] }) {
   const [active, setActive] = useState(items[0]?.id ?? "");
 
@@ -52,11 +52,11 @@ export function TocDesktop({ items }: { items: Item[] }) {
 }
 
 /** Mobile collapsible TOC; closes after picking a section. */
-export function TocMobile({ items }: { items: Item[] }) {
+export function TocMobile({ items, label }: { items: Item[]; label: string }) {
   return (
     <details className="group rounded-2xl border border-hz-rule bg-white lg:hidden">
       <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between px-4 text-[16px] font-bold text-bz-brown [&::-webkit-details-marker]:hidden">
-        इस पेज में ({items.length} भाग)
+        {label} ({items.length} भाग)
         <span
           aria-hidden
           className="text-hz-link group-open:rotate-180 motion-safe:transition-transform motion-safe:duration-200 motion-safe:ease-out-strong"

@@ -1,6 +1,6 @@
 import { extractElementorArticle, extractElementorPost, prepareArticle } from "./article";
 import type { TocItem } from "./article";
-import { dropTitleGloss, enhancePostHtml, hindiHeadings } from "./post-html";
+import { dropCoverCopy, dropEmptyBlocks, dropTitleGloss, enhancePostHtml, hindiHeadings } from "./post-html";
 import type { FullPost } from "./wordpress";
 
 /** Cover image of a post: the full-size featured image, else the card size. */
@@ -15,8 +15,10 @@ export function postBody(post: FullPost): { html: string; toc: TocItem[] } {
 
 /** Body HTML of a vrat katha as VratView renders it. */
 export function vratBody(post: FullPost): { html: string; toc: TocItem[] } {
+  const cover = postCover(post);
+  const content = dropEmptyBlocks(dropTitleGloss(extractElementorArticle(post.content), post.title));
   return prepareArticle(
-    hindiHeadings(dropTitleGloss(extractElementorArticle(post.content), post.title))
+    hindiHeadings(cover ? dropCoverCopy(content, cover) : content)
       // The hero shows the title; drop any in-content <h1>.
       .replace(/<h1\b[^>]*>[\s\S]*?<\/h1>/g, "")
       // Some kathas have <p style="margin-bottom: 16px; > (unclosed quote), which swallows the next tag.

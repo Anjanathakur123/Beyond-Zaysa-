@@ -2,17 +2,30 @@ import Link from "next/link";
 import { connection } from "next/server";
 import { stripTags } from "@/lib/wordpress";
 import type { Post } from "@/lib/wordpress";
-import { safe } from "@/lib/safe";
+import { safeResult } from "@/lib/safe";
+import { EMPTY_COPY, HUB } from "@/lib/state-copy";
 import { toSitePath } from "@/lib/routes";
 import type { VratRoute } from "@/lib/routes";
 import { todayIst } from "@/lib/smriti";
 import { cleanVratTitle, getVratCategoryPosts, VRAT_TAB_ORDER, VRAT_WEEKDAYS } from "@/lib/vrat";
 import { ChevronRight } from "./icons";
 import { Container } from "./SectionHeading";
+import { ScrollFade } from "./ScrollFade";
 import { Newsletter } from "./Newsletter";
 import { PanchangCompact } from "./home/HomeSections";
+import { StateEmpty, StateError } from "./StateViews";
 
 const display = "font-hz-display font-normal";
+
+/** One-line hero intro per category. The long SEO copy (route.desc) stays on the page, below the list. */
+const SHORT_INTRO: Record<string, string> = {
+  "weekly-vrat-katha": "सप्ताह के सातों दिनों की व्रत कथा और पूजा विधि।",
+  "masik-vrat-katha": "हर माह के प्रमुख व्रतों की कथा, महत्व और पूजा विधि।",
+  "amavasya-vrat-katha": "अमावस्या व्रत की कथा, पितृ तर्पण और पूजा विधि।",
+  "special-festivals-vrat-katha": "विशेष पर्वों और त्योहारों के व्रत की कथाएँ।",
+  "navratri-vrat-katha": "माँ दुर्गा के नौ स्वरूपों की दैनिक कथाएँ।",
+  "special-sadhana-vrat-katha": "साधना, तप और भक्ति से जुड़ी व्रत कथाएँ।",
+};
 
 /** Index (0 = Sunday) of the weekday named in a title, or -1. */
 function weekdayOf(title: string): number {
@@ -34,9 +47,14 @@ async function VratList({ route }: { route: VratRoute }) {
     await connection();
     today = istWeekday(todayIst());
   }
-  const result = await safe(getVratCategoryPosts(route), null);
-  if (!result) return <p className="py-8 text-hz-body">अभी व्रत कथाएँ लोड नहीं हो सकीं। कृपया थोड़ी देर बाद फिर कोशिश करें।</p>;
-  if (result.posts.length === 0) return <p className="py-8 text-hz-body">इस श्रेणी में अभी कोई व्रत कथा उपलब्ध नहीं।</p>;
+  const res = await safeResult(getVratCategoryPosts(route));
+  if (!res.ok || !res.data) {
+    // Request-time only: keeps a failed fetch out of the prerendered static shell (it would otherwise be baked in as "error").
+    if (!weekly) await connection();
+    return <StateError />;
+  }
+  const result = res.data;
+  if (result.posts.length === 0) return <StateEmpty message={EMPTY_COPY.vrat} hub={HUB.vratKatha} />;
 
   let rows: Row[] = result.posts.map((post, i) => ({ post, day: weekly ? weekdayOf(post.title) : -1, order: i + 1 }));
   if (weekly) rows = [...rows].sort((a, b) => (a.day < 0 ? 7 : a.day) - (b.day < 0 ? 7 : b.day));
@@ -112,12 +130,13 @@ export function VratArchive({
               <span>{shortLabel}</span>
             </nav>
             <h1 className="m-0 font-hz-display text-[32px] font-normal leading-[1.2] text-white md:text-[48px]">{route.heading}</h1>
-            <p className="m-0 max-w-[720px] text-lg leading-[1.65] text-[#F3E7D3]">{stripTags(route.desc)}</p>
+            <p className="m-0 max-w-[720px] text-lg leading-[1.65] text-[#F3E7D3]">{SHORT_INTRO[route.path] ?? stripTags(route.desc).split("।")[0] + "।"}</p>
           </div>
         </Container>
       </section>
 
       <nav aria-label="व्रत कथा के प्रकार" className="border-b border-hz-rule bg-hz-band">
+        <ScrollFade>
         <Container className="bz-hide-scrollbar flex gap-6 overflow-x-auto whitespace-nowrap">
           {VRAT_TAB_ORDER.map(([path, label]) => {
             const active = path === route.path;
@@ -135,11 +154,16 @@ export function VratArchive({
             );
           })}
         </Container>
+        </ScrollFade>
       </nav>
 
-      <Container className="flex flex-col gap-5 pb-10 pt-7 md:pb-[72px] md:pt-12">
+      <Container className="flex flex-col gap-5 pb-8 pt-7 md:pb-12 md:pt-12">
           <PanchangCompact />
           <VratList route={route} />
+          {/* SEO copy, kept in the page but below the list so the top shows a single line. */}
+          <section aria-label={`${route.heading} के बारे में`} className="rounded-2xl border border-hz-rule bg-hz-band p-5 md:p-8">
+            <p className="m-0 max-w-[820px] text-base leading-[1.75] text-hz-body" dangerouslySetInnerHTML={{ __html: route.desc }} />
+          </section>
       </Container>
       <Newsletter />
     </main>

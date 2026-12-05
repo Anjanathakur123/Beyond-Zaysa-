@@ -4,12 +4,14 @@ import { JsonLd } from "../_components/JsonLd";
 import { Suspense } from "react";
 import { notFound } from "next/navigation";
 import { getAllVideos } from "@/lib/youtube";
-import { safe } from "@/lib/safe";
+import { safeResult } from "@/lib/safe";
+import { EMPTY_COPY, HUB } from "@/lib/state-copy";
 import { Container } from "../_components/SectionHeading";
 import { VideoBrowser } from "../_components/VideoBrowser";
 import { VideosHeader } from "../_components/VideosHeader";
 import { Newsletter } from "../_components/Newsletter";
-import { PageSkeleton } from "../_components/PageSkeleton";
+import { VideosPageSkeleton } from "../_components/PageSkeleton";
+import { StateEmpty, StateError } from "../_components/StateViews";
 
 export async function generateMetadata(): Promise<Metadata> {
   return seoMetadata("/videos/", {
@@ -20,27 +22,42 @@ export async function generateMetadata(): Promise<Metadata> {
 
 const PER_PAGE = 6;
 
-const headerCls = "bg-[#3A2414] text-hz-cream-text";
+const headerCls = "border-b border-hz-rule bg-hz-band text-hz-ink";
 const headerContainerCls = "flex flex-col gap-6 pb-8 pt-6 md:pb-12 md:pt-10";
 const gridContainerCls = "flex flex-col gap-8 pb-10 pt-8 md:pb-16 md:pt-12";
+
+/** The static header band plus a body (state view or skeleton), for every state before the real VideoBrowser arrives. */
+function VideosShell({ children }: { children: React.ReactNode }) {
+  return (
+    <>
+      <section className={headerCls}>
+        <Container className={headerContainerCls}>
+          <VideosHeader />
+        </Container>
+      </section>
+      <Container className={gridContainerCls}>{children}</Container>
+    </>
+  );
+}
 
 async function VideosContent({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const sp = await searchParams;
   const raw = Array.isArray(sp.page) ? sp.page[0] : sp.page;
   const page = Math.max(1, Math.min(500, Number.parseInt(raw ?? "1", 10) || 1));
-  const videos = await safe(getAllVideos(), []);
+  const res = await safeResult(getAllVideos());
+  if (!res.ok) {
+    return (
+      <VideosShell>
+        <StateError />
+      </VideosShell>
+    );
+  }
+  const videos = res.data;
   if (videos.length === 0) {
     return (
-      <>
-        <section className={headerCls}>
-          <Container className={headerContainerCls}>
-            <VideosHeader />
-          </Container>
-        </section>
-        <Container className={gridContainerCls}>
-          <p className="py-8 text-hz-body">अभी वीडियो लोड नहीं हो सके। कृपया थोड़ी देर बाद फिर कोशिश करें।</p>
-        </Container>
-      </>
+      <VideosShell>
+        <StateEmpty message={EMPTY_COPY.videos} hub={HUB.home} />
+      </VideosShell>
     );
   }
   if (page > Math.max(1, Math.ceil((videos.length - 1) / PER_PAGE))) notFound();
@@ -50,16 +67,16 @@ async function VideosContent({ searchParams }: { searchParams: Promise<Record<st
 function VideosPageContent({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   return (
     <main id="main" className="flex-1 bg-hz-page font-hz-text text-hz-ink">
-        <VideosContent searchParams={searchParams} />
+      <VideosContent searchParams={searchParams} />
       <Newsletter />
     </main>
   );
 }
 
-/** Reads searchParams, so the whole page sits behind one Suspense boundary showing the full-page skeleton. */
+/** Reads searchParams, so the whole page sits behind one Suspense boundary: the videos skeleton shows until the header and grid are both ready, then they appear together. */
 export default function VideosPage(props: Parameters<typeof VideosPageContent>[0]) {
   return (
-    <Suspense fallback={<PageSkeleton />}>
+    <Suspense fallback={<VideosPageSkeleton />}>
       <VideosPageContent {...props} />
       <JsonLd wpUrl={wpLink("/videos/")} />
     </Suspense>

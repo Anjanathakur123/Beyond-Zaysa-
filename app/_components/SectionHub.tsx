@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { connection } from "next/server";
 import Image from "next/image";
 import { CATEGORY_COPY } from "@/lib/category-copy";
 import { CATEGORY_ROUTES, categoryIdsFor, toSitePath } from "@/lib/routes";
@@ -6,7 +7,8 @@ import type { CategoryRoute } from "@/lib/routes";
 import { getCategoryCounts, getPostsPage, stripTags } from "@/lib/wordpress";
 import { getLatestVideos } from "@/lib/youtube";
 import { formatDateHi } from "@/lib/format";
-import { safe } from "@/lib/safe";
+import { safe, safeResult } from "@/lib/safe";
+import { EMPTY_COPY, HUB } from "@/lib/state-copy";
 import { LINKS } from "./links";
 import { IntroCard } from "./IntroCard";
 import { Container } from "./SectionHeading";
@@ -14,6 +16,7 @@ import { categoryLabel } from "./home/HomeSections";
 import { ArticleCard, Thumb, cleanTitle, lift } from "./ArticleCard";
 import { CHILD_ORDER, SUB_NAME } from "@/lib/category-names";
 import { Newsletter } from "./Newsletter";
+import { StateEmpty, StateError } from "./StateViews";
 
 const SUB_DESC: Record<string, string> = {
   temples: "हिमाचल और देश भर के मंदिरों का इतिहास, कथा और यात्रा गाइड।",
@@ -55,17 +58,17 @@ async function SubCategoryCards({ route }: { route: CategoryRoute }) {
 
 async function LatestArticles({ route }: { route: CategoryRoute }) {
   const copy = CATEGORY_COPY[route.slug];
-  const result = await safe(getPostsPage(categoryIdsFor(route), 1, 7), null);
-  const posts = result?.posts ?? [];
-  const total = result?.total ?? 0;
+  const res = await safeResult(getPostsPage(categoryIdsFor(route), 1, 7));
+  if (!res.ok) {
+    // Request-time only: keeps a failed fetch out of the prerendered static shell.
+    await connection();
+    return <StateError />;
+  }
+  const { posts, total } = res.data;
   const [featured, ...rest] = posts;
-  const label = featured ? categoryLabel(featured.category) : null;
+  if (!featured) return <StateEmpty message={EMPTY_COPY.category} hub={HUB.explore} />;
+  const label = categoryLabel(featured.category);
   return (
-    <Container className="flex flex-col gap-8 pb-10 pt-2 md:pb-16">
-      <h2 className="border-b-2 border-bz-brown pb-2.5 font-hz-display text-[26px] font-normal text-bz-brown md:text-[32px]">नए लेख</h2>
-      {!featured ? (
-        <p className="text-hz-body">इस श्रेणी में अभी कोई लेख नहीं।</p>
-      ) : (
         <>
           <a href={toSitePath(featured.link)} className="group flex flex-wrap items-center gap-8 active:scale-[0.99] motion-safe:transition-[scale] motion-safe:duration-150 motion-safe:ease-out-strong">
             <div className="relative aspect-video min-w-0 flex-[3_1_420px] overflow-hidden rounded-xl bg-hz-band">
@@ -94,8 +97,6 @@ async function LatestArticles({ route }: { route: CategoryRoute }) {
             </Link>
           </div>
         </>
-      )}
-    </Container>
   );
 }
 
@@ -153,7 +154,10 @@ export function SectionHub({ route }: { route: CategoryRoute }) {
       <Container className="py-6 md:py-10">
           <SubCategoryCards route={route} />
       </Container>
+      <Container className="flex flex-col gap-8 pb-10 pt-2 md:pb-16">
+        <h2 className="border-b-2 border-bz-brown pb-2.5 font-hz-display text-[26px] font-normal text-bz-brown md:text-[32px]">नए लेख</h2>
         <LatestArticles route={route} />
+      </Container>
       <IntroCard intro={copy.intro} more={copy.more} />
         <VideoBand />
       <Newsletter />

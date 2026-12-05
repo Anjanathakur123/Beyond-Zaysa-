@@ -25,7 +25,7 @@ export default function ContactPage() {
   return (
     <main id="main" className="flex-1 bg-hz-page font-hz-text text-hz-ink">
       <section className="border-b border-hz-rule bg-hz-band">
-        <div className="mx-auto flex w-full max-w-[1200px] flex-col gap-2.5 px-4 pb-7 pt-6 md:px-8 md:py-12">
+        <div className="mx-auto flex w-full max-w-[1332px] flex-col gap-2.5 px-4 pb-7 pt-6 md:py-12">
           <nav aria-label="ब्रेडक्रम्ब" className="flex flex-wrap gap-2 text-sm text-hz-caption">
             <Link href="/" className="hover:text-hz-link motion-safe:transition-colors motion-safe:duration-150">
               होम
@@ -36,14 +36,14 @@ export default function ContactPage() {
           <h1 className="m-0 font-hz-display text-[32px] font-normal leading-[1.2] text-bz-brown md:text-[44px]">
             संपर्क करें
           </h1>
-          <p className="m-0 max-w-[680px] text-[17px] leading-[1.65] text-hz-body">
+          <p className="m-0 text-[17px] leading-[1.65] text-hz-body">
             किसी लेख में सुधार, किसी मंदिर या कथा का सुझाव, या साथ काम करने की बात। नीचे लिखें।
           </p>
         </div>
       </section>
 
-      <section className="mx-auto flex w-full max-w-[1200px] flex-wrap gap-x-16 gap-y-12 px-4 pb-10 pt-7 md:px-8 md:pb-[72px] md:pt-12">
-        <div className="min-w-0 max-w-[640px] flex-[3_1_480px]">
+      <section className="mx-auto flex w-full max-w-[1332px] flex-wrap gap-x-16 gap-y-12 px-4 pb-10 pt-7 md:pb-[72px] md:pt-12">
+        <div className="min-w-0 flex-[3_1_480px]">
           <ContactForm />
         </div>
 

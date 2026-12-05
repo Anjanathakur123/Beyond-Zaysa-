@@ -18,9 +18,17 @@ export function extractElementorArticle(html: string): string {
     .filter((i) => i !== -1);
   const scope = html.slice(from, ends.length ? Math.min(...ends) : undefined);
   const out: string[] = [];
+  // heading / text / image widgets end at the first "</div></div>"; a table widget nests divs, so it is matched whole.
   const re =
-    /<div class="elementor-element [^"]*elementor-widget-(heading|text-editor|image)[^"]*"[^>]*>\s*<div class="elementor-widget-container">([\s\S]*?)<\/div>\s*<\/div>/g;
-  for (const m of scope.matchAll(re)) {
+    /<div class="elementor-element [^"]*elementor-widget-(?:(heading|text-editor|image)[^"]*"[^>]*>\s*<div class="elementor-widget-container">([\s\S]*?)<\/div>\s*<\/div>|(uael-table)"[^>]*>)/g;
+  for (let m = re.exec(scope); m; m = re.exec(scope)) {
+    if (m[3]) {
+      const end = divEnd(scope, m.index);
+      re.lastIndex = end;
+      const table = cleanTable(scope.slice(m.index, end));
+      if (table) out.push(table);
+      continue;
+    }
     const inner = m[2].trim();
     if (!inner) continue;
     if (m[1] === "heading") {
@@ -33,7 +41,55 @@ export function extractElementorArticle(html: string): string {
   // The grid's own title ("लेटेस्ट पोस्ट") is a heading widget just before it: drop it.
   // Its title tag is a <p>, so match on the text.
   while (out.length && /^(लेटेस्ट|latest|recent)/i.test(stripTags(out[out.length - 1]))) out.pop();
-  return out.join("\n");
+  return dropDanglingSections(out).join("\n");
+}
+
+const escText = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+
+/**
+ * An Elementor "uael-table" widget as a plain table inside the post's `wp-block-table` figure: no classes,
+ * data-* attributes, sort icons or nested spans, only each cell's text. Null when the widget has no rows.
+ */
+function cleanTable(widget: string): string | null {
+  const rows: { head: boolean; cells: string[] }[] = [];
+  for (const chunk of widget.split(/<tr\b/).slice(1)) {
+    const cells = [...chunk.matchAll(/<(th|td)\b[^>]*>([\s\S]*?)<\/\1>/g)];
+    const texts = cells.map((c) => escText(stripTags(c[2])));
+    if (texts.some(Boolean)) rows.push({ head: cells[0][1] === "th", cells: texts });
+  }
+  if (rows.length === 0) return null;
+  const tag = (r: { head: boolean; cells: string[] }) => {
+    const t = r.head ? "th" : "td";
+    return `<tr>${r.cells.map((c) => `<${t}>${c}</${t}>`).join("")}</tr>`;
+  };
+  const head = rows.filter((r) => r.head).map(tag).join("");
+  const body = rows.filter((r) => !r.head).map(tag).join("");
+  return `<figure class="wp-block-table"><table>${head ? `<thead>${head}</thead>` : ""}<tbody>${body}</tbody></table></figure>`;
+}
+
+/**
+ * A section (h2 + intro) whose table or list is missing leaves a dangling "…नीचे दी गई है:" line; drop that
+ * heading and intro so the page has no empty section. Sections that read as plain text are kept.
+ */
+function dropDanglingSections(blocks: string[]): string[] {
+  const out: string[] = [];
+  let i = 0;
+  while (i < blocks.length) {
+    if (/^<h2\b/.test(blocks[i])) {
+      let j = i + 1;
+      while (j < blocks.length && !/^<h[1-3]\b/.test(blocks[j])) j++;
+      const body = blocks.slice(i + 1, j);
+      const hasData = body.some((b) => /<(table|ul|ol)\b/.test(b));
+      const last = body.length ? stripTags(body[body.length - 1]) : "";
+      if (!hasData && body.length > 0 && /[:：]$/.test(last)) {
+        i = j;
+        continue;
+      }
+    }
+    out.push(blocks[i]);
+    i++;
+  }
+  return out;
 }
 
 /** End of the balanced `<div …>…</div>` that starts at `start`. */
@@ -130,4 +186,10 @@ export function extractAboutText(html: string): string {
     if (inner) out.push(inner);
   }
   return rewriteInternalLinks(out.join("\n"));
+}
+
+/** Side-list label: "X (Location & Route)" -> "X", "Frequently Asked Questions (FAQs)" -> "FAQs". */
+export function tocLabel(text: string): string {
+  if (/frequently asked questions|^faqs?\b/i.test(text)) return "FAQs";
+  return text.replace(/\s*\([^()]*\)\s*$/, "").trim() || text;
 }

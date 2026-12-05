@@ -2,6 +2,8 @@
 
 import { useId, useMemo, useState } from "react";
 import { foldForSearch, matchesAll } from "@/lib/search";
+import { EMPTY_COPY, STATE_COPY } from "@/lib/state-copy";
+import { RetryButton } from "./RetryButton";
 
 /** `slug`, `deity` and `excerpt` are optional extra text that may match; only `title` is shown. */
 export type VratSearchItem = { title: string; href: string; slug?: string; deity?: string; excerpt?: string };
@@ -12,7 +14,14 @@ const MAX_RESULTS = 8;
  * Client-side search over every vrat katha passed in from the server (there is no site search page).
  * Ranked: title, then English slug ("ekadashi", "somvar"), then deity of the day ("हनुमान" → मंगलवार), then excerpt.
  */
-export function VratSearch({ items, disabled = false }: { items: VratSearchItem[]; disabled?: boolean }) {
+export function VratSearch({
+  items,
+  failed = false,
+}: {
+  items: VratSearchItem[];
+  /** The entries could not be fetched: the input is disabled and a retry is offered. */
+  failed?: boolean;
+}) {
   const uid = useId();
   const listId = `${uid}-list`;
   const [query, setQuery] = useState("");
@@ -90,8 +99,8 @@ export function VratSearch({ items, disabled = false }: { items: VratSearchItem[
           aria-autocomplete="list"
           aria-activedescendant={expanded && active >= 0 ? `${uid}-opt-${active}` : undefined}
           autoComplete="off"
-          disabled={disabled}
-          placeholder={disabled ? "लोड हो रहा है…" : "व्रत या देवता का नाम लिखें"}
+          disabled={failed}
+          placeholder="व्रत या देवता का नाम लिखें"
           value={query}
           onChange={(e) => {
             setQuery(e.target.value);
@@ -100,9 +109,15 @@ export function VratSearch({ items, disabled = false }: { items: VratSearchItem[
           }}
           onFocus={() => setOpen(true)}
           onKeyDown={onKeyDown}
-          className="min-w-0 flex-1 border-0 bg-transparent font-hz-text text-base text-hz-ink outline-none placeholder:text-hz-caption disabled:cursor-wait"
+          className="min-w-0 flex-1 border-0 bg-transparent font-hz-text text-base text-hz-ink outline-none placeholder:text-hz-caption disabled:cursor-not-allowed disabled:opacity-60"
         />
       </div>
+      {failed && (
+        <p role="alert" className="m-0 flex flex-wrap items-center gap-x-3 pt-1 text-[15px] text-[#A32A12]">
+          {STATE_COPY.errorTitle}
+          <RetryButton compact />
+        </p>
+      )}
       {expanded && (
         <ul
           id={listId}
@@ -113,7 +128,7 @@ export function VratSearch({ items, disabled = false }: { items: VratSearchItem[
         >
           {results.length === 0 ? (
             <li role="option" aria-selected="false" aria-disabled="true" className="flex min-h-11 items-center px-4 text-[15px] text-hz-caption">
-              कोई व्रत कथा नहीं मिली
+              {EMPTY_COPY.searchNoMatch}
             </li>
           ) : (
             results.map((r, i) => (

@@ -1,60 +1,55 @@
 import Link from "next/link";
 import { LINKS } from "./links";
-import { FacebookIcon, InstagramIcon, SearchIcon, YouTubeIcon } from "./icons";
-import { LanguageSwitcher } from "./LanguageSwitcher";
-import { Container } from "./SectionHeading";
+import { LanguageToggle } from "./LanguageSwitcher";
 
-const iconLink =
-  "inline-flex size-11 items-center justify-center rounded-full text-[#1c1212] hover:text-bz-brown " +
-  "active:scale-[0.97] motion-safe:transition-[scale,color] motion-safe:duration-150 motion-safe:ease-out-strong";
+const textLink = "inline-flex min-h-11 items-center rounded text-bz-brown hover:underline underline-offset-4";
 
+/**
+ * Cream utility strip above the desktop header (Header board): search on the left; web stories, language and
+ * social links on the right. On smaller screens these live in the mobile header and menu instead.
+ */
 export function UtilityBar() {
   return (
-    <div className="bg-[#f1f1f1] py-3">
-      <Container className="flex items-center justify-between gap-3">
-        <form role="search" action={`${LINKS.site}/`} method="get" className="min-w-0 flex-1 sm:max-w-[315px]">
-          <label htmlFor="site-search" className="sr-only">
-            Search
+    <div className="hidden border-b border-hz-rule bg-hz-band font-hz-text lg:block">
+      <div className="mx-auto flex h-12 max-w-[1332px] items-center justify-between gap-6 px-4">
+        <form
+          role="search"
+          action="/search"
+          method="get"
+          className="flex h-9 w-[280px] items-center gap-2 rounded-full border border-[#c9b691] bg-white px-3.5 focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-bz-brown"
+        >
+          <svg aria-hidden width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#6B5645" strokeWidth="2" strokeLinecap="round">
+            <circle cx="11" cy="11" r="7" />
+            <path d="M20 20l-3.5-3.5" />
+          </svg>
+          <label htmlFor="hdr-search" className="sr-only">
+            खोजें
           </label>
-          <div className="relative">
-            <input
-              id="site-search"
-              type="search"
-              name="s"
-              placeholder="Search"
-              autoComplete="off"
-              className="h-8 w-full rounded-full border-0 bg-white pl-[13px] pr-9 text-sm text-bz-ink placeholder:text-bz-meta"
-            />
-            <button
-              type="submit"
-              aria-label="Search"
-              className="absolute right-0 top-1/2 inline-flex size-11 -translate-y-1/2 items-center justify-center rounded-full text-bz-meta hover:text-bz-brown"
-            >
-              <SearchIcon />
-            </button>
-          </div>
+          <input
+            id="hdr-search"
+            type="search"
+            name="q"
+            autoComplete="off"
+            placeholder="मंदिर, कथा, त्योहार खोजें"
+            className="w-full min-w-0 border-0 bg-transparent text-[15px] text-hz-ink outline-none placeholder:text-hz-caption"
+          />
         </form>
-        <div className="-my-1.5 flex shrink-0 items-center gap-1 text-base text-[#0b0b0b] sm:gap-3">
-          <Link
-            href={LINKS.stories}
-            className="inline-flex min-h-11 items-center rounded px-1 hover:text-bz-brown motion-safe:transition-colors"
-          >
-            Stories
+        <div className="flex items-center gap-5 text-sm">
+          <Link href={LINKS.stories} className={`${textLink} font-bold`}>
+            वेब स्टोरी
           </Link>
-          <LanguageSwitcher />
-          <nav aria-label="Social media" className="flex items-center">
-            <a href={LINKS.instagram} aria-label="Beyond Zasya on Instagram" className={iconLink}>
-              <InstagramIcon className="size-[22px]" />
-            </a>
-            <a href={LINKS.facebook} aria-label="Beyond Zasya on Facebook" className={iconLink}>
-              <FacebookIcon className="size-[22px]" />
-            </a>
-            <a href={LINKS.youtube} aria-label="Beyond Zasya on YouTube" className={iconLink}>
-              <YouTubeIcon className="size-[22px]" />
-            </a>
-          </nav>
+          <LanguageToggle />
+          <a href={LINKS.instagram} className={textLink}>
+            Instagram
+          </a>
+          <a href={LINKS.facebook} className={textLink}>
+            Facebook
+          </a>
+          <a href={LINKS.youtube} className={textLink}>
+            YouTube
+          </a>
         </div>
-      </Container>
+      </div>
     </div>
   );
 }

@@ -11,7 +11,9 @@ export const lift =
 
 export function Thumb({ post, sizes, priority }: { post: Post; sizes: string; priority: boolean }) {
   return post.image ? (
-    <Image src={post.image.src} alt={post.image.alt} fill sizes={sizes} priority={priority} className="object-cover" />
+    // loading="eager" (no preload): card grids are short, and native lazy loading left far-down cards as
+    // empty boxes on mobile until the optimizer answered. Only the first few are preloaded (priority).
+    <Image src={post.image.src} alt={post.image.alt} fill sizes={sizes} priority={priority} loading="eager" className="object-cover" />
   ) : (
     <span aria-hidden className="absolute inset-0 flex items-center justify-center bg-hz-band font-hz-display text-4xl text-bz-brown/30">
       ॐ
@@ -19,7 +21,12 @@ export function Thumb({ post, sizes, priority }: { post: Post; sizes: string; pr
   );
 }
 
-/** Boxed article card. Hub cards show a category pill; listing cards show a two-line excerpt instead. */
+/**
+ * The one boxed article card (category pages, hubs, /explore, author pages).
+ * Excerpt rule: every listing grid (category, explore, author) passes `excerpt` and shows a two-line
+ * excerpt; hubs and the home page show title + date only. The category pill shows wherever the grid
+ * mixes categories (hub, explore, author) and is hidden on a single-category page.
+ */
 export function ArticleCard({
   post,
   priority,

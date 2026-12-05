@@ -2,7 +2,9 @@ import type { Metadata } from "next";
 import { seoMetadata, wpLink } from "@/lib/seo";
 import { JsonLd } from "../_components/JsonLd";
 import Link from "next/link";
+import { connection } from "next/server";
 import { rewriteInternalLinks, toSitePath } from "@/lib/routes";
+import { EMPTY_COPY, HUB } from "@/lib/state-copy";
 import { cleanVratTitle, getAllVratKathas, getVratSearchEntries, VRAT_HUB_LABELS } from "@/lib/vrat";
 import { PanchangBand } from "../_components/home/HomeSections";
 import { VratSearch } from "../_components/VratSearch";
@@ -10,7 +12,8 @@ import { IntroToggle } from "../_components/IntroToggle";
 import { Container } from "../_components/SectionHeading";
 import { Newsletter } from "../_components/Newsletter";
 import { Suspense } from "react";
-import { PageSkeleton } from "../_components/PageSkeleton";
+import { VratKathaPageSkeleton } from "../_components/PageSkeleton";
+import { StateEmpty, StateError } from "../_components/StateViews";
 
 export async function generateMetadata(): Promise<Metadata> {
   return seoMetadata("/vrat-katha/", {
@@ -50,16 +53,25 @@ const prose =
   "[&_.bz-intro]:text-[18px]! [&_.bz-intro]:leading-[1.85]! [&_.bz-intro]:text-hz-ink! [&_a]:text-hz-link! [&_a]:underline [&_h2]:mb-2 [&_h2]:mt-5 [&_h2]:font-hz-display [&_h2]:text-[22px] [&_h2]:font-normal [&_h2]:leading-[1.35] [&_h2]:text-bz-brown";
 
 async function VratSearchLoader() {
-  return <VratSearch items={await getVratSearchEntries()} />;
+  const res = await getVratSearchEntries();
+  if (res.ok) return <VratSearch items={res.data} />;
+  // Request-time only: keeps a failed fetch out of the prerendered static shell.
+  await connection();
+  return <VratSearch items={[]} failed />;
 }
 
 async function VratCategories() {
   const cats = await getAllVratKathas();
+  const allFailed = cats.every((c) => c.failed);
+  // Request-time only: keeps a failed fetch out of the prerendered static shell.
+  if (cats.some((c) => c.failed)) await connection();
   return (
     <Container className="flex flex-col gap-6 py-8 md:py-14">
       <h2 className={sectionTitle}>सभी हिंदू व्रत</h2>
+      {allFailed && <StateError />}
+      {!allFailed && (
       <ul className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
-        {cats.map(({ route, posts, total }) => {
+        {cats.map(({ route, posts, total, failed }) => {
           const label = VRAT_HUB_LABELS[route.path];
           return (
             <li key={route.path} className="flex min-w-0 flex-col overflow-hidden rounded-2xl border border-hz-rule bg-white">
@@ -70,6 +82,10 @@ async function VratCategories() {
                 <h3 className="m-0 font-hz-display text-2xl font-normal leading-[1.3] text-bz-brown group-hover:text-hz-link">{label.name}</h3>
                 {total > 0 && <span className="whitespace-nowrap text-sm font-bold text-hz-link">{total} कथाएँ</span>}
               </Link>
+              {failed && <StateError compact className="border-t border-hz-rule px-5" />}
+              {!failed && posts.length === 0 && (
+                <StateEmpty compact message={EMPTY_COPY.vrat} hub={{ href: `/${route.path}`, label: HUB.vratKatha.label }} className="border-t border-hz-rule px-5" />
+              )}
               {posts.slice(0, 3).map((p) => (
                 <a
                   key={p.id}
@@ -89,6 +105,7 @@ async function VratCategories() {
           );
         })}
       </ul>
+      )}
     </Container>
   );
 }
@@ -109,7 +126,7 @@ function VratKathaPageContent() {
             <h1 className="m-0 font-hz-display text-[32px] font-normal leading-[1.2] text-bz-brown md:text-[44px]">व्रत कथा</h1>
             <p className="m-0 max-w-[680px] text-[17px] leading-[1.65] text-hz-body">सभी हिंदू व्रत कथाएँ, पूजा विधि और महत्व।</p>
           </div>
-            <VratSearchLoader />
+          <VratSearchLoader />
         </Container>
       </section>
 
@@ -117,7 +134,7 @@ function VratKathaPageContent() {
           <PanchangBand showAllLink={false} />
       </div>
 
-        <VratCategories />
+      <VratCategories />
 
       <section className="border-t border-hz-rule">
         <Container className={`flex flex-col gap-3.5 py-8 md:py-14 ${prose}`}>
@@ -132,10 +149,10 @@ function VratKathaPageContent() {
   );
 }
 
-/** The whole page appears at once: one Suspense boundary shows the full-page skeleton until every section is ready. */
+/** One page-level Suspense boundary: the vrat-katha skeleton shows until the search data and the category cards are all ready, then the whole page appears at once. */
 export default function VratKathaPage() {
   return (
-    <Suspense fallback={<PageSkeleton />}>
+    <Suspense fallback={<VratKathaPageSkeleton />}>
       <VratKathaPageContent />
       <JsonLd wpUrl={wpLink("/vrat-katha/")} />
     </Suspense>

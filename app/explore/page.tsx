@@ -6,11 +6,15 @@ import Link from "next/link";
 import { CATEGORY_IDS, getPostsPage } from "@/lib/wordpress";
 import type { Post } from "@/lib/wordpress";
 import { getMostReadPosts } from "@/lib/popular";
-import { safe } from "@/lib/safe";
+import { safeResult } from "@/lib/safe";
+import { EMPTY_COPY, HUB } from "@/lib/state-copy";
 import { Container } from "../_components/SectionHeading";
 import { Newsletter } from "../_components/Newsletter";
-import { ListCard, MORE_BUTTON } from "../_components/ListCard";
-import { PageSkeleton } from "../_components/PageSkeleton";
+import { ScrollFade } from "../_components/ScrollFade";
+import { ArticleCard } from "../_components/ArticleCard";
+import { MORE_BUTTON } from "../_components/button-styles";
+import { ExplorePageSkeleton } from "../_components/PageSkeleton";
+import { StateEmpty, StateError } from "../_components/StateViews";
 
 export async function generateMetadata(): Promise<Metadata> {
   return seoMetadata("/explore/", {
@@ -90,7 +94,8 @@ function Controls({ sort, cat }: { sort: Sort; cat: Cat }) {
           );
         })}
       </nav>
-      <nav aria-label="श्रेणी" className="bz-hide-scrollbar flex max-w-full gap-2 overflow-x-auto pb-2.5">
+      <ScrollFade tone="page" className="min-w-0 max-w-full">
+      <nav aria-label="श्रेणी" className="bz-hide-scrollbar flex max-w-full gap-2 overflow-x-auto pb-2.5 pr-8">
         {CATS.map((c) => {
           const active = c.value === cat;
           return (
@@ -108,6 +113,7 @@ function Controls({ sort, cat }: { sort: Sort; cat: Cat }) {
           );
         })}
       </nav>
+      </ScrollFade>
     </div>
   );
 }
@@ -129,9 +135,17 @@ async function ExploreResults({ searchParams }: { searchParams: SearchParams }) 
     posts = cat === "all" ? popular : popular.filter((p) => p.category && GROUP_SLUGS[cat].includes(p.category.slug));
     total = posts.length;
   } else {
-    const result = await safe(getPostsPage(categoryIds(cat), 1, PER_PAGE * page), null);
-    posts = result?.posts ?? [];
-    total = result?.total ?? 0;
+    const res = await safeResult(getPostsPage(categoryIds(cat), 1, PER_PAGE * page));
+    if (!res.ok) {
+      return (
+        <Container className={SECTION}>
+          <Controls sort={sort} cat={cat} />
+          <StateError />
+        </Container>
+      );
+    }
+    posts = res.data.posts;
+    total = res.data.total;
   }
 
   const hasMore = sort === "new" && page < MAX_PAGE && posts.length < total;
@@ -140,12 +154,12 @@ async function ExploreResults({ searchParams }: { searchParams: SearchParams }) 
     <Container className={SECTION}>
       <Controls sort={sort} cat={cat} />
       {posts.length === 0 ? (
-        <p className="py-10 text-center text-[17px] text-hz-body">इस श्रेणी में अभी कोई लेख नहीं।</p>
+        <StateEmpty message={EMPTY_COPY.explore} hub={cat !== "all" || sort !== "new" ? HUB.explore : HUB.home} />
       ) : (
         <>
           <div className="grid grid-cols-1 gap-x-8 gap-y-10 sm:grid-cols-2 lg:grid-cols-3">
             {posts.map((post, i) => (
-              <ListCard key={post.id} post={post} priority={i < 3} />
+              <ArticleCard key={post.id} post={post} priority={i < 3} excerpt />
             ))}
           </div>
           <div className="flex flex-col items-center gap-2.5 pt-2">
@@ -184,16 +198,16 @@ function ExplorePageContent({ searchParams }: { searchParams: SearchParams }) {
           <p className="m-0 max-w-[680px] text-[17px] leading-[1.65] text-hz-body">माइथोलॉजी, हैरिटेज और कल्चर के सभी लेख एक जगह।</p>
         </Container>
       </section>
-        <ExploreResults searchParams={searchParams} />
+      <ExploreResults searchParams={searchParams} />
       <Newsletter />
     </main>
   );
 }
 
-/** Reads searchParams, so the whole page sits behind one Suspense boundary showing the full-page skeleton. */
+/** Reads searchParams, so the whole page sits behind one Suspense boundary: the explore skeleton shows until the header, controls and grid are all ready, then they appear together. */
 export default function ExplorePage(props: Parameters<typeof ExplorePageContent>[0]) {
   return (
-    <Suspense fallback={<PageSkeleton />}>
+    <Suspense fallback={<ExplorePageSkeleton />}>
       <ExplorePageContent {...props} />
       <JsonLd wpUrl={wpLink("/explore/")} />
     </Suspense>
