@@ -73,3 +73,9 @@ export const STRIP_LINKS = [
   ...NAV_LINKS.slice(0, 7),
   { label: "स्टोरी", href: LINKS.stories },
 ] as const;
+
+/**
+ * Public contact email shown on /about. No public address is confirmed in the codebase (see the TODO in
+ * app/contact/page.tsx), so this is empty and /about links to the contact form instead. Set it to show a mailto row.
+ */
+export const CONTACT_EMAIL = "";

@@ -7,6 +7,7 @@ import { getMostReadPosts } from "@/lib/popular";
 import { safe } from "@/lib/safe";
 import { Container } from "../_components/SectionHeading";
 import { Newsletter } from "../_components/Newsletter";
+import { ScrollFade } from "../_components/ScrollFade";
 import { ArticleCard, MORE_BUTTON } from "../_components/ArticleCard";
 import { PageSkeleton } from "../_components/PageSkeleton";
 
@@ -87,7 +88,8 @@ function Controls({ sort, cat }: { sort: Sort; cat: Cat }) {
           );
         })}
       </nav>
-      <nav aria-label="श्रेणी" className="bz-hide-scrollbar flex max-w-full gap-2 overflow-x-auto pb-2.5">
+      <ScrollFade tone="page" className="min-w-0 max-w-full">
+      <nav aria-label="श्रेणी" className="bz-hide-scrollbar flex max-w-full gap-2 overflow-x-auto pb-2.5 pr-8">
         {CATS.map((c) => {
           const active = c.value === cat;
           return (
@@ -105,6 +107,7 @@ function Controls({ sort, cat }: { sort: Sort; cat: Cat }) {
           );
         })}
       </nav>
+      </ScrollFade>
     </div>
   );
 }
@@ -142,7 +145,7 @@ async function ExploreResults({ searchParams }: { searchParams: SearchParams }) 
         <>
           <div className="grid grid-cols-1 gap-x-8 gap-y-10 sm:grid-cols-2 lg:grid-cols-3">
             {posts.map((post, i) => (
-              <ArticleCard key={post.id} post={post} priority={i < 3} />
+              <ArticleCard key={post.id} post={post} priority={i < 3} excerpt />
             ))}
           </div>
           <div className="flex flex-col items-center gap-2.5 pt-2">

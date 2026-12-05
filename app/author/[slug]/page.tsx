@@ -119,7 +119,7 @@ async function AuthorArticles({ author, searchParams }: { author: WpAuthorProfil
         <>
           <div className={GRID}>
             {posts.map((post, i) => (
-              <ArticleCard key={post.id} post={post} priority={i < 3} />
+              <ArticleCard key={post.id} post={post} priority={i < 3} excerpt />
             ))}
           </div>
           {hasMore && (

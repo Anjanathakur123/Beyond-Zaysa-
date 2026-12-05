@@ -10,7 +10,7 @@ import { VideoPlayer } from "./VideoPlayer";
 import { VideosHeader } from "./VideosHeader";
 
 /**
- * /videos body: dark header (breadcrumb, h1, keyword search, featured latest video) and the grid of the rest.
+ * /videos body: cream hero band, visually separate from the brown site header (breadcrumb, h1, keyword search, featured latest video) and the grid of the rest.
  * Search filters ALL videos by title client-side (all matches shown, pagination hidden); otherwise the grid is
  * `videos.slice(1)` paginated by the server-provided `page`.
  */
@@ -26,14 +26,14 @@ export function VideoBrowser({ videos, page, perPage }: { videos: Video[]; page:
 
   return (
     <>
-      <section className="bg-[#3A2414] text-hz-cream-text">
+      <section className="border-b border-hz-rule bg-hz-band text-hz-ink">
         <Container className="flex flex-col gap-6 pb-8 pt-6 md:pb-12 md:pt-10">
           <div className="flex flex-wrap items-end justify-between gap-4">
             <VideosHeader />
             <form
               role="search"
               onSubmit={(e) => e.preventDefault()}
-              className="flex h-12 max-w-[360px] min-w-0 flex-[1_1_260px] items-center gap-2 rounded-xl bg-white px-4 focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-bz-saffron"
+              className="flex h-12 max-w-[360px] min-w-0 flex-[1_1_260px] items-center gap-2 rounded-xl border border-hz-rule-strong bg-white px-4 focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-bz-saffron"
             >
               <SearchIcon className="size-[18px] shrink-0 text-hz-caption" />
               <label htmlFor={inputId} className="sr-only">
@@ -56,13 +56,13 @@ export function VideoBrowser({ videos, page, perPage }: { videos: Video[]; page:
               <VideoPlayer id={featured.id} title={featured.title} variant="feature" priority />
             </div>
             <div className="flex min-w-0 flex-[2_1_300px] flex-col gap-3">
-              <span className="text-[13px] font-bold tracking-[0.06em] text-bz-saffron">नया वीडियो</span>
-              <h2 className="m-0 font-hz-display text-2xl font-normal leading-[1.3] text-white md:text-[30px]">{featured.title}</h2>
+              <span className="text-[13px] font-bold tracking-[0.06em] text-hz-link">नया वीडियो</span>
+              <h2 className="m-0 font-hz-display text-2xl font-normal leading-[1.3] text-bz-brown md:text-[30px]">{featured.title}</h2>
               <a
                 href={featured.url}
                 target="_blank"
                 rel="noopener"
-                className="self-start py-2.5 text-base font-bold text-bz-saffron hover:underline"
+                className="self-start py-2.5 text-base font-bold text-hz-link hover:underline"
               >
                 YouTube पर देखें
               </a>

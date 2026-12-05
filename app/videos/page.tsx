@@ -17,7 +17,7 @@ export const metadata: Metadata = {
 
 const PER_PAGE = 6;
 
-const headerCls = "bg-[#3A2414] text-hz-cream-text";
+const headerCls = "border-b border-hz-rule bg-hz-band text-hz-ink";
 const headerContainerCls = "flex flex-col gap-6 pb-8 pt-6 md:pb-12 md:pt-10";
 const gridContainerCls = "flex flex-col gap-8 pb-10 pt-8 md:pb-16 md:pt-12";
 
