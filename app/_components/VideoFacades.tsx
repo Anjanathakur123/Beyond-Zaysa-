@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
+import { videoAllowed } from "./consent";
 
 /** Swaps a `.hz-video` thumbnail (see lib/post-html.ts) for the YouTube player when it is clicked. */
 export function VideoFacades() {
@@ -10,6 +11,11 @@ export function VideoFacades() {
       if (!btn) return;
       const id = btn.dataset.yt;
       if (!id || !/^[\w-]{11}$/.test(id)) return;
+      // Without video consent (cookie settings), play on YouTube instead of embedding it here.
+      if (!videoAllowed()) {
+        window.open(`https://www.youtube.com/watch?v=${id}`, "_blank", "noopener");
+        return;
+      }
       const iframe = document.createElement("iframe");
       iframe.src = `https://www.youtube-nocookie.com/embed/${id}?autoplay=1&rel=0`;
       iframe.title = btn.dataset.title || "YouTube वीडियो";

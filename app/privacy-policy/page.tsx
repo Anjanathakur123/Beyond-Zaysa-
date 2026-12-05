@@ -3,7 +3,7 @@ import Link from "next/link";
 import { LINKS } from "../_components/links";
 import { Newsletter } from "../_components/Newsletter";
 import { INTRO, SECTIONS, UPDATED, type Block, type Inline } from "./content";
-import { TocDesktop, TocMobile } from "./Toc";
+import { TocDesktop, TocMobile } from "../_components/Toc";
 
 export const metadata: Metadata = {
   title: "Privacy Policy - BeyondZasya",
@@ -74,7 +74,7 @@ export default function PrivacyPolicyPage() {
 
       <section className="mx-auto flex w-full max-w-[1200px] flex-wrap gap-14 px-4 pb-10 pt-7 md:px-8 md:pb-[72px] md:pt-12">
         <article className="flex min-w-0 max-w-[720px] flex-[1_1_560px] flex-col gap-5 text-[18px] leading-[1.85] md:text-[19px]">
-          <TocMobile items={TOC} />
+          <TocMobile items={TOC} label="इस पेज में" />
           <p className="m-0">{INTRO}</p>
           {SECTIONS.map((s) => (
             <section key={s.id} aria-labelledby={s.id} className="flex flex-col gap-5">

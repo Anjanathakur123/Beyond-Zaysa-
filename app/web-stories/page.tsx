@@ -6,6 +6,7 @@ import { notFound } from "next/navigation";
 import { getWebStoriesPage } from "@/lib/wordpress";
 import { safe } from "@/lib/safe";
 import { PagePills } from "../_components/Pagination";
+import { PER_PAGE } from "@/lib/pagination";
 import { Container } from "../_components/SectionHeading";
 import { Newsletter } from "../_components/Newsletter";
 import { PageSkeleton } from "../_components/PageSkeleton";
@@ -14,10 +15,9 @@ export const metadata: Metadata = {
   title: "Discover Trending Web Stories | Indian Temples, Festivals & Hindu Mythology - BeyondZasya",
   description:
     "Discover Web Stories: Dive into Hindu mythology, temples across India, major festivals, gods & goddesses legends, and cultural heritage in engaging visual format.",
-  alternates: { canonical: "/web-stories" },
+  alternates: { canonical: "/web-stories/" },
 };
 
-const PER_PAGE = 10;
 
 const gridCls =
   "grid grid-cols-[repeat(auto-fill,minmax(min(150px,100%),1fr))] gap-3 md:grid-cols-[repeat(auto-fill,minmax(200px,1fr))] md:gap-5";
@@ -26,7 +26,7 @@ async function StoriesGrid({ searchParams }: { searchParams: Promise<Record<stri
   const sp = await searchParams;
   const raw = Array.isArray(sp.page) ? sp.page[0] : sp.page;
   const page = Math.max(1, Math.min(500, Number.parseInt(raw ?? "1", 10) || 1));
-  const result = await safe(getWebStoriesPage(page, PER_PAGE), null);
+  const result = await safe(getWebStoriesPage(page, PER_PAGE.webStories), null);
   if (!result) return <p className="py-8 text-hz-body">अभी वेब स्टोरीज़ लोड नहीं हो सकीं। कृपया थोड़ी देर बाद फिर कोशिश करें।</p>;
   if (result.stories.length === 0) {
     if (page > 1) notFound();
@@ -63,7 +63,7 @@ async function StoriesGrid({ searchParams }: { searchParams: Promise<Record<stri
           </li>
         ))}
       </ul>
-      <PagePills basePath="/web-stories" current={page} total={result.totalPages} />
+      <PagePills basePath="/web-stories/" current={page} total={result.totalPages} />
     </>
   );
 }

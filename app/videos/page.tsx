@@ -12,7 +12,7 @@ import { PageSkeleton } from "../_components/PageSkeleton";
 export const metadata: Metadata = {
   title: "Videos - BeyondZasya",
   description: "सभी वीडियो - BeyondZasya YouTube चैनल के नवीनतम वीडियो।",
-  alternates: { canonical: "/videos" },
+  alternates: { canonical: "/videos/" },
 };
 
 const PER_PAGE = 6;

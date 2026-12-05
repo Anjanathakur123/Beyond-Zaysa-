@@ -36,8 +36,9 @@
 
 @theme inline {
   --font-heading: var(--font-avenue), var(--font-noto-deva), sans-serif;
-  --font-body: var(--font-roboto), var(--font-noto-deva), sans-serif;
-  --font-slab: var(--font-roboto-slab), var(--font-noto-deva), serif;
+  /* Roboto / Roboto Slab are no longer loaded: body text and the old slab pills use Mukta. */
+  --font-body: var(--font-mukta), system-ui, sans-serif;
+  --font-slab: var(--font-mukta), system-ui, sans-serif;
   --font-hz-display: var(--font-tiro), Georgia, serif;
   --font-hz-text: var(--font-mukta), system-ui, sans-serif;
 }
@@ -49,7 +50,7 @@
   body {
     background: var(--color-bz-cream);
     color: var(--color-bz-brown);
-    font-family: var(--font-body);
+    font-family: var(--font-hz-text);
   }
   /* Avenue only ships one weight; never fake-bold it. Noto (variable) still gets real weights. */
   h1,
@@ -60,15 +61,35 @@
     font-family: var(--font-heading);
     font-synthesis-weight: none;
   }
+  /* States board: 2px brown outline, 2px offset, no fade; saffron on brown / dark surfaces. */
   :focus-visible {
-    outline: 2px solid var(--color-bz-saffron);
+    outline: 2px solid var(--color-bz-brown);
     outline-offset: 2px;
+  }
+  .bz-on-dark :focus-visible,
+  .bz-on-dark:focus-visible {
+    outline-color: var(--color-bz-saffron);
   }
   @media (prefers-reduced-motion: reduce) {
     html {
       scroll-behavior: auto;
     }
   }
+}
+
+/* Cookie bar entrance (bottom sheet rising into place). */
+@keyframes bz-rise {
+  from {
+    transform: translateY(100%);
+  }
+}
+
+/* Mobile section strip scrolls sideways without a visible scrollbar. */
+.bz-strip {
+  scrollbar-width: none;
+}
+.bz-strip::-webkit-scrollbar {
+  display: none;
 }
 
 /* Trending ticker: the list is rendered twice, so -50% loops seamlessly. */
@@ -135,7 +156,7 @@
 /* Article body (WP content.rendered). Values follow the live single-post template. */
 .bz-prose {
   color: #000;
-  font-family: var(--font-body);
+  font-family: var(--font-hz-text);
   font-size: 1rem;
   line-height: 1.6;
   overflow-wrap: anywhere;
@@ -704,7 +725,7 @@
 /* Section headings inside the expandable vrat katha copy ("और पढ़ें"). */
 .bz-intro h2 {
   margin: 1rem 0 0.5rem;
-  font-family: var(--font-body);
+  font-family: var(--font-hz-text);
   font-size: 1.5rem;
   font-weight: 600;
   line-height: 1.5;
@@ -866,4 +887,12 @@ font {
 }
 .bz-prose.hz-prose figcaption {
   text-align: center;
+}
+
+/* Listen bar docking to the bottom of a phone screen once it is playing and its inline spot scrolls away. */
+@keyframes hz-dock-in {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
 }

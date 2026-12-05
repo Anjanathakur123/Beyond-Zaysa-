@@ -1,4 +1,5 @@
 import { cacheLife, cacheTag } from "next/cache";
+import { cleanListenLead } from "./excerpt";
 
 /* ------------------------------------------------------------------ */
 /* Types                                                               */
@@ -45,17 +46,6 @@ export type WebStory = {
   title: string;
   link: string;
   poster: { url: string; width: number; height: number } | null;
-};
-
-export type Panchang = {
-  day: string;
-  month: string;
-  paksha: string;
-  tithi: string;
-  samvata: string;
-  /** Moon phase for the header disc: illuminated percent and whether it is waxing (Shukla). */
-  moon: { percent: number; waxing: boolean };
-  rows: { label: string; value: string }[];
 };
 
 /** Category ids (verified against the live site). */
@@ -116,9 +106,11 @@ export function stripTags(html: string): string {
 }
 
 /** Plain-text excerpt without WordPress's trailing "[…]" / "[...]" more-marker. */
-export function cleanExcerpt(html: string): string {
-  const text = stripTags(html).replace(/\s*\[\s*(?:…|\.\.\.)\s*\]\s*$/u, "").trim();
-  return text && text !== stripTags(html) ? `${text}…` : text;
+export function cleanExcerpt(html: string, title = ""): string {
+  const plain = stripTags(html);
+  const text = plain.replace(/\s*\[\s*(?:…|\.\.\.)\s*\]\s*$/u, "").trim();
+  const lead = cleanListenLead(text, title);
+  return text && text !== plain ? `${lead}…` : lead;
 }
 
 async function fetchJson<T>(url: string): Promise<T> {
@@ -159,11 +151,12 @@ function pickImage(raw: any): PostImage | null {
 
 function normalizePost(raw: any): Post {
   const cat = raw?._embedded?.["wp:term"]?.[0]?.[0];
+  // Some WordPress titles end with the site name ("… | Beyond Zasya"); cards never show it.
+  const title = decodeEntities(String(raw.title?.rendered ?? "")).trim().replace(/\s*\|\s*Beyond\s*Zasya\s*$/i, "");
   return {
     id: raw.id,
-    // Some WordPress titles end with the site name ("… | Beyond Zasya"); cards never show it.
-    title: decodeEntities(String(raw.title?.rendered ?? "")).trim().replace(/\s*\|\s*Beyond\s*Zasya\s*$/i, ""),
-    excerpt: cleanExcerpt(String(raw.excerpt?.rendered ?? "")),
+    title,
+    excerpt: cleanExcerpt(String(raw.excerpt?.rendered ?? ""), title),
     link: raw.link,
     date: raw.date,
     category: cat ? { name: decodeEntities(String(cat.name)), slug: String(cat.slug) } : null,
@@ -309,38 +302,47 @@ export async function getPageBySlug(slug: string): Promise<FullPost | null> {
 }
 
 /**
- * The post's SEO meta description (Rank Math), used as the article dek. The REST API does not include it, so
- * this asks Rank Math's headless endpoint first, then reads the `<meta name="description">` of the WordPress
- * page itself. Null when neither answers (callers fall back to the excerpt).
+ * The `<title>` and meta description WordPress (Rank Math) renders for a path, read from the page's `<head>` on the
+ * WordPress host (the REST API doesn't carry them and Rank Math's headless endpoint is off). `path` is a local path
+ * such as "/gods/golok-dham-kaisa-hai/". Null when WordPress doesn't answer 200; callers fall back to their own values.
  */
-export async function getSeoDescription(link: string): Promise<string | null> {
+export async function getLiveHead(path: string): Promise<{ title: string | null; description: string | null } | null> {
   "use cache";
   cacheLife({ stale: 3600, revalidate: 21600, expire: 604800 });
-  cacheTag("wordpress-posts");
-  const pick = (html: string) => {
-    const tag = html.match(/<meta\s+name=["']description["'][^>]*>/i)?.[0];
-    const content = tag?.match(/content=["']([^"']*)["']/i)?.[1];
-    return content ? decodeEntities(content).trim() || null : null;
-  };
+  cacheTag("wordpress-head");
+  const url = new URL(path.endsWith("/") ? path : `${path}/`, new URL(apiBase()).origin);
   try {
-    const res = await fetch(`${wpJsonRoot()}/rankmath/v1/getHead?url=${encodeURIComponent(link)}`, { signal: AbortSignal.timeout(8000) });
-    if (res.ok) {
-      const data = (await res.json()) as { head?: string };
-      const found = data.head ? pick(data.head) : null;
-      if (found) return found;
-    }
-  } catch {
-    /* endpoint off or unreachable: try the page */
-  }
-  try {
-    const res = await fetch(link, { signal: AbortSignal.timeout(8000) });
+    const res = await fetch(url, { signal: AbortSignal.timeout(8000), headers: { accept: "text/html" } });
     if (!res.ok) return null;
-    // the description sits in <head>; no need to keep the whole page
     const html = await res.text();
-    return pick(html.slice(0, html.indexOf("</head>") > 0 ? html.indexOf("</head>") : 200000));
+    const end = html.search(/<\/head>/i);
+    const head = end > 0 ? html.slice(0, end) : html.slice(0, 200000);
+    const title = head.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1];
+    const tag = head.match(/<meta\s+name=["']description["'][^>]*>/i)?.[0];
+    const content = tag?.match(/content=["']([^"']*)["']/i)?.[1];
+    return {
+      title: title ? decodeEntities(title).replace(/\s+/g, " ").trim() || null : null,
+      description: content ? decodeEntities(content).trim() || null : null,
+    };
   } catch {
     return null;
   }
+}
+
+/** Live title for a path, or `fallback` when WordPress has none. For generateMetadata. */
+export async function liveTitle(path: string, fallback: string): Promise<string> {
+  return (await getLiveHead(path))?.title ?? fallback;
+}
+
+/** The post's SEO meta description (Rank Math), used as the article dek. Null when WordPress has none. */
+export async function getSeoDescription(link: string): Promise<string | null> {
+  let path = link;
+  try {
+    path = new URL(link).pathname;
+  } catch {
+    /* already a path */
+  }
+  return (await getLiveHead(path))?.description ?? null;
 }
 
 /** Links of the most recent posts and vrat kathas, for generateStaticParams. */
@@ -373,15 +375,6 @@ export async function getPostsBySlugs(slugs: string[]): Promise<Post[]> {
   const data = await fetchJson<unknown[]>(url);
   const posts = data.map((raw) => ({ slug: String((raw as { slug?: string }).slug ?? ""), post: normalizePost(raw) }));
   return slugs.flatMap((slug) => posts.filter((p) => p.slug === slug).map((p) => p.post));
-}
-
-/** Latest items of the `vrat-katha` custom post type. */
-export async function getVratKatha(perPage: number): Promise<Post[]> {
-  "use cache";
-  cacheLife({ stale: 300, revalidate: 900, expire: 86400 });
-  cacheTag("wordpress-vrat-katha");
-  const data = await fetchJson<unknown[]>(`${apiBase()}/vrat-katha?_embed&per_page=${perPage}`);
-  return data.map(normalizePost);
 }
 
 /** One page of `vrat-katha` items in a vrat category, plus the total page count. */
@@ -504,4 +497,24 @@ export async function getAuthors(): Promise<WpAuthor[]> {
   return data
     .filter((u) => u.slug !== "admin" && u.name.trim())
     .map((u) => ({ id: u.id, name: decodeEntities(u.name).trim(), slug: u.slug }));
+}
+
+/**
+ * Site search (WordPress `search=`, ranked by relevance) across articles and vrat kathas.
+ * Returns up to `limit` results — articles first, then kathas — plus the combined total.
+ */
+export async function searchContent(query: string, limit: number): Promise<{ posts: Post[]; total: number }> {
+  "use cache";
+  cacheLife({ stale: 300, revalidate: 900, expire: 86400 });
+  cacheTag("wordpress-posts", "wordpress-vrat-katha");
+  const q = encodeURIComponent(query);
+  const perPage = Math.min(100, limit);
+  const [posts, vrat] = await Promise.all([
+    fetchJsonWithPages<unknown[]>(`${apiBase()}/posts?_embed=wp:featuredmedia,wp:term&search=${q}&per_page=${perPage}&${LIST_FIELDS}`),
+    fetchJsonWithPages<unknown[]>(`${apiBase()}/vrat-katha?_embed=wp:featuredmedia&search=${q}&per_page=${perPage}&${LIST_FIELDS}`),
+  ]);
+  return {
+    posts: [...posts.data, ...vrat.data].slice(0, limit).map(normalizePost),
+    total: posts.total + vrat.total,
+  };
 }

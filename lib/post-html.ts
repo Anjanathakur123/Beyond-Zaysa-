@@ -10,6 +10,7 @@ import { stripTags } from "./wordpress";
 export function enhancePostHtml(html: string, cover: string | null): string {
   let out = html;
   if (cover) out = dropCoverCopy(out, cover);
+  out = dropEmptyBlocks(out);
   out = out.replace(/(<img\b[^>]*?)\sstyle="[^"]*"/g, "$1");
   out = quickFacts(out);
   out = faq(out);
@@ -60,29 +61,62 @@ export function hindiHeadings(html: string): string {
 
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
-/** "…/2026/07/jawala-ji-temple-1024x576.webp" -> "jawala-ji-temple" */
-function imageKey(src: string): string {
+/**
+ * "…/2026/07/jawala-ji-mandir.2-1024x559.webp" -> "jawala-ji-mandir": drops the size suffix and the
+ * duplicate-upload suffixes WordPress / editors add (".2", "-2", "-e1700000000000", "-scaled").
+ */
+export function imageKey(src: string): string {
   const file = src.split("?")[0].split("/").pop() ?? "";
   return file
     .replace(/\.[a-z0-9]+$/i, "")
+    .toLowerCase()
     .replace(/-\d+x\d+$/, "")
     .replace(/-scaled$/, "")
-    .toLowerCase();
+    .replace(/-e\d{10,}$/, "")
+    .replace(/(?:\.|-)\d{1,2}$/, "");
 }
 
-function dropCoverCopy(html: string, cover: string): string {
+/** The first body image that is the cover (same file, any size / duplicate suffix) is removed, figure or bare <img>. */
+export function dropCoverCopy(html: string, cover: string): string {
   const key = imageKey(cover);
   if (!key) return html;
+  const same = (tag: string) => {
+    const src = tag.match(/<img\b[^>]*\ssrc="([^"]+)"/)?.[1];
+    return !!src && imageKey(src) === key;
+  };
   let done = false;
-  return html.replace(/<figure\b[^>]*>[\s\S]*?<\/figure>/g, (fig) => {
-    if (done) return fig;
-    const src = fig.match(/<img\b[^>]*\ssrc="([^"]+)"/)?.[1];
-    if (src && imageKey(src) === key) {
+  // figures first (image + caption), then a bare image, with the <p> / <a> that held only it
+  let out = html.replace(/<figure\b[^>]*>[\s\S]*?<\/figure>/g, (fig) => {
+    if (done || !same(fig)) return fig;
+    done = true;
+    return "";
+  });
+  if (done) return out;
+  out = out.replace(
+    /<p\b[^>]*>\s*(?:<a\b[^>]*>\s*)?<img\b[^>]*>\s*(?:<\/a>\s*)?<\/p>|<a\b[^>]*>\s*<img\b[^>]*>\s*<\/a>|<img\b[^>]*>/g,
+    (m) => {
+      if (done || !same(m)) return m;
       done = true;
       return "";
-    }
-    return fig;
-  });
+    },
+  );
+  return out;
+}
+
+/**
+ * Blocks that render as empty boxes: figures with no image / video / iframe / table, embed wrappers with
+ * nothing in them, paragraphs holding only an editor's "[… Placeholder]" note, and empty paragraphs.
+ */
+export function dropEmptyBlocks(html: string): string {
+  return html
+    .replace(/<figure\b[^>]*>([\s\S]*?)<\/figure>/g, (m, inner: string) =>
+      /<(?:img|iframe|video|table|button|blockquote)\b|youtu/i.test(inner) ? m : "",
+    )
+    .replace(/<div class="wp-block-embed__wrapper">\s*<\/div>/g, "")
+    // Editor "Spacer" blocks: headings, images and paragraphs already carry their own spacing, so these double it.
+    .replace(/<div\b[^>]*class="[^"]*\bwp-block-spacer\b[^"]*"[^>]*>\s*<\/div>/g, "")
+    .replace(/<p\b[^>]*>\s*(?:<(?:strong|em|b|i|span)\b[^>]*>\s*)*\[[^\]]*placeholder[^\]]*\][\s\S]*?<\/p>/gi, "")
+    .replace(/<p\b[^>]*>(?:\s|&nbsp;|&#160;|<br\s*\/?>)*<\/p>/g, "");
 }
 
 const FACTS_TITLE = /quick facts|key facts|at a glance|मुख्य तथ्य|एक नज़र में|संक्षिप्त जानकारी/i;

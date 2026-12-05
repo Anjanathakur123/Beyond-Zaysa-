@@ -85,7 +85,7 @@ export function VideoBrowser({ videos, page, perPage }: { videos: Video[]; page:
             ))}
           </ul>
         )}
-        {!q && <PagePills basePath="/videos" current={page} total={totalPages} />}
+        {!q && <PagePills basePath="/videos/" current={page} total={totalPages} />}
       </Container>
     </>
   );

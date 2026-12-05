@@ -40,3 +40,6 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# URL check report (npm run check:urls)
+url-check-diff.txt

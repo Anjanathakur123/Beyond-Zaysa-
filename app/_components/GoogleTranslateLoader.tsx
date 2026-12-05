@@ -2,7 +2,7 @@
 
 import Script from "next/script";
 import { useEffect } from "react";
-import { readLang, useLang } from "./language";
+import { readLang, useLang, writeLangCookie } from "./language";
 
 declare global {
   interface Window {
@@ -58,13 +58,7 @@ export function GoogleTranslateLoader() {
     const params = new URLSearchParams(location.search);
     const q = params.get("bz_lang");
     if (q === "en" || q === "hi") {
-      if (q === "en") document.cookie = "googtrans=/hi/en; path=/; SameSite=Lax";
-      else {
-        const past = "; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/";
-        document.cookie = `googtrans=${past}`;
-        document.cookie = `googtrans=; domain=${location.hostname}${past}`;
-        document.cookie = `googtrans=; domain=.${location.hostname}${past}`;
-      }
+      writeLangCookie(q);
       params.delete("bz_lang");
       const qs = params.toString();
       location.replace(location.pathname + (qs ? `?${qs}` : "") + location.hash);
@@ -80,6 +74,19 @@ export function GoogleTranslateLoader() {
       <Script id="bz-gt-init" strategy="afterInteractive">
         {`window.bzGoogleTranslateInit = function () {
   new google.translate.TranslateElement({ pageLanguage: 'hi', includedLanguages: 'en,hi', autoDisplay: false }, 'bz-gt-element');
+  // Pick English in the widget itself too, so a stale googtrans cookie cannot keep the page in Hindi.
+  var tries = 0;
+  (function pick() {
+    var combo = document.querySelector('#bz-gt-element select.goog-te-combo');
+    if (combo && combo.options.length > 1) {
+      if (combo.value !== 'en') {
+        combo.value = 'en';
+        combo.dispatchEvent(new Event('change'));
+      }
+    } else if (tries++ < 40) {
+      setTimeout(pick, 150);
+    }
+  })();
 };`}
       </Script>
       <Script
