@@ -17,7 +17,7 @@ export const metadata: Metadata = {
   title: "All Vrat Katha in Hindi | सभी हिंदू व्रत कथाएं, पूजा विधि और महत्व - Beyond Zasya",
   description:
     "Read all Hindu Vrat Katha in Hindi - Ekadashi, Somwar, Navratri, Karva Chauth, Satyanarayan & more. सभी व्रत कथाएं, उपवास विधि और धार्मिक महत्व एक जगह पढ़ें।",
-  alternates: { canonical: "/vrat-katha" },
+  alternates: { canonical: "/vrat-katha/" },
 };
 
 /** Live intro copy; links are the live site's own highlighted terms, rewritten to the local routes. */
@@ -73,7 +73,7 @@ async function VratCategories() {
           return (
             <li key={route.path} className="flex min-w-0 flex-col overflow-hidden rounded-2xl border border-hz-rule bg-white">
               <Link
-                href={`/${route.path}`}
+                href={`/${route.path}/`}
                 className="group flex items-baseline justify-between gap-3 px-5 pb-3 pt-5 active:scale-[0.98] motion-safe:transition-[scale] motion-safe:duration-150 motion-safe:ease-out-strong"
               >
                 <h3 className="m-0 font-hz-display text-2xl font-normal leading-[1.3] text-bz-brown group-hover:text-hz-link">{label.name}</h3>
@@ -93,7 +93,7 @@ async function VratCategories() {
                 </a>
               ))}
               <Link
-                href={`/${route.path}`}
+                href={`/${route.path}/`}
                 className="flex min-h-12 items-center border-t border-hz-rule px-5 text-[15px] font-bold text-hz-link hover:bg-hz-band motion-safe:transition-colors motion-safe:duration-150 motion-safe:ease-out-strong"
               >
                 सभी {label.short} कथाएँ

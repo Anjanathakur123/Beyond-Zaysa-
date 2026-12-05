@@ -1,8 +1,10 @@
+import { Suspense } from "react";
 import { connection } from "next/server";
 import Image from "next/image";
 import Link from "next/link";
 import { SUB_NAME } from "@/lib/category-names";
 import { formatDateHi } from "@/lib/format";
+import { tocLabel } from "@/lib/article";
 import { postBody, postCover } from "@/lib/post-body";
 import { dropTitleGloss, hindiOnlyTitle } from "@/lib/post-html";
 import {
@@ -22,7 +24,7 @@ import { CATEGORY_HI, PanchangCompact } from "./home/HomeSections";
 import { ListenBar } from "./ListenBar";
 import { VideoFacades } from "./VideoFacades";
 import { AuthorBox } from "./AuthorBox";
-import { PostTocMobile } from "./PostToc";
+import { ReadingLayout } from "./ReadingLayout";
 import { PrevNext, ShareRow, neighbours } from "./ArticleEnd";
 
 type Crumb = { label: string; href: string };
@@ -44,20 +46,14 @@ function crumbsFor(post: FullPost): Crumb[] {
   const crumbs: Crumb[] = [{ label: "होम", href: "/" }];
   if (!post.category) return crumbs;
   if (post.category.slug === NEWS.slug)
-    return [...crumbs, { label: "न्यूज़", href: "/news" }];
+    return [...crumbs, { label: "न्यूज़", href: "/news/" }];
   const route = routeBySlug(post.category.slug);
   if (!route) return crumbs;
   const parent = route.parent ? CATEGORY_ROUTES[route.parent] : undefined;
   if (parent)
-    crumbs.push({ label: hindiName(parent), href: `/${parent.path}` });
-  crumbs.push({ label: hindiName(route), href: `/${route.path}` });
+    crumbs.push({ label: hindiName(parent), href: `/${parent.path}/` });
+  crumbs.push({ label: hindiName(route), href: `/${route.path}/` });
   return crumbs;
-}
-
-/** Side-list label: "X (Location & Route)" -> "X", "Frequently Asked Questions (FAQs)" -> "FAQs". */
-function tocLabel(text: string): string {
-  if (/frequently asked questions|^faqs?\b/i.test(text)) return "FAQs";
-  return text.replace(/\s*\([^()]*\)\s*$/, "").trim() || text;
 }
 
 /** Rough Hindi/English reading time at ~200 words a minute. */
@@ -67,8 +63,8 @@ function readingMinutes(html: string): number {
 }
 
 /**
- * Single blog post: cream head (breadcrumb, title, dek, meta, listen bar), cover image, panchang, full-width
- * article body (collapsed "इस लेख में" panel on mobile only), share row, previous / next, author card and
+ * Single blog post: cream head (breadcrumb, title, dek, meta, listen bar), cover image, article body with a
+ * contents list and the panchang in a side column, share row, previous / next, author card and
  * more posts of the category.
  */
 export async function PostView({ post }: { post: FullPost }) {
@@ -77,10 +73,7 @@ export async function PostView({ post }: { post: FullPost }) {
   const cover = postCover(post);
   const { html, toc } = postBody(post);
   const h2s = toc.filter((t) => t.level === 2);
-  const tocItems = (h2s.length > 0 ? h2s : toc).map((t) => ({
-    ...t,
-    text: tocLabel(t.text),
-  }));
+  const tocItems = (h2s.length > 0 ? h2s : toc).map((t) => ({ id: t.id, title: tocLabel(t.text) }));
   const crumbs = crumbsFor(post);
   const title = hindiOnlyTitle(post.title);
 
@@ -88,7 +81,7 @@ export async function PostView({ post }: { post: FullPost }) {
     <main id="main" className="flex-1 bg-hz-page font-hz-text text-hz-ink">
       {/* head: cream band with the listen bar */}
       <section className="border-b border-hz-rule bg-hz-band">
-        <div className="mx-auto flex max-w-[1140px] flex-col gap-3.5 px-4 pb-6 pt-5 md:px-8 md:pb-9 md:pt-10">
+        <div className="mx-auto flex w-full max-w-[1332px] flex-col gap-3.5 px-4 pb-6 pt-5 md:pb-9 md:pt-10">
           <nav
             aria-label="ब्रेडक्रम्ब"
             className="flex flex-wrap gap-2 text-sm text-hz-caption"
@@ -117,7 +110,7 @@ export async function PostView({ post }: { post: FullPost }) {
             <div className="flex flex-wrap items-center gap-x-3.5 gap-y-2 text-[15px] text-hz-body">
               {post.author && (
                 <Link
-                  href={`/author/${post.author.slug}`}
+                  href={`/author/${post.author.slug}/`}
                   className="py-2.5 font-bold text-hz-ink underline underline-offset-2 hover:text-hz-link"
                 >
                   {post.author.name}
@@ -133,34 +126,43 @@ export async function PostView({ post }: { post: FullPost }) {
 
       {/* cover */}
       {cover && (
-        <div className="mx-auto max-w-[1140px] px-4 pt-6 md:px-8 md:pt-10">
-          <div className="relative aspect-video overflow-hidden rounded-xl bg-hz-band md:aspect-[21/9]">
+        <div className="mx-auto w-full max-w-[1332px] px-4 pt-6 md:pt-10">
+          <div className="relative aspect-video overflow-hidden rounded-xl bg-hz-band md:aspect-[16/5]">
             <Image
               src={cover}
               alt={post.image?.alt ?? ""}
               fill
               priority
-              sizes="(min-width:1140px) 1076px, 100vw"
+              sizes="(min-width:1332px) 1300px, 100vw"
               className="object-cover"
             />
           </div>
         </div>
       )}
 
-      {/* body: same width as the head and the cover */}
-      <section className="mx-auto max-w-[1140px] px-4 pb-10 pt-7 md:px-8 md:pb-[72px] md:pt-10">
-        <article className="flex min-w-0 flex-col gap-6">
-          <PanchangCompact headerLink />
-          <PostTocMobile items={tocItems} />
-          <div id="post-body">
-            <ArticleBody html={html} className="hz-prose" />
+      {/* body: contents list + reading column + panchang side column */}
+      <ReadingLayout
+        toc={tocItems}
+        aside={
+          <Suspense fallback={null}>
+            <PanchangCompact aside />
+          </Suspense>
+        }
+        end={
+          <div className="flex flex-col gap-6">
+            <VideoFacades />
+            <ShareRow label="यह लेख भेजें" url={post.link} title={title} />
+            <Suspense fallback={null}>
+              <PostNeighbours post={post} />
+            </Suspense>
+            {post.author && <AuthorBox author={post.author} />}
           </div>
-          <VideoFacades />
-          <ShareRow label="यह लेख भेजें" url={post.link} title={title} />
-          <PostNeighbours post={post} />
-          {post.author && <AuthorBox author={post.author} />}
-        </article>
-      </section>
+        }
+      >
+        <div id="post-body">
+          <ArticleBody html={html} className="hz-prose" />
+        </div>
+      </ReadingLayout>
 
       <RelatedPosts post={post} />
       <Newsletter />
@@ -207,9 +209,9 @@ async function RelatedPosts({ post }: { post: FullPost }) {
   if (found.failed) {
     // Request-time only: keeps a failed fetch out of the prerendered static shell.
     await connection();
-    return <MoreList heading={found.heading} allHref={`/${found.path}`} total={0} posts={[]} wide failed />;
+    return <MoreList heading={found.heading} allHref={`/${found.path}/`} total={0} posts={[]} wide failed />;
   }
   const { path, heading, page } = found;
   const posts = page.posts.filter((p) => p.id !== post.id).slice(0, 4);
-  return <MoreList heading={heading} allHref={`/${path}`} total={page.total} posts={posts} wide />;
+  return <MoreList heading={heading} allHref={`/${path}/`} total={page.total} posts={posts} wide />;
 }

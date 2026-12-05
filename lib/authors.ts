@@ -26,4 +26,4 @@ export function initials(name: string): string {
 }
 
 /** Same path as the WordPress author archive (/author/anil/), so existing links land here once this site is live. */
-export const authorPath = (slug: string) => `/author/${slug}`;
+export const authorPath = (slug: string) => `/author/${slug}/`;

@@ -26,8 +26,8 @@ export const EMPTY_COPY = {
 /** Where an empty state sends the reader. A pillar hub is built at the call site from the route. */
 export const HUB = {
   home: { href: "/", label: "होम पर लौटें" },
-  vratKatha: { href: "/vrat-katha", label: "सभी व्रत कथाएँ देखें" },
-  explore: { href: "/explore", label: "सभी लेख देखें" },
+  vratKatha: { href: "/vrat-katha/", label: "सभी व्रत कथाएँ देखें" },
+  explore: { href: "/explore/", label: "सभी लेख देखें" },
 } as const;
 
 export const NEWSLETTER_COPY = {

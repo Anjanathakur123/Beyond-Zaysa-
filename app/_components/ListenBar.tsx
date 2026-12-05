@@ -2,13 +2,15 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { chunkParagraphs } from "@/lib/speech-text";
-import { STATE_COPY } from "@/lib/state-copy";
 
 /** Hindi speech runs at roughly this many characters a second at 1x; used until the real duration is known. */
 const CHARS_PER_SEC = 13;
 const RATES = [1, 1.25, 1.5, 0.75] as const;
 /** Utterance size for the browser voice (long ones stall in Chrome). */
 const MAX_CHUNK = 220;
+
+const NO_SPEECH = "इस ब्राउज़र में सुनने की सुविधा नहीं है। लेख पढ़ सकते हैं।";
+const NO_VOICE = "इस डिवाइस पर हिंदी आवाज़ नहीं मिली। लेख पढ़ सकते हैं।";
 
 const fmt = (sec: number) => {
   const s = Math.max(0, Math.round(sec));
@@ -62,9 +64,7 @@ function loadVoices(): Promise<SpeechSynthesisVoice[]> {
 
 /**
  * "कथा सुनें" / "लेख सुनें" bar. Reads the element `targetId` with the browser's own Hindi voice.
- * Play/pause, progress, elapsed / estimated total time and a speed button. When the browser cannot speak Hindi
- * (no speech support or no Hindi voice) it shows a disabled "ऑडियो अभी उपलब्ध नहीं" bar instead. Callers render it
- * only when the article has text.
+ * Play/pause, progress, elapsed / estimated total time and a speed button.
  */
 export function ListenBar({
   targetId,
@@ -77,9 +77,18 @@ export function ListenBar({
 }) {
   const [playing, setPlaying] = useState(false);
   const [rateIdx, setRateIdx] = useState(0);
-  /** null while the voice list is still loading; false when this browser has no Hindi voice. */
-  const [available, setAvailable] = useState<boolean | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  // "checking" until the browser's voices are known; "none" shows the disabled bar with `unavailable` as the reason
+  const [support, setSupport] = useState<"checking" | "ok" | "none">("checking");
+  const [unavailable, setUnavailable] = useState("");
+  // once playback has started the bar stays on screen (fixed to the bottom on phones) until it ends
+  const [engaged, setEngaged] = useState(false);
+  const [inView, setInView] = useState(true);
+  const [barHeight, setBarHeight] = useState(0);
+  const slot = useRef<HTMLDivElement>(null);
+  const bar = useRef<HTMLDivElement>(null);
   const rate = RATES[rateIdx];
+  const docked = engaged && !inView;
 
   // progress, in seconds
   const [elapsed, setElapsed] = useState(0);
@@ -122,6 +131,7 @@ export function ListenBar({
         idx.current = 0;
         setElapsed(0);
         setPlaying(false);
+        setEngaged(false);
         return;
       }
       idx.current = i;
@@ -140,6 +150,7 @@ export function ListenBar({
       const end = (starts.current[i] + chunks.current[i].length) / CHARS_PER_SEC;
       tick.current = setInterval(() => setElapsed((e) => Math.min(end, e + r / 4)), 250);
       setPlaying(true);
+      setEngaged(true);
     },
     [stopSpeech],
   );
@@ -149,29 +160,22 @@ export function ListenBar({
 
   const startSpeech = useCallback(
     async (r: number) => {
-      if (!("speechSynthesis" in window)) return setAvailable(false);
+      if (!("speechSynthesis" in window)) {
+        setSupport("none");
+        setUnavailable(NO_SPEECH);
+        return;
+      }
       load();
       if (!voice.current) voice.current = pickHindiVoice(await loadVoices());
-      if (!voice.current) return setAvailable(false);
+      if (!voice.current) {
+        setSupport("none");
+        setUnavailable(NO_VOICE);
+        return;
+      }
       speakRef.current(idx.current, r);
     },
     [load],
   );
-
-  // Find out up front whether this browser can read Hindi, so the bar never offers a play that cannot work.
-  useEffect(() => {
-    let live = true;
-    const check = async () => {
-      const found = "speechSynthesis" in window ? pickHindiVoice(await loadVoices()) : null;
-      if (!live) return;
-      voice.current = found;
-      setAvailable(Boolean(found));
-    };
-    void check();
-    return () => {
-      live = false;
-    };
-  }, []);
 
   useEffect(() => {
     const t = setTimeout(load, 0); // text length -> time estimate before the first play
@@ -185,8 +189,59 @@ export function ListenBar({
     };
   }, [load]);
 
+  // Is there anything to play with? Decided once the voice list is known (it loads asynchronously).
+  useEffect(() => {
+    let live = true;
+    const check = async (): Promise<{ voice: SpeechSynthesisVoice | null; error: string }> => {
+      if (!("speechSynthesis" in window)) return { voice: null, error: NO_SPEECH };
+      const v = pickHindiVoice(await loadVoices());
+      return { voice: v, error: v ? "" : NO_VOICE };
+    };
+    void check().then((r) => {
+      if (!live) return;
+      if (r.voice) {
+        voice.current = r.voice;
+        setSupport("ok");
+      } else {
+        setSupport("none");
+        setUnavailable(r.error);
+      }
+    });
+    return () => {
+      live = false;
+    };
+  }, []);
+
+  // Is the bar's inline spot on screen? (Off screen + playing = fixed to the bottom on phones.)
+  useEffect(() => {
+    const el = slot.current;
+    if (!el) return;
+    const io = new IntersectionObserver(([e]) => setInView(e.isIntersecting));
+    io.observe(el);
+    return () => io.disconnect();
+  }, []);
+
+  // Keep the inline spot's height while the bar is fixed, and leave room under the page so it covers nothing.
+  useEffect(() => {
+    if (bar.current && !docked) setBarHeight(bar.current.offsetHeight);
+  }, [docked, support]);
+  useEffect(() => {
+    if (!docked) return;
+    const mq = window.matchMedia("(max-width: 767.98px)");
+    const apply = () => {
+      document.body.style.paddingBottom = mq.matches ? `calc(${barHeight + 32}px + env(safe-area-inset-bottom))` : "";
+    };
+    apply();
+    mq.addEventListener("change", apply);
+    return () => {
+      mq.removeEventListener("change", apply);
+      document.body.style.paddingBottom = "";
+    };
+  }, [docked, barHeight]);
+
   /* ---------- controls ---------- */
   const toggle = () => {
+    setNotice(null);
     if (playing) {
       stopSpeech();
       setElapsed((starts.current[idx.current] ?? 0) / CHARS_PER_SEC);
@@ -207,66 +262,89 @@ export function ListenBar({
   const shownElapsed = elapsed / rate;
   const pct = total ? Math.min(100, (elapsed / total) * 100) : 0;
 
-  if (available === false) {
+  if (support === "none") {
+    // No audio on this browser / device: a muted bar that says why, instead of a play button that fails.
     return (
-      <div className="mt-2 flex items-center gap-3.5 rounded-[32px] bg-bz-brown py-2.5 pl-2.5 pr-3.5 text-hz-page">
-        <span aria-hidden className="flex size-12 shrink-0 items-center justify-center rounded-full bg-[#7a5a3e]">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="#2B1A0E">
+      <div
+        className="mt-2 flex items-center gap-3.5 rounded-[32px] border border-hz-rule bg-hz-band py-2.5 pl-2.5 pr-4 text-hz-body"
+        data-state="unavailable"
+      >
+        <button
+          type="button"
+          aria-disabled="true"
+          aria-describedby={`${targetId}-listen-note`}
+          aria-label={`${label}: उपलब्ध नहीं`}
+          onClick={(e) => e.preventDefault()}
+          className="flex size-12 shrink-0 cursor-not-allowed items-center justify-center rounded-full bg-hz-rule"
+        >
+          <svg aria-hidden width="20" height="20" viewBox="0 0 24 24" fill="#8a7a6a">
             <path d="M8 5v14l11-7z" />
           </svg>
-        </span>
-        <span className="text-[15px] font-bold" role="status">
-          {STATE_COPY.audioUnavailable}
-        </span>
+        </button>
+        <div className="flex min-w-0 flex-col gap-0.5">
+          <span className="text-[15px] font-bold text-hz-caption">सुनने की सुविधा उपलब्ध नहीं</span>
+          <span id={`${targetId}-listen-note`} role="status" className="text-sm leading-snug text-hz-body">
+            {unavailable}
+          </span>
+        </div>
       </div>
     );
   }
 
   return (
-    <div className="mt-2 flex items-center gap-3.5 rounded-[32px] bg-bz-brown py-2.5 pl-2.5 pr-3.5 text-hz-page">
-      <button
-        type="button"
-        onClick={toggle}
-        aria-label={playing ? "रोकें" : label}
-        aria-pressed={playing}
-        className="flex size-12 shrink-0 items-center justify-center rounded-full bg-bz-saffron active:scale-[0.97] motion-safe:transition-transform motion-safe:duration-150 motion-safe:ease-out-strong"
+    <div ref={slot} className="mt-2" style={docked && barHeight ? { minHeight: barHeight } : undefined}>
+      <div
+        ref={bar}
+        className={`flex items-center gap-3.5 rounded-[32px] bg-bz-brown py-2.5 pl-2.5 pr-3.5 text-hz-page ${
+          docked
+            ? "max-md:fixed max-md:inset-x-4 max-md:bottom-[calc(16px+env(safe-area-inset-bottom))] max-md:z-40 max-md:shadow-[0_10px_28px_-6px_rgba(43,26,14,0.55)] motion-safe:max-md:animate-[hz-dock-in_220ms_var(--ease-out-strong)]"
+            : ""
+        }`}
       >
-        {playing ? (
-          <svg aria-hidden width="20" height="20" viewBox="0 0 24 24" fill="#2B1A0E">
-            <path d="M7 5h4v14H7zM13 5h4v14h-4z" />
-          </svg>
-        ) : (
-          <svg aria-hidden width="20" height="20" viewBox="0 0 24 24" fill="#2B1A0E">
-            <path d="M8 5v14l11-7z" />
-          </svg>
-        )}
-      </button>
-      <div className="flex min-w-0 flex-auto flex-col gap-1.5">
-        <span className="text-[15px] font-bold" role="status">
-          {label}
-        </span>
-        <div
-          role="progressbar"
-          aria-label="ऑडियो प्रगति"
-          aria-valuemin={0}
-          aria-valuemax={100}
-          aria-valuenow={Math.round(pct)}
-          className="h-1 overflow-hidden rounded-xl bg-[#7a5a3e]"
+        <button
+          type="button"
+          onClick={toggle}
+          aria-label={playing ? "रोकें" : label}
+          aria-pressed={playing}
+          className="flex size-12 shrink-0 items-center justify-center rounded-full bg-bz-saffron active:scale-[0.97] motion-safe:transition-transform motion-safe:duration-150 motion-safe:ease-out-strong"
         >
-          <div className="h-1 rounded-xl bg-bz-saffron" style={{ width: `${pct}%` }} />
+          {playing ? (
+            <svg aria-hidden width="20" height="20" viewBox="0 0 24 24" fill="#2B1A0E">
+              <path d="M7 5h4v14H7zM13 5h4v14h-4z" />
+            </svg>
+          ) : (
+            <svg aria-hidden width="20" height="20" viewBox="0 0 24 24" fill="#2B1A0E">
+              <path d="M8 5v14l11-7z" />
+            </svg>
+          )}
+        </button>
+        <div className="flex min-w-0 flex-auto flex-col gap-1.5">
+          <span className="truncate text-[15px] font-bold" role="status">
+            {notice ?? label}
+          </span>
+          <div
+            role="progressbar"
+            aria-label="ऑडियो प्रगति"
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-valuenow={Math.round(pct)}
+            className="h-1 overflow-hidden rounded-xl bg-[#7a5a3e]"
+          >
+            <div className="h-1 rounded-xl bg-bz-saffron" style={{ width: `${pct}%` }} />
+          </div>
         </div>
+        <span className="shrink-0 text-sm tabular-nums text-hz-cream-text">
+          {fmt(shownElapsed)} / {total ? fmt(shownTotal) : "–:––"}
+        </span>
+        <button
+          type="button"
+          onClick={cycleRate}
+          aria-label={`गति बदलें (अभी ${rate}x)`}
+          className="h-11 min-w-11 shrink-0 rounded-[22px] border border-[#a98b6b] bg-transparent px-2.5 text-sm font-bold text-hz-page active:scale-[0.97] motion-safe:transition-transform motion-safe:duration-150"
+        >
+          {rate}x
+        </button>
       </div>
-      <span className="shrink-0 text-sm tabular-nums text-hz-cream-text">
-        {fmt(shownElapsed)} / {total ? fmt(shownTotal) : "–:––"}
-      </span>
-      <button
-        type="button"
-        onClick={cycleRate}
-        aria-label={`गति बदलें (अभी ${rate}x)`}
-        className="h-11 min-w-11 shrink-0 rounded-[22px] border border-[#a98b6b] bg-transparent px-2.5 text-sm font-bold text-hz-page active:scale-[0.97] motion-safe:transition-transform motion-safe:duration-150"
-      >
-        {rate}x
-      </button>
     </div>
   );
 }

@@ -10,7 +10,7 @@ export type EkadashiItem = { id: number; slug: string; title: string; link: stri
 
 /** Hover lift for the katha rows (hover is gated to real pointers by Tailwind v4), press feedback on all. */
 const row =
-  "group flex min-h-[52px] items-center justify-between gap-3 rounded-lg px-3 py-2 no-underline motion-safe:transition-[background-color,scale] motion-safe:duration-150 motion-safe:ease-out-strong hover:bg-hz-band active:scale-[0.98]";
+  "group flex min-h-[52px] items-center justify-between gap-2 rounded-lg px-2 py-2 no-underline md:gap-3 md:px-3 motion-safe:transition-[background-color,scale] motion-safe:duration-150 motion-safe:ease-out-strong hover:bg-hz-band active:scale-[0.98]";
 
 function Arrow() {
   return (
@@ -22,7 +22,7 @@ function Arrow() {
       fill="none"
       stroke="currentColor"
       strokeWidth="2"
-      className="shrink-0 text-hz-caption motion-safe:transition-transform motion-safe:duration-150 group-hover:translate-x-0.5 group-hover:text-hz-link"
+      className="hidden shrink-0 text-hz-caption sm:block motion-safe:transition-transform motion-safe:duration-150 group-hover:translate-x-0.5 group-hover:text-hz-link"
     >
       <path d="M9 6l6 6-6 6" />
     </svg>
@@ -57,12 +57,12 @@ export function EkadashiCalendar({ heading, items }: { heading: string; items: E
         <p className="text-[15px] text-hz-body">हिन्दू पंचांग के क्रम में, मार्गशीर्ष से कार्तिक तक। किसी भी एकादशी की कथा पढ़ें या सुनें।</p>
       </div>
 
-      <ol className="grid grid-cols-[repeat(auto-fill,minmax(min(300px,100%),1fr))] gap-3">
+      <ol className="grid grid-cols-2 gap-2.5 md:grid-cols-[repeat(auto-fill,minmax(300px,1fr))] md:gap-3">
         {months.map(({ month, days }, i) => (
-          <li key={month} className="flex flex-col rounded-xl border border-hz-rule bg-white p-2 pt-3">
-            <div className="flex items-baseline justify-between px-3 pb-1">
-              <h3 className="text-[17px] font-bold text-bz-brown">{month}</h3>
-              <span className="text-xs tabular-nums text-hz-caption">माह {i + 1}</span>
+          <li key={month} className="flex min-w-0 flex-col rounded-xl border border-hz-rule bg-white p-1.5 pt-3 md:p-2">
+            <div className="flex items-baseline justify-between gap-2 px-2 pb-1 md:px-3">
+              <h3 className="text-base font-bold text-bz-brown md:text-[17px]">{month}</h3>
+              <span className="text-[13px] tabular-nums text-hz-caption">माह {i + 1}</span>
             </div>
             {(["कृष्ण", "शुक्ल"] as const).map((paksha) => {
               const item = days[paksha];
@@ -70,8 +70,8 @@ export function EkadashiCalendar({ heading, items }: { heading: string; items: E
               return (
                 <a key={paksha} href={toSitePath(item.link)} className={row}>
                   <span className="flex min-w-0 flex-col">
-                    <span className="text-xs font-medium text-bz-saffron">{paksha} पक्ष</span>
-                    <span className="text-[17px] font-semibold text-hz-ink group-hover:text-hz-link">
+                    <span className="text-[13px] font-medium text-bz-saffron">{paksha} पक्ष</span>
+                    <span className="text-[15px] font-semibold leading-snug text-hz-ink group-hover:text-hz-link md:text-[17px]">
                       {hindiOnlyTitle(item.title)}
                     </span>
                   </span>

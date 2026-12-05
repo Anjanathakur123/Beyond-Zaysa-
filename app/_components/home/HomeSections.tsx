@@ -409,11 +409,11 @@ export async function PanchangBand({ showAllLink = true }: { showAllLink?: boole
 /* ------------------------------------------------------------------ */
 
 const CATEGORY_TILES: { name: string; href: string; categoryId?: number; image?: string }[] = [
-  { name: "मंदिर", href: "/hindu-mythology/temples", categoryId: 12 },
-  { name: "कहानियाँ", href: "/hindu-mythology/stories", categoryId: 9 },
-  { name: "त्योहार", href: "/culture/festivals", categoryId: 13 },
-  { name: "पवित्र स्थल", href: "/heritage/sacred-sites", categoryId: 16 },
-  { name: "देवी-देवता", href: "/hindu-mythology/gods", categoryId: 10 },
+  { name: "मंदिर", href: "/hindu-mythology/temples/", categoryId: 12 },
+  { name: "कहानियाँ", href: "/hindu-mythology/stories/", categoryId: 9 },
+  { name: "त्योहार", href: "/culture/festivals/", categoryId: 13 },
+  { name: "पवित्र स्थल", href: "/heritage/sacred-sites/", categoryId: 16 },
+  { name: "देवी-देवता", href: "/hindu-mythology/gods/", categoryId: 10 },
   { name: "व्रत कथा", href: LINKS.vratKatha, image: "/images/heroes/vrat-katha.webp" },
 ];
 
@@ -551,9 +551,9 @@ const PILLARS = [
     href: LINKS.mythology,
     ids: CATEGORY_IDS.mythology,
     subs: [
-      { name: "मंदिर", desc: "हिमाचल और देश भर के मंदिरों का इतिहास और यात्रा गाइड", href: "/hindu-mythology/temples" },
-      { name: "कहानियाँ", desc: "कहानियाँ जो मंदिरों की उत्पत्ति और माइथोलॉजी बताती हैं", href: "/hindu-mythology/stories" },
-      { name: "हिंदू देवी-देवता", desc: "देवता, उनके रूप और उनसे जुड़ी मान्यताएँ", href: "/hindu-mythology/gods" },
+      { name: "मंदिर", desc: "हिमाचल और देश भर के मंदिरों का इतिहास और यात्रा गाइड", href: "/hindu-mythology/temples/" },
+      { name: "कहानियाँ", desc: "कहानियाँ जो मंदिरों की उत्पत्ति और माइथोलॉजी बताती हैं", href: "/hindu-mythology/stories/" },
+      { name: "हिंदू देवी-देवता", desc: "देवता, उनके रूप और उनसे जुड़ी मान्यताएँ", href: "/hindu-mythology/gods/" },
     ],
   },
   {
@@ -561,9 +561,9 @@ const PILLARS = [
     href: LINKS.heritage,
     ids: CATEGORY_IDS.heritage,
     subs: [
-      { name: "पवित्र स्थल", desc: "तीर्थ, पर्वत और वे स्थान जिन्हें पवित्र माना जाता है", href: "/heritage/sacred-sites" },
-      { name: "लेजेंड्स", desc: "पौराणिक महानायक और आध्यात्मिक विभूतियाँ", href: "/heritage/legends" },
-      { name: "पुस्तकें", desc: "हिंदू पौराणिक कथाओं और सनातन धर्म के ग्रंथ", href: "/heritage/books" },
+      { name: "पवित्र स्थल", desc: "तीर्थ, पर्वत और वे स्थान जिन्हें पवित्र माना जाता है", href: "/heritage/sacred-sites/" },
+      { name: "लेजेंड्स", desc: "पौराणिक महानायक और आध्यात्मिक विभूतियाँ", href: "/heritage/legends/" },
+      { name: "पुस्तकें", desc: "हिंदू पौराणिक कथाओं और सनातन धर्म के ग्रंथ", href: "/heritage/books/" },
     ],
   },
   {
@@ -571,9 +571,9 @@ const PILLARS = [
     href: LINKS.culture,
     ids: CATEGORY_IDS.culture,
     subs: [
-      { name: "त्योहार", desc: "त्योहार, उनकी परंपराएँ और उनके पीछे की कथा", href: "/culture/festivals" },
-      { name: "प्रतीक", desc: "प्रतीक, उनका आध्यात्मिक रहस्य और शक्ति", href: "/culture/symbols" },
-      { name: "रीति-रिवाज", desc: "जन्म से मृत्यु तक के रीति-रिवाज", href: "/culture/rituals" },
+      { name: "त्योहार", desc: "त्योहार, उनकी परंपराएँ और उनके पीछे की कथा", href: "/culture/festivals/" },
+      { name: "प्रतीक", desc: "प्रतीक, उनका आध्यात्मिक रहस्य और शक्ति", href: "/culture/symbols/" },
+      { name: "रीति-रिवाज", desc: "जन्म से मृत्यु तक के रीति-रिवाज", href: "/culture/rituals/" },
     ],
   },
 ] as const;

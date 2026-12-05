@@ -9,11 +9,11 @@ import { safe, safeResult } from "@/lib/safe";
 import { EMPTY_COPY, HUB } from "@/lib/state-copy";
 import { Newsletter } from "./Newsletter";
 import { PagePills } from "./Pagination";
+import { PER_PAGE } from "@/lib/pagination";
 import { Container } from "./SectionHeading";
 import { PanchangCompact } from "./home/HomeSections";
 import { StateEmpty, StateError } from "./StateViews";
 
-const PER_PAGE = 10;
 
 function LeadStory({ post }: { post: Post }) {
   return (
@@ -90,7 +90,7 @@ async function NewsList({ searchParams }: { searchParams: Promise<Record<string,
   const sp = await searchParams;
   const raw = Array.isArray(sp.page) ? sp.page[0] : sp.page;
   const page = Math.max(1, Math.min(500, Number.parseInt(raw ?? "1", 10) || 1));
-  const res = await safeResult(getPostsPage([CATEGORY_IDS.news], page, PER_PAGE));
+  const res = await safeResult(getPostsPage([CATEGORY_IDS.news], page, PER_PAGE.news));
   if (!res.ok) return <StateError />;
   const result = res.data;
   if (result.posts.length === 0) {
@@ -104,7 +104,7 @@ async function NewsList({ searchParams }: { searchParams: Promise<Record<string,
       {lead && <LeadStory post={lead} />}
       <NewsRows posts={rest} />
       <div className="mt-5">
-        <PagePills basePath="/news" current={page} total={result.totalPages} />
+        <PagePills basePath="/news/" current={page} total={result.totalPages} />
       </div>
     </>
   );
