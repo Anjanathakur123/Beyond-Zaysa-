@@ -3,7 +3,7 @@
 import Script from "next/script";
 import { useEffect, useRef, useState } from "react";
 import { LINKS } from "./links";
-import { OPEN_SETTINGS, openCookieSettings, saveConsent, useConsent, useHydrated } from "./consent";
+import { OPEN_SETTINGS, openCookieSettings, saveConsent, useConsent } from "./consent";
 
 /** GA4 measurement id. Analytics is only loaded after the visitor allows it. */
 const GA_ID = process.env.NEXT_PUBLIC_GA_ID;
@@ -55,14 +55,16 @@ function Row({ title, text, children, htmlFor }: { title: string; text: string; 
  * panel, which the bar and the footer "Cookies Settings" link open. Google Analytics loads only once allowed.
  */
 export function CookieConsent() {
-  const hydrated = useHydrated();
   const consent = useConsent();
   const dialog = useRef<HTMLDialogElement>(null);
   const bar = useRef<HTMLDivElement>(null);
   const [analytics, setAnalytics] = useState(false);
   const [video, setVideo] = useState(false);
 
-  const showBar = hydrated && consent === null;
+  // Rendered in the server HTML too (consent is null there), so a first visit sees the bar at once. A returning
+  // visitor's stored choice hides it before first paint (CONSENT_EARLY_SCRIPT in app/layout.tsx), then this re-renders
+  // without it.
+  const showBar = consent === null;
   // The settings panel opens on the current choice (read from a ref so the listener is set up once).
   const consentRef = useRef(consent);
   useEffect(() => {
@@ -95,6 +97,7 @@ export function CookieConsent() {
       {showBar && (
         <div
           ref={bar}
+          data-cookie-bar
           role="region"
           aria-label="कुकी सूचना"
           tabIndex={-1}

@@ -78,6 +78,11 @@
 }
 
 /* Cookie bar entrance (bottom sheet rising into place). */
+/* Returning visitor with a stored cookie choice: hide the server-rendered bar before first paint (consent-storage.ts). */
+html.bz-consented [data-cookie-bar] {
+  display: none;
+}
+
 @keyframes bz-rise {
   from {
     transform: translateY(100%);
