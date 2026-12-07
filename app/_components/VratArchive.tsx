@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Suspense } from "react";
 import { connection } from "next/server";
 import { stripTags } from "@/lib/wordpress";
 import type { Post } from "@/lib/wordpress";
@@ -14,6 +15,7 @@ import { ScrollFade } from "./ScrollFade";
 import { Newsletter } from "./Newsletter";
 import { PanchangCompact } from "./home/HomeSections";
 import { StateEmpty, StateError } from "./StateViews";
+import { VratListSkeleton } from "./Skeletons";
 
 const display = "font-hz-display font-normal";
 
@@ -159,7 +161,9 @@ export function VratArchive({
 
       <Container className="flex flex-col gap-5 pb-8 pt-7 md:pb-12 md:pt-12">
           <PanchangCompact />
-          <VratList route={route} />
+          <Suspense fallback={<VratListSkeleton />}>
+            <VratList route={route} />
+          </Suspense>
           {/* SEO copy, kept in the page but below the list so the top shows a single line. */}
           <section aria-label={`${route.heading} के बारे में`} className="rounded-2xl border border-hz-rule bg-hz-band p-5 md:p-8">
             <p className="m-0 max-w-[820px] text-base leading-[1.75] text-hz-body" dangerouslySetInnerHTML={{ __html: route.desc }} />

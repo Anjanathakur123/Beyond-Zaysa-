@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Suspense } from "react";
 import { notFound } from "next/navigation";
 import { CATEGORY_COPY } from "@/lib/category-copy";
 import { CHILD_ORDER, SUB_NAME } from "@/lib/category-names";
@@ -15,6 +16,7 @@ import { PER_PAGE } from "@/lib/pagination";
 import { Container } from "./SectionHeading";
 import { Newsletter } from "./Newsletter";
 import { StateEmpty, StateError } from "./StateViews";
+import { CategoryListingSkeleton } from "./Skeletons";
 
 
 const tabBase = "flex min-h-11 shrink-0 items-center border-b-[3px] px-0.5 py-3 text-[17px] motion-safe:transition-colors motion-safe:duration-150 motion-safe:ease-out-strong";
@@ -122,7 +124,9 @@ export function CategoryListing({
         </Container>
       </section>
       <Container className="flex flex-col gap-7 pb-10 pt-4 md:pb-16 md:pt-8">
-        <Listing route={route} searchParams={searchParams} />
+        <Suspense fallback={<CategoryListingSkeleton />}>
+          <Listing route={route} searchParams={searchParams} />
+        </Suspense>
       </Container>
       <IntroCard intro={copy.intro} more={copy.more} />
       <Newsletter />

@@ -19,6 +19,7 @@ import { getPostsPage, getSeoDescription, stripTags } from "@/lib/wordpress";
 import type { FullPost } from "@/lib/wordpress";
 import { ArticleBody } from "./ArticleBody";
 import { MoreList } from "./MoreList";
+import { MoreListSkeleton } from "./Skeletons";
 import { Newsletter } from "./Newsletter";
 import { CATEGORY_HI, PanchangCompact } from "./home/HomeSections";
 import { ListenBar } from "./ListenBar";
@@ -164,7 +165,9 @@ export async function PostView({ post }: { post: FullPost }) {
         </div>
       </ReadingLayout>
 
-      <RelatedPosts post={post} />
+      <Suspense fallback={<MoreListSkeleton wide />}>
+        <RelatedPosts post={post} />
+      </Suspense>
       <Newsletter />
     </main>
   );

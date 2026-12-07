@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { Suspense } from "react";
 import { AUTHOR_DETAILS, authorPath, initials } from "@/lib/authors";
 import { safe, safeResult } from "@/lib/safe";
 import { EMPTY_COPY, HUB } from "@/lib/state-copy";
@@ -11,10 +12,12 @@ import { ArticleCard } from "../../_components/ArticleCard";
 import { MORE_BUTTON } from "../../_components/button-styles";
 import { Newsletter } from "../../_components/Newsletter";
 import { StateEmpty, StateError } from "../../_components/StateViews";
+import { ArticleGridSkeleton, Bone, SectionSkeleton } from "../../_components/Skeletons";
 
 /**
- * Which author (or a 404) is decided from the URL, so there's no URL-independent shell; blocking keeps unknown
- * slugs a real HTTP 404. Known authors are prerendered via generateStaticParams.
+ * Which author (or a 404) is decided from the URL, so there's no URL-independent shell; the author lookup and its
+ * notFound() run before any Suspense boundary, which keeps unknown slugs a real HTTP 404. Only the article list
+ * streams (behind a card-shaped skeleton). Known authors are prerendered via generateStaticParams.
  */
 export const instant = false;
 
@@ -101,6 +104,20 @@ function ArticlesHeading({ count }: { count?: number }) {
   );
 }
 
+function AuthorArticlesSkeleton() {
+  return (
+    <Container className={SECTION}>
+      <SectionSkeleton className="flex flex-col gap-7">
+        <div className="flex items-baseline justify-between gap-4 border-b-2 border-hz-rule pb-2.5">
+          <Bone className="h-8 w-20 md:h-9" />
+          <Bone className="h-4 w-14" />
+        </div>
+        <ArticleGridSkeleton count={PER_PAGE} grid={GRID} />
+      </SectionSkeleton>
+    </Container>
+  );
+}
+
 /** Cumulative "load more": ?page=N shows the first N × 9 articles. */
 async function AuthorArticles({ author, searchParams }: { author: WpAuthorProfile; searchParams: SearchParams }) {
   const sp = await searchParams;
@@ -149,7 +166,9 @@ export default async function AuthorPage({ params, searchParams }: { params: Par
   return (
     <main id="main" className="flex-1 bg-hz-page font-hz-text text-hz-ink">
       <AuthorHeader author={author} />
-      <AuthorArticles author={author} searchParams={searchParams} />
+      <Suspense fallback={<AuthorArticlesSkeleton />}>
+        <AuthorArticles author={author} searchParams={searchParams} />
+      </Suspense>
       <Newsletter />
     </main>
   );
