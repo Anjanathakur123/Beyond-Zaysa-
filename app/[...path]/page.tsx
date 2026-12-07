@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { CATEGORY_ARCHIVE_HUBS } from "@/lib/category-archives";
 import { CATEGORY_COPY } from "@/lib/category-copy";
 import {
   NEWS,
@@ -76,6 +77,11 @@ async function byPermalink(parts: string[]): Promise<Resolved | null> {
  */
 async function resolve(segments: string[]): Promise<Resolved | null> {
   const parts = segments.map(decode);
+  // A WordPress category archive this app has a page for (next.config.ts): that page's content at the /category/ URL.
+  if (parts[0] === "category") {
+    const hub = CATEGORY_ARCHIVE_HUBS[parts.join("/")];
+    return hub ? resolve(hub.split("/")) : null;
+  }
   if (parts.length === 1) {
     const [slug] = parts;
     if (RESERVED_ROOT.has(slug)) return null;
@@ -120,6 +126,7 @@ export async function generateStaticParams() {
     ...allCategoryRoutes().map((c) => ({ path: c.path.split("/") })),
     { path: [NEWS.path] },
     ...allVratRoutes().map((v) => ({ path: [v.path] })),
+    ...Object.keys(CATEGORY_ARCHIVE_HUBS).map((from) => ({ path: from.split("/") })),
   ];
   try {
     const links = await getRecentLinks(20);
