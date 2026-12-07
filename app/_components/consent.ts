@@ -1,6 +1,7 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
+import { CONSENTED_CLASS, CONSENT_KEY as KEY, CONSENT_MAX_AGE as MAX_AGE } from "./consent-storage";
 
 /**
  * Cookie consent (Cookie board): essential is always on; analytics (Google Analytics) and video (YouTube)
@@ -8,8 +9,6 @@ import { useSyncExternalStore } from "react";
  */
 export type Consent = { analytics: boolean; video: boolean; at: number };
 
-const KEY = "bz-consent";
-const MAX_AGE = 183 * 24 * 60 * 60 * 1000; // ~6 months
 const CHANGE = "bz:consent";
 /** Fired by the footer "Cookies Settings" link to open the settings panel. */
 export const OPEN_SETTINGS = "bz:cookie-settings";
@@ -54,19 +53,11 @@ export function useConsent(): Consent | null {
   return useSyncExternalStore(subscribe, read, () => null);
 }
 
-/** True once mounted in the browser (the bar must not flash in server HTML). */
-export function useHydrated(): boolean {
-  return useSyncExternalStore(
-    () => () => {},
-    () => true,
-    () => false,
-  );
-}
-
 export function saveConsent(choice: { analytics: boolean; video: boolean }) {
   memory = { ...choice, at: Date.now() };
   try {
     localStorage.setItem(KEY, JSON.stringify(memory));
+    document.documentElement.classList.add(CONSENTED_CLASS);
   } catch {
     /* storage blocked: the choice lasts for this page only (see `memory`) */
   }

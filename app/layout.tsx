@@ -7,6 +7,7 @@ import { Header } from "./_components/Header";
 import { Footer } from "./_components/Footer";
 import { GoogleTranslateLoader } from "./_components/GoogleTranslateLoader";
 import { CookieConsent } from "./_components/CookieConsent";
+import { CONSENT_EARLY_SCRIPT } from "./_components/consent-storage";
 
 const avenue = localFont({
   src: "./fonts/Avenue.ttf",
@@ -54,7 +55,12 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     <html
       lang="hi"
       className={`${avenue.variable} ${notoDeva.variable} ${tiro.variable} ${mukta.variable} antialiased`}
+      // CONSENT_EARLY_SCRIPT adds a class to <html> before hydration (returning visitors: cookie bar hidden).
+      suppressHydrationWarning
     >
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: CONSENT_EARLY_SCRIPT }} />
+      </head>
       {/* Extensions (e.g. ColorZilla's cz-shortcut-listen) add attributes to <body> before hydration. Only this element's own attributes are exempt. */}
       <body className="flex min-h-screen flex-col" suppressHydrationWarning>
         <UtilityBar />
