@@ -28,7 +28,7 @@ npm run dev                  # http://localhost:3000
 | `GA_PROPERTY_ID`, `GA_CLIENT_EMAIL`, `GA_PRIVATE_KEY` | "Most read" lists from Google Analytics (without them, a hand-picked list) |
 | `SMTP_*`, `CONTACT_TO_EMAIL`, `CONTACT_FROM_EMAIL` | Contact form email |
 | `BREVO_*` | Newsletter sign-up |
-| `NEXT_PUBLIC_GA_ID` | GA4 tracking, loaded only after cookie consent |
+| `GA_ID` | GA4 measurement id (`G-…`); analytics loads only after cookie consent |
 | `SMRITI_API_URL` | Panchang API base (defaults to `https://smriti-api.zasyasolutions.com/v1`) |
 
 ## Scripts
