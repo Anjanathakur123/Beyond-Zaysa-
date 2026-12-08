@@ -88,6 +88,12 @@ const nextConfig: NextConfig = {
   },
   experimental: {
     agentFeedback: true,
+    // A WordPress request can time out while pages are built; retry a failed page twice before failing the build.
+    staticGenerationRetryCount: 2,
+    // ~180 pages prerender and each reads WordPress, which answers slowly under load: fewer workers and fewer pages
+    // per worker keep the build from flooding it (cpus in config-shared.d.ts; staticGeneration* in the docs).
+    cpus: 2,
+    staticGenerationMaxConcurrency: 3,
   },
   cacheComponents: true,
   partialPrefetching: true,

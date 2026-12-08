@@ -15,7 +15,7 @@ import {
   getByPermalink,
   getPageBySlug,
   getPostBySlug,
-  getRecentLinks,
+  getAllLinks,
   getVratBySlug,
   liveTitle,
   stripTags,
@@ -73,6 +73,9 @@ async function byPermalink(parts: string[]): Promise<Resolved | null> {
  *  1 segment  -> pillar archive | news archive | vrat katha | WP page | custom permalink | null
  *  2 segments -> sub-category archive (checked first) | post whose permalink matches | custom permalink | null
  *  3 segments -> child vrat katha (/vrat-katha/<parent>/<child>, e.g. the Ekadashis) | null
+ *
+ * null means WordPress answered and nothing matched -> notFound(). A throw means WordPress couldn't be reached (or
+ * answered badly) and is left to app/error.tsx: never catch here, or an outage would turn into a 404.
  */
 async function resolve(segments: string[]): Promise<Resolved | null> {
   const parts = segments.map(decode);
@@ -115,20 +118,27 @@ async function resolve(segments: string[]): Promise<Resolved | null> {
   return null;
 }
 
+/** Every post, vrat katha and page link (paged through the REST API), plus the archives built from lib/routes. */
 export async function generateStaticParams() {
   const params = [
     ...allCategoryRoutes().map((c) => ({ path: c.path.split("/") })),
     { path: [NEWS.path] },
     ...allVratRoutes().map((v) => ({ path: [v.path] })),
   ];
+  const seen = new Set([...params.map((p) => p.path.join("/").toLowerCase()), ...RESERVED_ROOT, "search"]);
   try {
-    const links = await getRecentLinks(20);
-    for (const link of links) {
+    for (const { type, link } of await getAllLinks()) {
       const parts = localPath(link).split("/").filter(Boolean);
-      if (parts.length === 1 || parts.length === 2) params.push({ path: parts });
+      // Mirrors resolve(): pages only at /<slug>, posts and katha at 1-2 segments, child kathas at 3.
+      const ok =
+        type === "pages" ? parts.length === 1 : parts.length === 1 || parts.length === 2 || (parts.length === 3 && parts[0] === "vrat-katha");
+      const key = parts.join("/").toLowerCase();
+      if (!ok || seen.has(key)) continue;
+      seen.add(key);
+      params.push({ path: parts });
     }
   } catch (error) {
-    console.error("[beyond-zasya] generateStaticParams: recent posts unavailable:", error instanceof Error ? error.message : error);
+    console.error("[beyond-zasya] generateStaticParams: WordPress links unavailable:", error instanceof Error ? error.message : error);
   }
   return params;
 }

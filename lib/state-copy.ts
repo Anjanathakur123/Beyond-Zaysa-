@@ -30,6 +30,12 @@ export const HUB = {
   explore: { href: "/explore/", label: "सभी लेख देखें" },
 } as const;
 
+/** A whole page failed to render (app/error.tsx, app/global-error.tsx). */
+export const PAGE_ERROR_COPY = {
+  title: "यह पृष्ठ अभी खुल नहीं सका",
+  home: HUB.home,
+} as const;
+
 export const NEWSLETTER_COPY = {
   label: "ईमेल",
   placeholder: "अपना ईमेल लिखें",
