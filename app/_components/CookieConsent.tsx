@@ -6,7 +6,7 @@ import { LINKS } from "./links";
 import { OPEN_SETTINGS, openCookieSettings, saveConsent, useConsent } from "./consent";
 
 /** GA4 measurement id. Analytics is only loaded after the visitor allows it. */
-const GA_ID = process.env.NEXT_PUBLIC_GA_ID;
+const GA_ID = process.env.GA_ID;
 
 const btn =
   "inline-flex h-12 items-center justify-center rounded px-6 text-base font-bold active:scale-[0.97] motion-safe:transition-[scale,background-color,color] motion-safe:duration-150 motion-safe:ease-out-strong";

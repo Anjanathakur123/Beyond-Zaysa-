@@ -1,0 +1,17 @@
+URL check: http://localhost:3000 against https://beyondzasya.com
+Run 2026-12-07T12:14:48.469Z · 57.7s · 6 sitemaps
+
+Summary
+  URLs checked        211
+  exact matches       211/211
+  status differs      0
+  redirect differs    0
+  title differs       0
+  canonical differs   0
+  soft 404            no
+
+Unknown URL /url-check-missing-9bbb9229
+  live #1  404
+  live #2  404
+  new  #1  308 → 404
+  new  #2  308 → 404
