@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { chunkParagraphs } from "@/lib/speech-text";
+import { STATE_COPY } from "@/lib/state-copy";
 
 /** Hindi speech runs at roughly this many characters a second at 1x; used until the real duration is known. */
 const CHARS_PER_SEC = 13;
@@ -70,10 +71,13 @@ export function ListenBar({
   targetId,
   title,
   label = "कथा सुनें",
+  available = true,
 }: {
   targetId: string;
   title: string;
   label?: string;
+  /** false when the page has no text to read: shows the muted no-audio bar. */
+  available?: boolean;
 }) {
   const [playing, setPlaying] = useState(false);
   const [rateIdx, setRateIdx] = useState(0);
@@ -262,7 +266,7 @@ export function ListenBar({
   const shownElapsed = elapsed / rate;
   const pct = total ? Math.min(100, (elapsed / total) * 100) : 0;
 
-  if (support === "none") {
+  if (!available || support === "none") {
     // No audio on this browser / device: a muted bar that says why, instead of a play button that fails.
     return (
       <div
@@ -282,9 +286,9 @@ export function ListenBar({
           </svg>
         </button>
         <div className="flex min-w-0 flex-col gap-0.5">
-          <span className="text-[15px] font-bold text-hz-caption">सुनने की सुविधा उपलब्ध नहीं</span>
+          <span className="text-[15px] font-bold text-hz-caption">{STATE_COPY.audioUnavailable}</span>
           <span id={`${targetId}-listen-note`} role="status" className="text-sm leading-snug text-hz-body">
-            {unavailable}
+            {available ? unavailable : STATE_COPY.audioNoText}
           </span>
         </div>
       </div>

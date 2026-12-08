@@ -140,7 +140,7 @@ export async function VratView({ post }: { post: FullPost }) {
             </span>
             <span>{readingMinutes(html)} मिनट में पढ़ें</span>
           </div>
-          {stripTags(html) && <ListenBar targetId="katha-body" title={title} />}
+          <ListenBar targetId="katha-body" title={title} available={Boolean(stripTags(html).trim())} />
         </div>
       </section>
 

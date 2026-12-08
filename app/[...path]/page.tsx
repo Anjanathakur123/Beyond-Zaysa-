@@ -36,8 +36,9 @@ import { Newsletter } from "../_components/Newsletter";
 /**
  * Every catch-all path depends on `params`: even which page renders (article, archive, vrat, 404) is decided from
  * the URL, so there's no URL-independent shell to show. Blocking here also keeps unknown paths a real HTTP 404
- * (notFound() inside a streamed Suspense boundary would answer 200). Known paths are prerendered via
- * generateStaticParams.
+ * (notFound() inside a streamed Suspense boundary would answer 200), so resolve() and its notFound() stay here, above
+ * every boundary. Only the list inside an archive page (category, news, vrat category, "और लेख") streams, behind a
+ * list-shaped skeleton. Known paths are prerendered via generateStaticParams.
  */
 export const instant = false;
 

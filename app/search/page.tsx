@@ -2,12 +2,14 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import Link from "next/link";
 import { searchContent } from "@/lib/wordpress";
-import { safe } from "@/lib/safe";
+import { safeResult } from "@/lib/safe";
+import { EMPTY_COPY, HUB } from "@/lib/state-copy";
+import { StateEmpty, StateError } from "../_components/StateViews";
 import { Container } from "../_components/SectionHeading";
 import { ArticleCard } from "../_components/ArticleCard";
 import { MORE_BUTTON } from "../_components/button-styles";
 import { Newsletter } from "../_components/Newsletter";
-import { PageSkeleton } from "../_components/PageSkeleton";
+import { SearchPageSkeleton } from "../_components/PageSkeleton";
 
 export const metadata: Metadata = {
   title: "खोजें - BeyondZasya",
@@ -28,9 +30,10 @@ async function SearchPageContent({ searchParams }: { searchParams: SearchParams 
   const sp = await searchParams;
   const query = first(sp.q).trim().slice(0, 100);
   const page = Math.max(1, Math.min(MAX_PAGE, Number.parseInt(first(sp.page) || "1", 10) || 1));
-  const result = query ? await safe(searchContent(query, PER_PAGE * page), null) : null;
-  const posts = result?.posts ?? [];
-  const total = result?.total ?? 0;
+  const res = query ? await safeResult(searchContent(query, PER_PAGE * page)) : null;
+  const data = res?.ok ? res.data : undefined;
+  const posts = data?.posts ?? [];
+  const total = data?.total ?? 0;
   const hasMore = page < MAX_PAGE && posts.length < total;
 
   return (
@@ -67,16 +70,16 @@ async function SearchPageContent({ searchParams }: { searchParams: SearchParams 
               खोजें
             </button>
           </form>
-          {result && total > 0 && <p className="m-0 text-[15px] text-hz-caption">{total} नतीजे मिले</p>}
+          {res?.ok && total > 0 && <p className="m-0 text-[15px] text-hz-caption">{total} नतीजे मिले</p>}
         </Container>
       </section>
       <Container className="flex flex-col gap-8 pb-10 pt-7 md:pb-[72px] md:pt-12">
         {!query ? (
           <p className="py-10 text-center text-[17px] text-hz-body">मंदिर, व्रत कथा, त्योहार या देवी-देवता का नाम लिखकर खोजें।</p>
-        ) : !result ? (
-          <p className="py-10 text-center text-[17px] text-hz-body">अभी खोज नहीं हो सकी। कृपया थोड़ी देर बाद फिर कोशिश करें।</p>
+        ) : !res?.ok ? (
+          <StateError />
         ) : posts.length === 0 ? (
-          <p className="py-10 text-center text-[17px] text-hz-body">“{query}” के लिए कुछ नहीं मिला। कोई दूसरा शब्द आज़माएँ।</p>
+          <StateEmpty message={`“${query}” ${EMPTY_COPY.search}`} hub={HUB.explore} />
         ) : (
           <>
             <div className={GRID}>
@@ -103,10 +106,10 @@ async function SearchPageContent({ searchParams }: { searchParams: SearchParams 
   );
 }
 
-/** Reads searchParams, so the whole page sits behind one Suspense boundary showing the full-page skeleton. */
+/** Reads searchParams, so the whole page sits behind one Suspense boundary showing the search-shaped skeleton. */
 export default function SearchPage(props: { searchParams: SearchParams }) {
   return (
-    <Suspense fallback={<PageSkeleton />}>
+    <Suspense fallback={<SearchPageSkeleton />}>
       <SearchPageContent {...props} />
     </Suspense>
   );
