@@ -68,7 +68,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         {children}
         <Footer />
         <GoogleTranslateLoader />
-        <CookieConsent />
+        <CookieConsent gaId={process.env.GA_ID} />
       </body>
     </html>
   );
