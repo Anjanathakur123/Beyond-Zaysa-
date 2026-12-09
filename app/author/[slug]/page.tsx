@@ -5,8 +5,10 @@ import { Suspense } from "react";
 import { AUTHOR_DETAILS, authorPath, initials } from "@/lib/authors";
 import { safe, safeResult } from "@/lib/safe";
 import { EMPTY_COPY, HUB } from "@/lib/state-copy";
-import { getAuthorBySlug, getAuthorPostsPage, getAuthors, liveTitle } from "@/lib/wordpress";
+import { getAuthorBySlug, getAuthorPostsPage, getAuthors } from "@/lib/wordpress";
+import { seoMetadata, wpLink } from "@/lib/seo";
 import type { WpAuthorProfile } from "@/lib/wordpress";
+import { JsonLd } from "../../_components/JsonLd";
 import { Container } from "../../_components/SectionHeading";
 import { ArticleCard } from "../../_components/ArticleCard";
 import { MORE_BUTTON } from "../../_components/button-styles";
@@ -48,11 +50,10 @@ async function loadAuthor(params: Params): Promise<WpAuthorProfile | null> {
 export async function generateMetadata({ params }: { params: Params }): Promise<Metadata> {
   const author = await loadAuthor(params);
   if (!author) return {};
-  return {
-    title: { absolute: await liveTitle(authorPath(author.slug), `${author.name} - BeyondZasya`) },
+  return seoMetadata(authorPath(author.slug), {
+    title: { absolute: `${author.name} - BeyondZasya` },
     description: AUTHOR_DETAILS[author.slug]?.bio?.[0] || author.bio || `${author.name} के Beyond Zasya पर लिखे सभी लेख।`,
-    alternates: { canonical: authorPath(author.slug) },
-  };
+  });
 }
 
 function AuthorHeader({ author }: { author: WpAuthorProfile }) {
@@ -178,6 +179,7 @@ export default async function AuthorPage({ params, searchParams }: { params: Par
         <AuthorArticles author={author} searchParams={searchParams} />
       </Suspense>
       <Newsletter />
+      <JsonLd wpUrl={wpLink(authorPath(author.slug))} />
     </main>
   );
 }

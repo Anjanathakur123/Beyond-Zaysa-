@@ -14,8 +14,9 @@ import {
   routeBySlug,
 } from "@/lib/routes";
 import type { CategoryRoute } from "@/lib/routes";
+import { getSeoHead } from "@/lib/seo";
 import { safeResult } from "@/lib/safe";
-import { getPostsPage, getSeoDescription, stripTags } from "@/lib/wordpress";
+import { getPostsPage, stripTags } from "@/lib/wordpress";
 import type { FullPost } from "@/lib/wordpress";
 import { ArticleBody } from "./ArticleBody";
 import { MoreList } from "./MoreList";
@@ -69,7 +70,7 @@ function readingMinutes(html: string): number {
  * more posts of the category.
  */
 export async function PostView({ post }: { post: FullPost }) {
-  const seo = (await getSeoDescription(post.link)) ?? post.excerpt;
+  const seo = (await getSeoHead(post.link))?.description ?? post.excerpt;
   const dek = seo ? dropTitleGloss(seo, post.title) : seo;
   const cover = postCover(post);
   const { html, toc } = postBody(post);
