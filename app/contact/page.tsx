@@ -1,15 +1,18 @@
 import type { Metadata } from "next";
+import { seoMetadata, wpLink } from "@/lib/seo";
+import { JsonLd } from "../_components/JsonLd";
 import Link from "next/link";
 import { LINKS } from "../_components/links";
 import { Newsletter } from "../_components/Newsletter";
 import { ContactForm } from "./ContactForm";
 
-export const metadata: Metadata = {
-  title: "संपर्क करें - BeyondZasya",
-  description:
-    "Beyond Zasya से संपर्क करें: लेख में सुधार, मंदिर या कथा का सुझाव, या साथ काम करने की बात।",
-  alternates: { canonical: LINKS.contact },
-};
+export async function generateMetadata(): Promise<Metadata> {
+  return seoMetadata(LINKS.contact, {
+    title: "संपर्क करें - BeyondZasya",
+    description:
+      "Beyond Zasya से संपर्क करें: लेख में सुधार, मंदिर या कथा का सुझाव, या साथ काम करने की बात।",
+  });
+}
 
 const LABEL = "text-[13px] font-bold tracking-[0.06em] text-hz-link";
 const SOCIAL = [
@@ -76,6 +79,7 @@ export default function ContactPage() {
       </section>
 
       <Newsletter />
+      <JsonLd wpUrl={wpLink(LINKS.contact)} />
     </main>
   );
 }

@@ -1,6 +1,6 @@
 import { cacheLife, cacheTag } from "next/cache";
 import { cleanListenLead } from "./excerpt";
-import { TAGS, headTag, itemTag } from "./revalidate";
+import { TAGS, itemTag } from "./revalidate";
 
 /* ------------------------------------------------------------------ */
 /* Types                                                               */
@@ -65,7 +65,6 @@ export const CATEGORY_IDS = {
 const THIRTY_DAYS = 2592000;
 const LIST_LIFE = { stale: 300, revalidate: 900, expire: THIRTY_DAYS };
 const ITEM_LIFE = { stale: 60, revalidate: 3600, expire: THIRTY_DAYS };
-const HEAD_LIFE = { stale: 3600, revalidate: 21600, expire: THIRTY_DAYS };
 const USER_LIFE = { stale: 3600, revalidate: 86400, expire: THIRTY_DAYS };
 
 /* ------------------------------------------------------------------ */
@@ -78,6 +77,11 @@ function apiBase(): string {
     throw new Error("WORDPRESS_API_URL is not set (expected the wp/v2 REST base URL).");
   }
   return url.replace(/\/+$/, "");
+}
+
+/** WordPress origin, e.g. https://beyondzasya.com (where WP serves sitemaps, feeds and Rank Math). */
+export function wpOrigin(): string {
+  return new URL(apiBase()).origin;
 }
 
 /** wp-json root, e.g. https://beyondzasya.com/wp-json (the base minus the trailing /wp/v2). */
@@ -344,50 +348,6 @@ export async function getPageBySlug(slug: string): Promise<FullPost | null> {
   cacheLife(ITEM_LIFE);
   cacheTag("wordpress-pages", itemTag("pages", slug));
   return getBySlug("pages", slug);
-}
-
-/**
- * The `<title>` and meta description WordPress (Rank Math) renders for a path, read from the page's `<head>` on the
- * WordPress host (the REST API doesn't carry them and Rank Math's headless endpoint is off). `path` is a local path
- * such as "/gods/golok-dham-kaisa-hai/". Null when WordPress doesn't answer 200; callers fall back to their own values.
- */
-export async function getLiveHead(path: string): Promise<{ title: string | null; description: string | null } | null> {
-  "use cache";
-  cacheLife(HEAD_LIFE);
-  cacheTag("wordpress-head", headTag(path));
-  const url = new URL(path.endsWith("/") ? path : `${path}/`, new URL(apiBase()).origin);
-  try {
-    const res = await fetch(url, { signal: AbortSignal.timeout(8000), headers: { accept: "text/html" } });
-    if (!res.ok) return null;
-    const html = await res.text();
-    const end = html.search(/<\/head>/i);
-    const head = end > 0 ? html.slice(0, end) : html.slice(0, 200000);
-    const title = head.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1];
-    const tag = head.match(/<meta\s+name=["']description["'][^>]*>/i)?.[0];
-    const content = tag?.match(/content=["']([^"']*)["']/i)?.[1];
-    return {
-      title: title ? decodeEntities(title).replace(/\s+/g, " ").trim() || null : null,
-      description: content ? decodeEntities(content).trim() || null : null,
-    };
-  } catch {
-    return null;
-  }
-}
-
-/** Live title for a path, or `fallback` when WordPress has none. For generateMetadata. */
-export async function liveTitle(path: string, fallback: string): Promise<string> {
-  return (await getLiveHead(path))?.title ?? fallback;
-}
-
-/** The post's SEO meta description (Rank Math), used as the article dek. Null when WordPress has none. */
-export async function getSeoDescription(link: string): Promise<string | null> {
-  let path = link;
-  try {
-    path = new URL(link).pathname;
-  } catch {
-    /* already a path */
-  }
-  return (await getLiveHead(path))?.description ?? null;
 }
 
 /**

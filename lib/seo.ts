@@ -1,0 +1,185 @@
+import type { Metadata } from "next";
+import { cacheLife, cacheTag } from "next/cache";
+import { SITE_ORIGIN } from "./routes";
+import { decodeEntities, wpJsonRoot, wpOrigin } from "./wordpress";
+
+/** Parsed Rank Math head: Next metadata, raw JSON-LD strings and the meta description. */
+export type SeoHead = { metadata: Metadata; jsonLd: string[]; description: string | null };
+
+/** WordPress URL for a public path, with a trailing slash ("/" gives the origin and a slash). */
+export function wpLink(path: string): string {
+  const clean = path.replace(/^\/+/, "").replace(/\/+$/, "");
+  return clean ? `${wpOrigin()}/${clean}/` : `${wpOrigin()}/`;
+}
+
+/** Canonical URL on the public site (https://beyondzasya.com/a/b/); accepts a path or an absolute URL. */
+export function absoluteCanonical(pathOrUrl: string): string {
+  let path = pathOrUrl;
+  if (/^https?:\/\//i.test(pathOrUrl) || pathOrUrl.startsWith("//")) {
+    try {
+      path = new URL(pathOrUrl, SITE_ORIGIN).pathname;
+    } catch {
+      /* treat as a path */
+    }
+  }
+  path = `/${path.replace(/^\/+/, "")}`;
+  return `${SITE_ORIGIN}${path.endsWith("/") ? path : `${path}/`}`;
+}
+
+/** Replaces the WordPress origin with the public one (plain, protocol-relative and JSON-escaped forms). */
+export function toPublicUrls(text: string): string {
+  const wp = wpOrigin();
+  if (wp === SITE_ORIGIN) return text;
+  const host = new URL(wp).host;
+  const pub = new URL(SITE_ORIGIN).host;
+  const esc = host.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  return text.replace(new RegExp(`(https?:)?(\\\\?/\\\\?/)${esc}`, "gi"), (_m, proto: string | undefined, slashes: string) =>
+    `${proto ? "https:" : ""}${slashes}${pub}`,
+  );
+}
+
+type OgImage = { url: string; secureUrl?: string; width?: number; height?: number; alt?: string; type?: string };
+
+/** Parses the head HTML Rank Math returns into Next metadata, JSON-LD and the description. Pure. */
+export function parseRankMathHead(head: string): SeoHead | null {
+  const rawTitle = head.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1];
+  const title = rawTitle ? decodeEntities(rawTitle).trim() : "";
+  if (!title) return null;
+
+  const metadata: Metadata = { title: { absolute: title } };
+  let description: string | null = null;
+  const og: Record<string, unknown> = {};
+  const images: OgImage[] = [];
+  const tags: string[] = [];
+  const authors: string[] = [];
+  const twitter: Record<string, unknown> = {};
+  const other: Record<string, string> = {};
+  let sawOg = false;
+
+  for (const m of head.matchAll(/<(meta|link)\b([^>]*)>/gi)) {
+    const tag = m[1].toLowerCase();
+    const attrs: Record<string, string> = {};
+    for (const a of m[2].matchAll(/([\w:-]+)\s*=\s*(?:"([^"]*)"|'([^']*)')/g)) {
+      attrs[a[1].toLowerCase()] = decodeEntities(a[2] ?? a[3] ?? "");
+    }
+    if (tag === "link") {
+      if (attrs.rel?.toLowerCase() === "canonical" && attrs.href) metadata.alternates = { canonical: attrs.href };
+      continue;
+    }
+    const key = (attrs.name ?? attrs.property ?? "").toLowerCase();
+    const content = attrs.content;
+    if (!key || content === undefined) continue;
+    if (key === "description") {
+      description = content.trim() || null;
+      if (description) metadata.description = description;
+    } else if (key === "robots") {
+      metadata.robots = content;
+    } else if (key.startsWith("og:")) {
+      if (key === "og:updated_time") continue;
+      sawOg = true;
+      const last = images[images.length - 1];
+      switch (key) {
+        case "og:type": og.type = content; break;
+        case "og:title": og.title = content; break;
+        case "og:description": og.description = content; break;
+        case "og:url": og.url = content; break;
+        case "og:site_name": og.siteName = content; break;
+        case "og:locale": og.locale = content; break;
+        case "og:image": images.push({ url: content }); break;
+        case "og:image:secure_url": if (last) last.secureUrl = content; break;
+        case "og:image:width": if (last) last.width = Number(content) || undefined; break;
+        case "og:image:height": if (last) last.height = Number(content) || undefined; break;
+        case "og:image:alt": if (last) last.alt = content; break;
+        case "og:image:type": if (last) last.type = content; break;
+      }
+    } else if (key.startsWith("article:")) {
+      switch (key) {
+        case "article:published_time": og.publishedTime = content; break;
+        case "article:modified_time": og.modifiedTime = content; break;
+        case "article:section": og.section = content; break;
+        case "article:tag": tags.push(content); break;
+        case "article:author": authors.push(content); break;
+      }
+    } else if (key.startsWith("twitter:")) {
+      switch (key) {
+        case "twitter:card": twitter.card = content; break;
+        case "twitter:title": twitter.title = content; break;
+        case "twitter:description": twitter.description = content; break;
+        case "twitter:image": twitter.images = [content]; break;
+        case "twitter:site": twitter.site = content; break;
+        case "twitter:creator": twitter.creator = content; break;
+        default: if (/^twitter:(label|data)\d+$/.test(key)) other[key] = content;
+      }
+    }
+  }
+
+  if (sawOg) {
+    const isArticle = og.type === "article";
+    const openGraph: Record<string, unknown> = { ...og };
+    if (!isArticle) {
+      delete openGraph.publishedTime;
+      delete openGraph.modifiedTime;
+      delete openGraph.section;
+    } else {
+      if (tags.length) openGraph.tags = tags;
+      if (authors.length) openGraph.authors = authors;
+    }
+    if (images.length) openGraph.images = images;
+    metadata.openGraph = openGraph as Metadata["openGraph"];
+  }
+  if (Object.keys(twitter).length) metadata.twitter = twitter as Metadata["twitter"];
+  if (Object.keys(other).length) metadata.other = other;
+
+  const jsonLd: string[] = [];
+  for (const m of head.matchAll(/<script\b[^>]*type=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi)) {
+    const raw = m[1].trim();
+    if (raw) jsonLd.push(raw);
+  }
+  return { metadata, jsonLd, description };
+}
+
+/** Rank Math head for a WordPress URL (headless endpoint), or null when unavailable; callers use a fallback. */
+export async function getSeoHead(wpUrl: string): Promise<SeoHead | null> {
+  "use cache";
+  cacheLife({ stale: 3600, revalidate: 21600, expire: 604800 });
+  cacheTag("wordpress-head");
+  try {
+    const res = await fetch(`${wpJsonRoot()}/rankmath/v1/getHead?url=${encodeURIComponent(wpUrl)}`, {
+      signal: AbortSignal.timeout(8000),
+    });
+    if (!res.ok) return null;
+    const json = (await res.json()) as { success?: boolean; head?: unknown };
+    if (json.success !== true || typeof json.head !== "string") return null;
+    const head = parseRankMathHead(toPublicUrls(json.head));
+    // Rank Math answers a URL WordPress doesn't have with its 404 head ("Page not found", noindex, no canonical).
+    return head?.metadata.alternates?.canonical ? head : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Metadata for a public path: Rank Math's head when available, else `fallback` with the canonical set to the
+ * public URL. `wpUrl` is the WordPress URL to ask Rank Math about.
+ */
+export async function seoMetadata(publicPath: string, fallback: Metadata, wpUrl: string = wpLink(publicPath)): Promise<Metadata> {
+  const head = await getSeoHead(wpUrl);
+  if (head) return head.metadata;
+  const canonical = absoluteCanonical(publicPath);
+  return {
+    ...fallback,
+    alternates: { canonical },
+    openGraph: fallback.openGraph && { ...fallback.openGraph, url: canonical },
+  };
+}
+
+/** Cached text from WordPress (sitemaps, feed) with its origin rewritten to the public one. Throws on failures so they aren't cached. */
+export async function getWpText(path: string): Promise<{ status: 200 | 404; body: string }> {
+  "use cache";
+  cacheLife({ stale: 300, revalidate: 900, expire: 86400 });
+  cacheTag("wordpress-sitemaps");
+  const res = await fetch(`${wpOrigin()}${path}`, { signal: AbortSignal.timeout(15000) });
+  if (res.status === 200) return { status: 200, body: toPublicUrls(await res.text()) };
+  if (res.status === 404) return { status: 404, body: "" };
+  throw new Error(`WordPress answered ${res.status} for ${path}`);
+}

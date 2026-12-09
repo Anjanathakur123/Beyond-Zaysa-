@@ -1,4 +1,6 @@
 import type { NextConfig } from "next";
+import { PHASE_PRODUCTION_BUILD } from "next/constants";
+import { CATEGORY_ARCHIVE_HUBS } from "./lib/category-archives";
 
 /**
  * The WordPress origin (from WORDPRESS_API_URL, the wp/v2 REST base). Pages this app doesn't rebuild are proxied
@@ -34,27 +36,6 @@ const CATEGORY_ARCHIVE_REDIRECTS: Record<string, string> = {
   "category/news": "news",
 };
 
-/**
- * WordPress category archives that have a page in this app (the hub or archive for the same category). They are
- * served from that page at their /category/ URL, so the canonical points to the hub. Archives without one (e.g.
- * /category/masik-vrat-katha/pradosh/) still come from WordPress.
- */
-const CATEGORY_ARCHIVE_HUBS: Record<string, string> = {
-  "category/mythology/gods": "hindu-mythology/gods",
-  "category/mythology/temples": "hindu-mythology/temples",
-  "category/heritage": "heritage",
-  "category/heritage/books": "heritage/books",
-  "category/heritage/legends": "heritage/legends",
-  "category/culture/symbols": "culture/symbols",
-  "category/weekly-vrat-katha": "weekly-vrat-katha",
-  "category/masik-vrat-katha": "masik-vrat-katha",
-  "category/amavasya-vrat-katha": "amavasya-vrat-katha",
-  "category/special-festivals-vrat-katha": "special-festivals-vrat-katha",
-  "category/special-sadhana-vrat-katha": "special-sadhana-vrat-katha",
-  "category/navratri-katha": "navratri-vrat-katha",
-  "category/ekadashi": "vrat-katha/ekadashi-vrat-katha",
-};
-
 const nextConfig: NextConfig = {
   // Every live-site URL ends in "/" (WordPress permalinks); keep the same URLs so links and rankings carry over.
   trailingSlash: true,
@@ -68,14 +49,22 @@ const nextConfig: NextConfig = {
       })),
       // Page 1 of a listing is the listing itself (lib/pagination.ts).
       { source: "/:path+/page/1/", destination: "/:path+/", statusCode: 301 as const },
+      { source: "/sitemap.xml", destination: "/sitemap_index.xml", statusCode: 301 as const },
     ];
   },
   async rewrites() {
     return [
-      // Category archives with a page in this app, including their pagination.
-      ...Object.entries(CATEGORY_ARCHIVE_HUBS).flatMap(([from, to]) => [
-        { source: `/${from}/`, destination: `/${to}/` },
-        { source: `/${from}/page/:n(\\d+)/`, destination: `/${to}/?page=:n` },
+      // Rank Math sitemaps and stylesheet, served by a route handler that proxies WordPress.
+      {
+        source: "/:file((?:sitemap_index|main-sitemap|[a-z-]+-sitemap\\d*)\\.(?:xml|xsl))",
+        destination: "/wp-sitemaps/:file",
+      },
+      // Category archives with a page in this app, including their pagination: rewritten to their own URL, so the
+      // catch-all route serves them (with the archive's Rank Math head) before the WordPress rewrite below can.
+      // ?wpArchive= on paginated archives tells the page which archive page this is, so its SEO head is that page's.
+      ...Object.keys(CATEGORY_ARCHIVE_HUBS).flatMap((from) => [
+        { source: `/${from}/`, destination: `/${from}/` },
+        { source: `/${from}/page/:n(\\d+)/`, destination: `/${from}/?page=:n&wpArchive=${from}/page/:n` },
       ]),
       // Served by WordPress at their live URLs: individual web stories (AMP), the remaining category archives and
       // uploaded media (images linked from post HTML). The /web-stories/ listing itself is this app's page.
@@ -126,4 +115,16 @@ const nextConfig: NextConfig = {
   },
 };
 
-export default nextConfig;
+/**
+ * Every page reads WordPress, so a build without WORDPRESS_API_URL can't succeed: stop at once with a clear message
+ * instead of a prerender error on the first page. `.env*` files aren't in git, so a fresh clone needs its own.
+ */
+export default function config(phase: string): NextConfig {
+  if (phase === PHASE_PRODUCTION_BUILD && !process.env.WORDPRESS_API_URL) {
+    throw new Error(
+      "WORDPRESS_API_URL is not set. Copy .env.example to .env (or .env.local) and set it to the wp/v2 REST base, " +
+        "e.g. https://beyondzasya.com/wp-json/wp/v2",
+    );
+  }
+  return nextConfig;
+}

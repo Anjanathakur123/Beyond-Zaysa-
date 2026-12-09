@@ -1,5 +1,6 @@
 import Image from "next/image";
 import Link from "next/link";
+import { Suspense } from "react";
 import { notFound } from "next/navigation";
 import { getLatestPosts, getPostsPage, CATEGORY_IDS } from "@/lib/wordpress";
 import type { Post } from "@/lib/wordpress";
@@ -13,6 +14,7 @@ import { PER_PAGE } from "@/lib/pagination";
 import { Container } from "./SectionHeading";
 import { PanchangCompact } from "./home/HomeSections";
 import { StateEmpty, StateError } from "./StateViews";
+import { NewsListSkeleton } from "./Skeletons";
 
 
 function LeadStory({ post }: { post: Post }) {
@@ -163,7 +165,9 @@ export function NewsArchive({
       </section>
       <Container className="flex flex-wrap gap-12 pb-10 pt-6 md:pb-[72px] md:pt-12">
         <div className="flex min-w-0 flex-[3_1_560px] flex-col">
-          <NewsList searchParams={searchParams} />
+          <Suspense fallback={<NewsListSkeleton />}>
+            <NewsList searchParams={searchParams} />
+          </Suspense>
         </div>
         <aside className="flex min-w-0 flex-[1_1_300px] flex-col gap-3.5">
             <PanchangCompact aside />

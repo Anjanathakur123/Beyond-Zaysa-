@@ -3,10 +3,7 @@
 import Script from "next/script";
 import { useEffect, useRef, useState } from "react";
 import { LINKS } from "./links";
-import { OPEN_SETTINGS, openCookieSettings, saveConsent, useConsent, useHydrated } from "./consent";
-
-/** GA4 measurement id. Analytics is only loaded after the visitor allows it. */
-const GA_ID = process.env.NEXT_PUBLIC_GA_ID;
+import { OPEN_SETTINGS, openCookieSettings, saveConsent, useConsent } from "./consent";
 
 const btn =
   "inline-flex h-12 items-center justify-center rounded px-6 text-base font-bold active:scale-[0.97] motion-safe:transition-[scale,background-color,color] motion-safe:duration-150 motion-safe:ease-out-strong";
@@ -53,16 +50,20 @@ function Row({ title, text, children, htmlFor }: { title: string; text: string; 
 /**
  * Cookie bar on the first visit (fixed to the bottom, not modal: the page stays usable) and the settings
  * panel, which the bar and the footer "Cookies Settings" link open. Google Analytics loads only once allowed.
+ * `gaId` is the GA4 measurement id, read from GA_ID by the root layout on the server and passed in, because a
+ * client component only sees NEXT_PUBLIC_ variables.
  */
-export function CookieConsent() {
-  const hydrated = useHydrated();
+export function CookieConsent({ gaId }: { gaId?: string }) {
   const consent = useConsent();
   const dialog = useRef<HTMLDialogElement>(null);
   const bar = useRef<HTMLDivElement>(null);
   const [analytics, setAnalytics] = useState(false);
   const [video, setVideo] = useState(false);
 
-  const showBar = hydrated && consent === null;
+  // Rendered in the server HTML too (consent is null there), so a first visit sees the bar at once. A returning
+  // visitor's stored choice hides it before first paint (CONSENT_EARLY_SCRIPT in app/layout.tsx), then this re-renders
+  // without it.
+  const showBar = consent === null;
   // The settings panel opens on the current choice (read from a ref so the listener is set up once).
   const consentRef = useRef(consent);
   useEffect(() => {
@@ -95,6 +96,7 @@ export function CookieConsent() {
       {showBar && (
         <div
           ref={bar}
+          data-cookie-bar
           role="region"
           aria-label="कुकी सूचना"
           tabIndex={-1}
@@ -193,11 +195,11 @@ export function CookieConsent() {
         </div>
       </dialog>
 
-      {GA_ID && consent?.analytics && (
+      {gaId && consent?.analytics && (
         <>
-          <Script src={`https://www.googletagmanager.com/gtag/js?id=${encodeURIComponent(GA_ID)}`} strategy="afterInteractive" />
+          <Script src={`https://www.googletagmanager.com/gtag/js?id=${encodeURIComponent(gaId)}`} strategy="afterInteractive" />
           <Script id="bz-ga" strategy="afterInteractive">
-            {`window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag('js',new Date());gtag('config',${JSON.stringify(GA_ID)});`}
+            {`window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag('js',new Date());gtag('config',${JSON.stringify(gaId)});`}
           </Script>
         </>
       )}

@@ -1,5 +1,7 @@
+import { Suspense } from "react";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { CATEGORY_ARCHIVE_HUBS } from "@/lib/category-archives";
 import { CATEGORY_COPY } from "@/lib/category-copy";
 import {
   NEWS,
@@ -17,10 +19,11 @@ import {
   getPostBySlug,
   getAllLinks,
   getVratBySlug,
-  liveTitle,
   stripTags,
 } from "@/lib/wordpress";
 import type { FullPost } from "@/lib/wordpress";
+import { absoluteCanonical, seoMetadata, toPublicUrls, wpLink } from "@/lib/seo";
+import { JsonLd } from "../_components/JsonLd";
 import { VratView } from "../_components/VratView";
 import { PostView } from "../_components/PostView";
 import { ArticleBody } from "../_components/ArticleBody";
@@ -35,8 +38,9 @@ import { Newsletter } from "../_components/Newsletter";
 /**
  * Every catch-all path depends on `params`: even which page renders (article, archive, vrat, 404) is decided from
  * the URL, so there's no URL-independent shell to show. Blocking here also keeps unknown paths a real HTTP 404
- * (notFound() inside a streamed Suspense boundary would answer 200). Known paths are prerendered via
- * generateStaticParams.
+ * (notFound() inside a streamed Suspense boundary would answer 200), so resolve() and its notFound() stay here, above
+ * every boundary. Only the list inside an archive page (category, news, vrat category, "और लेख") streams, behind a
+ * list-shaped skeleton. Known paths are prerendered via generateStaticParams.
  */
 export const instant = false;
 
@@ -79,6 +83,11 @@ async function byPermalink(parts: string[]): Promise<Resolved | null> {
  */
 async function resolve(segments: string[]): Promise<Resolved | null> {
   const parts = segments.map(decode);
+  // A WordPress category archive this app has a page for (next.config.ts): that page's content at the /category/ URL.
+  if (parts[0] === "category") {
+    const hub = CATEGORY_ARCHIVE_HUBS[parts.join("/")];
+    return hub ? resolve(hub.split("/")) : null;
+  }
   if (parts.length === 1) {
     const [slug] = parts;
     if (RESERVED_ROOT.has(slug)) return null;
@@ -124,6 +133,7 @@ export async function generateStaticParams() {
     ...allCategoryRoutes().map((c) => ({ path: c.path.split("/") })),
     { path: [NEWS.path] },
     ...allVratRoutes().map((v) => ({ path: [v.path] })),
+    ...Object.keys(CATEGORY_ARCHIVE_HUBS).map((from) => ({ path: from.split("/") })),
   ];
   const seen = new Set([...params.map((p) => p.path.join("/").toLowerCase()), ...RESERVED_ROOT, "search"]);
   try {
@@ -143,14 +153,45 @@ export async function generateStaticParams() {
   return params;
 }
 
-export async function generateMetadata({ params }: { params: Promise<{ path: string[] }> }): Promise<Metadata> {
+export async function generateMetadata({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ path: string[] }>;
+  searchParams: SearchParams;
+}): Promise<Metadata> {
   const { path } = await params;
   const resolved = await resolve(path);
   if (!resolved) return { title: "Page not found - BeyondZasya" };
-  const canonical = `/${path.map(decode).join("/")}`;
-  const meta = ownMetadata(resolved, canonical);
-  // The title WordPress (Rank Math) gives this URL on the live site, so search results keep the same title.
-  return { ...meta, title: { absolute: await liveTitle(`${canonical}/`, String(meta.title)) } };
+  const { canonicalPath, wp } = wpUrlFor(resolved, path, await wpArchive(searchParams));
+  return seoMetadata(canonicalPath, ownMetadata(resolved, canonicalPath), wp);
+}
+
+/**
+ * The WordPress category archive this request came in as (set by the /category/ rewrites in next.config.ts), e.g.
+ * "category/mythology/gods" or "category/mythology/gods/page/2". Null for a direct visit to the hub.
+ */
+async function wpArchive(searchParams: SearchParams): Promise<string | null> {
+  const value = (await searchParams).wpArchive;
+  return typeof value === "string" && /^category(\/[a-z0-9-]+)+(\/page\/\d+)?$/.test(value) ? value : null;
+}
+
+/**
+ * The public canonical path and the WordPress URL Rank Math is asked about. Posts keep WordPress's own permalink
+ * (and its percent-encoding); a category archive served by a hub keeps the archive's own URL, as on the live site.
+ */
+function wpUrlFor(resolved: Resolved, path: string[], archive: string | null = null): { canonicalPath: string; wp: string } {
+  if (resolved.kind === "post" || resolved.kind === "vrat" || resolved.kind === "page") {
+    return { canonicalPath: absoluteCanonical(toPublicUrls(resolved.post.link)), wp: resolved.post.link };
+  }
+  const canonicalPath = archive ? `/${archive}` : `/${path.map(decode).join("/")}`;
+  return { canonicalPath, wp: wpLink(canonicalPath) };
+}
+
+/** The page's JSON-LD; it reads the request's query (wpArchive), so it streams in its own Suspense boundary. */
+async function PageJsonLd({ resolved, path, searchParams }: { resolved: Resolved; path: string[]; searchParams: SearchParams }) {
+  const { wp } = wpUrlFor(resolved, path, await wpArchive(searchParams));
+  return <JsonLd wpUrl={wp} />;
 }
 
 /** Metadata built from this app's own data; its title is the fallback when WordPress has no title for the URL. */
@@ -203,6 +244,18 @@ export default async function Page({
   const resolved = await resolve(path);
   if (!resolved) notFound();
 
+  return (
+    <>
+      {renderResolved(resolved, searchParams)}
+      <Suspense fallback={null}>
+        <PageJsonLd resolved={resolved} path={path} searchParams={searchParams} />
+      </Suspense>
+    </>
+  );
+}
+
+/** The page body for a resolved path. */
+function renderResolved(resolved: Resolved, searchParams: SearchParams) {
   switch (resolved.kind) {
     case "category":
       return resolved.route.parent === null ? (

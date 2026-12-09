@@ -14,8 +14,9 @@ import {
  * boundary) until all of its content is ready, then the whole page appears at once: no section is ever visible
  * while another is still a skeleton. Each variant is shaped like its page (header bones + the page's own
  * card-shaped list skeleton). The 300ms fade-in delay and the single "loading" announcement live on
- * PageSkeletonFrame. The blocking routes ([...path], author) have no
- * skeleton: a loading.tsx or Suspense there would start streaming and turn their 404s into 200s.
+ * PageSkeletonFrame. The URL-decided routes ([...path], author) have no full-page skeleton: their header is
+ * rendered once the route is resolved (and notFound() has run, before any Suspense boundary, so unknown URLs stay
+ * a real 404), and only the list below it streams behind a list-shaped SectionSkeleton (Skeletons.tsx).
  * min-h-screen keeps the footer below the fold while loading. Fades in after 300ms so fast loads never flash it.
  */
 function PageSkeletonFrame({ children }: { children: ReactNode }) {
@@ -75,6 +76,27 @@ export function WebStoriesPageSkeleton() {
       <HeaderBand />
       <Container className="flex flex-col gap-8 pb-10 pt-6 md:pb-16 md:pt-10">
         <StoryGridSkeleton />
+      </Container>
+    </PageSkeletonFrame>
+  );
+}
+
+/** Mirrors /search: breadcrumb, title, the 48px search field + button, then the auto-fit article card grid. */
+export function SearchPageSkeleton() {
+  return (
+    <PageSkeletonFrame>
+      <section className="border-b border-hz-rule bg-hz-band">
+        <Container className="flex flex-col gap-4 py-6 md:py-10">
+          <Bone className="h-4 w-24" />
+          <Bone className="h-9 w-56 md:h-11" />
+          <div className="flex max-w-[560px] gap-2">
+            <Bone className="h-12 flex-1 rounded-xl" />
+            <Bone className="h-12 w-24 rounded-xl" />
+          </div>
+        </Container>
+      </section>
+      <Container className="flex flex-col gap-8 pb-10 pt-7 md:pb-[72px] md:pt-12">
+        <ArticleGridSkeleton count={6} grid="grid grid-cols-[repeat(auto-fit,minmax(min(320px,100%),1fr))] gap-x-8 gap-y-10" />
       </Container>
     </PageSkeletonFrame>
   );

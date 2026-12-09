@@ -3,7 +3,7 @@
  * `/heritage/<x>` can be a sub-category OR a post, so callers check this map first.
  */
 
-const SITE_ORIGIN = "https://beyondzasya.com";
+export const SITE_ORIGIN = "https://beyondzasya.com";
 /** Hero images are served from this app (public/images/heroes), not from the WordPress uploads folder. */
 const HEROES = "/images/heroes";
 
@@ -168,7 +168,7 @@ export function allVratRoutes(): VratRoute[] {
 }
 
 /** Single-segment paths that are (or will be) static routes and must never resolve through the catch-all. */
-export const RESERVED_ROOT = new Set(["explore", "vrat-katha", "videos", "about", "contact", "privacy-policy", "web-stories", "author"]);
+export const RESERVED_ROOT = new Set(["explore", "vrat-katha", "videos", "about", "contact", "privacy-policy", "web-stories", "author", "feed"]);
 
 export function getCategoryRoute(path: string): CategoryRoute | undefined {
   return Object.prototype.hasOwnProperty.call(CATEGORY_ROUTES, path) ? CATEGORY_ROUTES[path] : undefined;

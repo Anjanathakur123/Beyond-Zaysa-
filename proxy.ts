@@ -24,6 +24,6 @@ export async function proxy(request: NextRequest) {
 
 export const config = {
   // Everything except "/", files, Next internals, and the paths next.config.ts sends to WordPress
-  // (/category/, /wp-content/), plus /api/revalidate/ only (see above).
-  matcher: ["/((?!_next/|api/|category(?:/|$)|wp-content/|.*\\.[a-z0-9]+$).+)", "/api/revalidate/"],
+  // (/category/, /wp-content/) and the feed, plus /api/revalidate/ only (see above).
+  matcher: ["/((?!_next/|api/|category(?:/|$)|feed/?$|wp-content/|.*\\.[a-z0-9]+$).+)", "/api/revalidate/"],
 };

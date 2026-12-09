@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+import { seoMetadata, wpLink } from "@/lib/seo";
+import { JsonLd } from "../_components/JsonLd";
 import Link from "next/link";
 import { connection } from "next/server";
 import { rewriteInternalLinks, toSitePath } from "@/lib/routes";
@@ -13,12 +15,13 @@ import { Suspense } from "react";
 import { VratKathaPageSkeleton } from "../_components/PageSkeleton";
 import { StateEmpty, StateError } from "../_components/StateViews";
 
-export const metadata: Metadata = {
-  title: "All Vrat Katha in Hindi | सभी हिंदू व्रत कथाएं, पूजा विधि और महत्व - Beyond Zasya",
-  description:
-    "Read all Hindu Vrat Katha in Hindi - Ekadashi, Somwar, Navratri, Karva Chauth, Satyanarayan & more. सभी व्रत कथाएं, उपवास विधि और धार्मिक महत्व एक जगह पढ़ें।",
-  alternates: { canonical: "/vrat-katha/" },
-};
+export async function generateMetadata(): Promise<Metadata> {
+  return seoMetadata("/vrat-katha/", {
+    title: "All Vrat Katha in Hindi | सभी हिंदू व्रत कथाएं, पूजा विधि और महत्व - Beyond Zasya",
+    description:
+      "Read all Hindu Vrat Katha in Hindi - Ekadashi, Somwar, Navratri, Karva Chauth, Satyanarayan & more. सभी व्रत कथाएं, उपवास विधि और धार्मिक महत्व एक जगह पढ़ें।",
+  });
+}
 
 /** Live intro copy; links are the live site's own highlighted terms, rewritten to the local routes. */
 const INTRO = rewriteInternalLinks(
@@ -151,6 +154,7 @@ export default function VratKathaPage() {
   return (
     <Suspense fallback={<VratKathaPageSkeleton />}>
       <VratKathaPageContent />
+      <JsonLd wpUrl={wpLink("/vrat-katha/")} />
     </Suspense>
   );
 }

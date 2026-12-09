@@ -3,8 +3,8 @@ import Link from "next/link";
 import { LINKS } from "./links";
 import { CookieSettingsLink } from "./CookieConsent";
 
-/** Every footer link is at least 44px tall (tap target), 16px text. */
-const linkBase = "flex min-h-11 items-center self-start rounded text-[#fbe7bd] no-underline underline-offset-4 hover:underline";
+/** Every footer link is a tap target of at least 44×44px (short ones like न्यूज़ too), 16px text. */
+const linkBase = "flex min-h-11 min-w-11 items-center self-start rounded text-[#fbe7bd] no-underline underline-offset-4 hover:underline";
 const link = `${linkBase} text-base`;
 const legal = `${linkBase} text-sm`;
 const heading = "pb-1.5 font-hz-text text-[13px] font-semibold uppercase tracking-[0.08em] text-bz-saffron";

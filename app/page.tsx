@@ -12,14 +12,12 @@ import {
 } from "./_components/home/HomeSections";
 import { Suspense } from "react";
 import type { Metadata } from "next";
-import { liveTitle } from "@/lib/wordpress";
+import { seoMetadata, wpLink } from "@/lib/seo";
+import { JsonLd } from "./_components/JsonLd";
 import { PageSkeleton } from "./_components/PageSkeleton";
 
 export async function generateMetadata(): Promise<Metadata> {
-  return {
-    title: { absolute: await liveTitle("/", "Beyond Zasya | माइथोलॉजी, हेरिटेज और कल्चर") },
-    alternates: { canonical: "/" },
-  };
+  return seoMetadata("/", { title: { absolute: "Beyond Zasya | माइथोलॉजी, हेरिटेज और कल्चर" } });
 }
 
 /** Home page, v2 card layout. Every section loads before the page shows (see the default export). */
@@ -54,6 +52,7 @@ export default function Home() {
   return (
     <Suspense fallback={<PageSkeleton />}>
       <HomeContent />
+      <JsonLd wpUrl={wpLink("/")} />
     </Suspense>
   );
 }

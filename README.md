@@ -19,7 +19,9 @@ npm run dev                  # http://localhost:3000
 
 ### Environment variables
 
-`.env.example` lists all of them with comments. Only one is required:
+`.env.example` lists all of them with comments. Only one is required, also for `npm run build`: without
+`WORDPRESS_API_URL` every WordPress page builds as an error or empty state. `.env*` files are not in git, so a
+fresh clone or copy needs its own.
 
 | Variable | Needed for |
 | --- | --- |
@@ -29,7 +31,7 @@ npm run dev                  # http://localhost:3000
 | `SMTP_*`, `CONTACT_TO_EMAIL`, `CONTACT_FROM_EMAIL` | Contact form email |
 | `BREVO_*` | Newsletter sign-up |
 | `REVALIDATE_SECRET` | Secret for the publish webhook `POST /api/revalidate/` (see below); blank refuses every call |
-| `NEXT_PUBLIC_GA_ID` | GA4 tracking, loaded only after cookie consent |
+| `GA_ID` | GA4 measurement id (`G-…`); analytics loads only after cookie consent |
 | `SMRITI_API_URL` | Panchang API base (defaults to `https://smriti-api.zasyasolutions.com/v1`) |
 
 ## Scripts
@@ -40,7 +42,7 @@ npm run dev                  # http://localhost:3000
 | `npm run build` | Production build |
 | `npm run start` | Serve the production build |
 | `npm run lint` | ESLint |
-| `npx tsc --noEmit` | Type check |
+| `npm run typecheck` | Type check. Runs `next typegen` first: types such as `LayoutProps` are generated into `.next/types` (`npm install` also generates them, so `npx tsc --noEmit` works after it) |
 | `npm run check:urls -- <baseUrl>` | Compare every live sitemap URL with `<baseUrl>` (see below) |
 
 ## URL check (launch parity)

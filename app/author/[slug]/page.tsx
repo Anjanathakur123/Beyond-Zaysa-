@@ -1,20 +1,25 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { Suspense } from "react";
 import { AUTHOR_DETAILS, authorPath, initials } from "@/lib/authors";
 import { safe, safeResult } from "@/lib/safe";
 import { EMPTY_COPY, HUB } from "@/lib/state-copy";
-import { getAuthorBySlug, getAuthorPostsPage, getAuthors, liveTitle } from "@/lib/wordpress";
+import { getAuthorBySlug, getAuthorPostsPage, getAuthors } from "@/lib/wordpress";
+import { seoMetadata, wpLink } from "@/lib/seo";
 import type { WpAuthorProfile } from "@/lib/wordpress";
+import { JsonLd } from "../../_components/JsonLd";
 import { Container } from "../../_components/SectionHeading";
 import { ArticleCard } from "../../_components/ArticleCard";
 import { MORE_BUTTON } from "../../_components/button-styles";
 import { Newsletter } from "../../_components/Newsletter";
 import { StateEmpty, StateError } from "../../_components/StateViews";
+import { ArticleGridSkeleton, Bone, SectionSkeleton } from "../../_components/Skeletons";
 
 /**
- * Which author (or a 404) is decided from the URL, so there's no URL-independent shell; blocking keeps unknown
- * slugs a real HTTP 404. Known authors are prerendered via generateStaticParams.
+ * Which author (or a 404) is decided from the URL, so there's no URL-independent shell; the author lookup and its
+ * notFound() run before any Suspense boundary, which keeps unknown slugs a real HTTP 404. Only the article list
+ * streams (behind a card-shaped skeleton). Known authors are prerendered via generateStaticParams.
  */
 export const instant = false;
 
@@ -24,24 +29,31 @@ type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 const PER_PAGE = 9;
 const MAX_PAGE = 11; // WordPress caps per_page at 100, so 9 * 11 = 99.
 
+/**
+ * With Cache Components an empty list fails the build ("empty-generate-static-params"). When WordPress can't list
+ * the authors (no WORDPRESS_API_URL, a timeout), a placeholder is prerendered as a 404 instead, and the real author
+ * pages render on their first visit.
+ */
+const NO_AUTHORS = "__no-authors__";
+
 export async function generateStaticParams() {
   const authors = await safe(getAuthors(), []);
-  return authors.map((a) => ({ slug: a.slug }));
+  return authors.length > 0 ? authors.map((a) => ({ slug: a.slug })) : [{ slug: NO_AUTHORS }];
 }
 
 async function loadAuthor(params: Params): Promise<WpAuthorProfile | null> {
   const { slug } = await params;
+  if (slug === NO_AUTHORS) return null;
   return safe(getAuthorBySlug(decodeURIComponent(slug)), null);
 }
 
 export async function generateMetadata({ params }: { params: Params }): Promise<Metadata> {
   const author = await loadAuthor(params);
   if (!author) return {};
-  return {
-    title: { absolute: await liveTitle(authorPath(author.slug), `${author.name} - BeyondZasya`) },
+  return seoMetadata(authorPath(author.slug), {
+    title: { absolute: `${author.name} - BeyondZasya` },
     description: AUTHOR_DETAILS[author.slug]?.bio?.[0] || author.bio || `${author.name} के Beyond Zasya पर लिखे सभी लेख।`,
-    alternates: { canonical: authorPath(author.slug) },
-  };
+  });
 }
 
 function AuthorHeader({ author }: { author: WpAuthorProfile }) {
@@ -101,6 +113,20 @@ function ArticlesHeading({ count }: { count?: number }) {
   );
 }
 
+function AuthorArticlesSkeleton() {
+  return (
+    <Container className={SECTION}>
+      <SectionSkeleton className="flex flex-col gap-7">
+        <div className="flex items-baseline justify-between gap-4 border-b-2 border-hz-rule pb-2.5">
+          <Bone className="h-8 w-20 md:h-9" />
+          <Bone className="h-4 w-14" />
+        </div>
+        <ArticleGridSkeleton count={PER_PAGE} grid={GRID} />
+      </SectionSkeleton>
+    </Container>
+  );
+}
+
 /** Cumulative "load more": ?page=N shows the first N × 9 articles. */
 async function AuthorArticles({ author, searchParams }: { author: WpAuthorProfile; searchParams: SearchParams }) {
   const sp = await searchParams;
@@ -149,8 +175,11 @@ export default async function AuthorPage({ params, searchParams }: { params: Par
   return (
     <main id="main" className="flex-1 bg-hz-page font-hz-text text-hz-ink">
       <AuthorHeader author={author} />
-      <AuthorArticles author={author} searchParams={searchParams} />
+      <Suspense fallback={<AuthorArticlesSkeleton />}>
+        <AuthorArticles author={author} searchParams={searchParams} />
+      </Suspense>
       <Newsletter />
+      <JsonLd wpUrl={wpLink(authorPath(author.slug))} />
     </main>
   );
 }

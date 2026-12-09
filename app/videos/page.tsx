@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+import { seoMetadata, wpLink } from "@/lib/seo";
+import { JsonLd } from "../_components/JsonLd";
 import { Suspense } from "react";
 import { notFound } from "next/navigation";
 import { getAllVideos } from "@/lib/youtube";
@@ -11,11 +13,12 @@ import { Newsletter } from "../_components/Newsletter";
 import { VideosPageSkeleton } from "../_components/PageSkeleton";
 import { StateEmpty, StateError } from "../_components/StateViews";
 
-export const metadata: Metadata = {
-  title: "Videos - BeyondZasya",
-  description: "सभी वीडियो - BeyondZasya YouTube चैनल के नवीनतम वीडियो।",
-  alternates: { canonical: "/videos/" },
-};
+export async function generateMetadata(): Promise<Metadata> {
+  return seoMetadata("/videos/", {
+    title: "Videos - BeyondZasya",
+    description: "सभी वीडियो - BeyondZasya YouTube चैनल के नवीनतम वीडियो।",
+  });
+}
 
 const PER_PAGE = 6;
 
@@ -42,7 +45,8 @@ async function VideosContent({ searchParams }: { searchParams: Promise<Record<st
   const raw = Array.isArray(sp.page) ? sp.page[0] : sp.page;
   const page = Math.max(1, Math.min(500, Number.parseInt(raw ?? "1", 10) || 1));
   const res = await safeResult(getAllVideos());
-  if (!res.ok) {
+  // null: every video source failed (getAllVideos caches that briefly instead of throwing).
+  if (!res.ok || res.data === null) {
     return (
       <VideosShell>
         <StateError />
@@ -75,6 +79,7 @@ export default function VideosPage(props: Parameters<typeof VideosPageContent>[0
   return (
     <Suspense fallback={<VideosPageSkeleton />}>
       <VideosPageContent {...props} />
+      <JsonLd wpUrl={wpLink("/videos/")} />
     </Suspense>
   );
 }
