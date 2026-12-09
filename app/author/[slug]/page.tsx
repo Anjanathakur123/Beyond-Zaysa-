@@ -29,13 +29,21 @@ type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 const PER_PAGE = 9;
 const MAX_PAGE = 11; // WordPress caps per_page at 100, so 9 * 11 = 99.
 
+/**
+ * With Cache Components an empty list fails the build ("empty-generate-static-params"). When WordPress can't list
+ * the authors (no WORDPRESS_API_URL, a timeout), a placeholder is prerendered as a 404 instead, and the real author
+ * pages render on their first visit.
+ */
+const NO_AUTHORS = "__no-authors__";
+
 export async function generateStaticParams() {
   const authors = await safe(getAuthors(), []);
-  return authors.map((a) => ({ slug: a.slug }));
+  return authors.length > 0 ? authors.map((a) => ({ slug: a.slug })) : [{ slug: NO_AUTHORS }];
 }
 
 async function loadAuthor(params: Params): Promise<WpAuthorProfile | null> {
   const { slug } = await params;
+  if (slug === NO_AUTHORS) return null;
   return safe(getAuthorBySlug(decodeURIComponent(slug)), null);
 }
 
