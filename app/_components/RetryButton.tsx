@@ -5,8 +5,11 @@ import { useTransition } from "react";
 import { STATE_COPY } from "@/lib/state-copy";
 import { MORE_BUTTON } from "./button-styles";
 
-/** Re-runs the server render of the current route (failed fetches are never cached, so this really refetches). */
-export function RetryButton({ compact = false }: { compact?: boolean }) {
+/**
+ * Re-runs the server render of the current route (failed fetches are never cached, so this really refetches).
+ * `onRetry` replaces that: an error boundary passes its own retry(), which re-renders the failed segment.
+ */
+export function RetryButton({ compact = false, onRetry }: { compact?: boolean; onRetry?: () => void }) {
   const router = useRouter();
   const [pending, start] = useTransition();
   return (
@@ -14,7 +17,7 @@ export function RetryButton({ compact = false }: { compact?: boolean }) {
       type="button"
       disabled={pending}
       aria-busy={pending}
-      onClick={() => start(() => router.refresh())}
+      onClick={() => start(() => (onRetry ? onRetry() : router.refresh()))}
       className={
         compact
           ? "min-h-11 font-semibold text-hz-link underline hover:text-bz-brown active:scale-[0.97] disabled:no-underline disabled:opacity-60 motion-safe:transition-[scale] motion-safe:duration-150 motion-safe:ease-out-strong"
