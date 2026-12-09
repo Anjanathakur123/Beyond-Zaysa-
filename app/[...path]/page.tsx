@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { CATEGORY_ARCHIVE_HUBS } from "@/lib/category-archives";
 import { CATEGORY_COPY } from "@/lib/category-copy";
 import {
   NEWS,
@@ -37,8 +38,9 @@ import { Newsletter } from "../_components/Newsletter";
 /**
  * Every catch-all path depends on `params`: even which page renders (article, archive, vrat, 404) is decided from
  * the URL, so there's no URL-independent shell to show. Blocking here also keeps unknown paths a real HTTP 404
- * (notFound() inside a streamed Suspense boundary would answer 200). Known paths are prerendered via
- * generateStaticParams.
+ * (notFound() inside a streamed Suspense boundary would answer 200), so resolve() and its notFound() stay here, above
+ * every boundary. Only the list inside an archive page (category, news, vrat category, "और लेख") streams, behind a
+ * list-shaped skeleton. Known paths are prerendered via generateStaticParams.
  */
 export const instant = false;
 
@@ -78,6 +80,11 @@ async function byPermalink(parts: string[]): Promise<Resolved | null> {
  */
 async function resolve(segments: string[]): Promise<Resolved | null> {
   const parts = segments.map(decode);
+  // A WordPress category archive this app has a page for (next.config.ts): that page's content at the /category/ URL.
+  if (parts[0] === "category") {
+    const hub = CATEGORY_ARCHIVE_HUBS[parts.join("/")];
+    return hub ? resolve(hub.split("/")) : null;
+  }
   if (parts.length === 1) {
     const [slug] = parts;
     if (RESERVED_ROOT.has(slug)) return null;
@@ -122,6 +129,7 @@ export async function generateStaticParams() {
     ...allCategoryRoutes().map((c) => ({ path: c.path.split("/") })),
     { path: [NEWS.path] },
     ...allVratRoutes().map((v) => ({ path: [v.path] })),
+    ...Object.keys(CATEGORY_ARCHIVE_HUBS).map((from) => ({ path: from.split("/") })),
   ];
   try {
     const links = await getRecentLinks(20);

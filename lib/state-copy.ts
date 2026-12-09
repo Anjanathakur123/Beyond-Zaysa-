@@ -9,6 +9,7 @@ export const STATE_COPY = {
   retry: "फिर से कोशिश करें",
   retrying: "कोशिश हो रही है…",
   audioUnavailable: "ऑडियो अभी उपलब्ध नहीं",
+  audioNoText: "इस कथा को अभी सुना नहीं जा सकता।",
 } as const;
 
 export const EMPTY_COPY = {
@@ -20,6 +21,7 @@ export const EMPTY_COPY = {
   videos: "अभी कोई वीडियो उपलब्ध नहीं है।",
   explore: "इस श्रेणी में अभी कोई लेख नहीं है।",
   more: "इस श्रेणी में अभी और कुछ नहीं है।",
+  search: "के लिए कुछ नहीं मिला। कोई दूसरा शब्द आज़माएँ।",
   searchNoMatch: "कोई व्रत कथा नहीं मिली",
 } as const;
 
