@@ -1,4 +1,5 @@
 import type { NextConfig } from "next";
+import { PHASE_PRODUCTION_BUILD } from "next/constants";
 import { CATEGORY_ARCHIVE_HUBS } from "./lib/category-archives";
 
 /**
@@ -102,4 +103,16 @@ const nextConfig: NextConfig = {
   },
 };
 
-export default nextConfig;
+/**
+ * Every page reads WordPress, so a build without WORDPRESS_API_URL can't succeed: stop at once with a clear message
+ * instead of a prerender error on the first page. `.env*` files aren't in git, so a fresh clone needs its own.
+ */
+export default function config(phase: string): NextConfig {
+  if (phase === PHASE_PRODUCTION_BUILD && !process.env.WORDPRESS_API_URL) {
+    throw new Error(
+      "WORDPRESS_API_URL is not set. Copy .env.example to .env (or .env.local) and set it to the wp/v2 REST base, " +
+        "e.g. https://beyondzasya.com/wp-json/wp/v2",
+    );
+  }
+  return nextConfig;
+}
