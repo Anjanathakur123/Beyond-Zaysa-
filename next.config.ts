@@ -35,7 +35,6 @@ const CATEGORY_ARCHIVE_REDIRECTS: Record<string, string> = {
   "category/news": "news",
 };
 
-
 const nextConfig: NextConfig = {
   // Every live-site URL ends in "/" (WordPress permalinks); keep the same URLs so links and rankings carry over.
   trailingSlash: true,
@@ -49,15 +48,22 @@ const nextConfig: NextConfig = {
       })),
       // Page 1 of a listing is the listing itself (lib/pagination.ts).
       { source: "/:path+/page/1/", destination: "/:path+/", statusCode: 301 as const },
+      { source: "/sitemap.xml", destination: "/sitemap_index.xml", statusCode: 301 as const },
     ];
   },
   async rewrites() {
     return [
+      // Rank Math sitemaps and stylesheet, served by a route handler that proxies WordPress.
+      {
+        source: "/:file((?:sitemap_index|main-sitemap|[a-z-]+-sitemap\\d*)\\.(?:xml|xsl))",
+        destination: "/wp-sitemaps/:file",
+      },
       // Category archives with a page in this app, including their pagination: rewritten to their own URL, so the
-      // catch-all route serves them (with the live title and canonical) before the WordPress rewrite below can.
+      // catch-all route serves them (with the archive's Rank Math head) before the WordPress rewrite below can.
+      // ?wpArchive= on paginated archives tells the page which archive page this is, so its SEO head is that page's.
       ...Object.keys(CATEGORY_ARCHIVE_HUBS).flatMap((from) => [
         { source: `/${from}/`, destination: `/${from}/` },
-        { source: `/${from}/page/:n(\\d+)/`, destination: `/${from}/?page=:n` },
+        { source: `/${from}/page/:n(\\d+)/`, destination: `/${from}/?page=:n&wpArchive=${from}/page/:n` },
       ]),
       // Served by WordPress at their live URLs: individual web stories (AMP), the remaining category archives and
       // uploaded media (images linked from post HTML). The /web-stories/ listing itself is this app's page.
