@@ -113,14 +113,32 @@ async function fetchUploadsViaApi(key: string): Promise<Video[]> {
 }
 
 /**
+ * Never throws out of a `"use cache"` scope: an error thrown there fails the prerender of every page that reads it,
+ * even when the caller catches it (safe() can't help), so one 503 from YouTube's RSS feed would stop the whole build.
+ * Instead the failure is logged and cached as an empty list for a few minutes ('minutes': refreshed after about a
+ * minute, never short-lived enough to break prerendering), so the next request tries again.
+ */
+function noVideos(label: string, error: unknown): Video[] {
+  cacheLife("minutes");
+  console.warn(`${label}: no videos for now:`, error instanceof Error ? error.message : "unknown error");
+  return [];
+}
+
+/**
  * Latest uploads. Reads the videos WordPress has stored (see `fetchDbVideos`);
- * falls back to the channel's public RSS feed. Throws on failure; callers fall back to [].
+ * falls back to the channel's public RSS feed. Empty (briefly cached) when both fail.
  */
 export async function getLatestVideos(limit = 8): Promise<Video[]> {
   "use cache";
-  cacheLife({ stale: 600, revalidate: 3600, expire: 86400 });
   cacheTag("youtube");
-  return (await tryVideos("getLatestVideos: WordPress", () => fetchDbVideos(limit))) ?? fetchFeedVideos(limit);
+  let videos: Video[];
+  try {
+    videos = (await tryVideos("getLatestVideos: WordPress", () => fetchDbVideos(limit))) ?? (await fetchFeedVideos(limit));
+  } catch (error) {
+    return noVideos("getLatestVideos", error);
+  }
+  cacheLife({ stale: 600, revalidate: 3600, expire: 86400 });
+  return videos;
 }
 
 /**
@@ -128,11 +146,23 @@ export async function getLatestVideos(limit = 8): Promise<Video[]> {
  * 1. Videos WordPress has stored in its database (see `fetchDbVideos`).
  * 2. YouTube Data API v3 uploads playlist, if `YOUTUBE_API_KEY` (server-only) is set.
  * 3. The public RSS feed (latest 15 only).
+ * Null (briefly cached) when all of them fail, so /videos can show its error state rather than "no videos".
  */
-export async function getAllVideos(): Promise<Video[]> {
+export async function getAllVideos(): Promise<Video[] | null> {
   "use cache";
-  cacheLife({ stale: 600, revalidate: 3600, expire: 86400 });
   cacheTag("youtube");
+  let videos: Video[];
+  try {
+    videos = await allVideosFromSources();
+  } catch (error) {
+    noVideos("getAllVideos", error);
+    return null;
+  }
+  cacheLife({ stale: 600, revalidate: 3600, expire: 86400 });
+  return videos;
+}
+
+async function allVideosFromSources(): Promise<Video[]> {
   const fromDb = await tryVideos("getAllVideos: WordPress", () => fetchDbVideos(2000));
   if (fromDb) return fromDb;
   const key = process.env.YOUTUBE_API_KEY;

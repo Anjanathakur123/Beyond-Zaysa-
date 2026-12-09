@@ -45,7 +45,8 @@ async function VideosContent({ searchParams }: { searchParams: Promise<Record<st
   const raw = Array.isArray(sp.page) ? sp.page[0] : sp.page;
   const page = Math.max(1, Math.min(500, Number.parseInt(raw ?? "1", 10) || 1));
   const res = await safeResult(getAllVideos());
-  if (!res.ok) {
+  // null: every video source failed (getAllVideos caches that briefly instead of throwing).
+  if (!res.ok || res.data === null) {
     return (
       <VideosShell>
         <StateError />
