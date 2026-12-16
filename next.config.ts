@@ -1,6 +1,7 @@
 import type { NextConfig } from "next";
 import { PHASE_PRODUCTION_BUILD } from "next/constants";
 import { CATEGORY_ARCHIVE_HUBS } from "./lib/category-archives";
+import { buildIndex, serializeIndex } from "./lib/known-paths.ts";
 
 /**
  * The WordPress origin (from WORDPRESS_API_URL, the wp/v2 REST base). Pages this app doesn't rebuild are proxied
@@ -85,7 +86,10 @@ const nextConfig: NextConfig = {
     staticGenerationMaxConcurrency: 3,
   },
   cacheComponents: true,
-  partialPrefetching: true,
+  // Off because of an upstream bug in Next 16.4.6: after an uncaught render error the runtime-prefetch stream
+  // ("p" in app-render.js) stays open, so the HTML response never ends (seen on unknown URLs during a WordPress
+  // outage, T-29845). Remove this line when Next fixes it.
+  partialPrefetching: false,
   images: {
     remotePatterns: [
       {
@@ -119,12 +123,30 @@ const nextConfig: NextConfig = {
  * Every page reads WordPress, so a build without WORDPRESS_API_URL can't succeed: stop at once with a clear message
  * instead of a prerender error on the first page. `.env*` files aren't in git, so a fresh clone needs its own.
  */
-export default function config(phase: string): NextConfig {
+export default async function config(phase: string): Promise<NextConfig> {
   if (phase === PHASE_PRODUCTION_BUILD && !process.env.WORDPRESS_API_URL) {
     throw new Error(
       "WORDPRESS_API_URL is not set. Copy .env.example to .env (or .env.local) and set it to the wp/v2 REST base, " +
         "e.g. https://beyondzasya.com/wp-json/wp/v2",
     );
   }
-  return nextConfig;
+  // The index of paths that exist, taken once at build time and inlined into the proxy bundle: during a WordPress
+  // outage proxy.ts answers 404 for unknown URLs from it (lib/known-paths.ts). Empty when it can't be built.
+  // `next typegen` (postinstall, typecheck) loads this config with the build phase too, but must not crawl WordPress.
+  const building =
+    phase === PHASE_PRODUCTION_BUILD && (process.argv.includes("build") || process.env.npm_lifecycle_event === "build");
+  if (building) {
+    process.env.BZ_KNOWN_PATHS_SNAPSHOT ??= await buildIndex()
+      .then(serializeIndex)
+      .catch((e: unknown) => {
+        console.warn("[beyond-zasya] known-paths snapshot not built:", e instanceof Error ? e.message : e);
+        return "";
+      });
+  }
+  return {
+    ...nextConfig,
+    env: {
+      BZ_KNOWN_PATHS_SNAPSHOT: building ? process.env.BZ_KNOWN_PATHS_SNAPSHOT : "",
+    },
+  };
 }
