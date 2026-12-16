@@ -369,13 +369,9 @@ export async function PanchangBand({ showAllLink = true }: { showAllLink?: boole
           {vrats.length === 0 ? (
             <p className="text-hz-body">अगले 30 दिनों की व्रत सूची अभी उपलब्ध नहीं।</p>
           ) : (
-            // Every vrat of the next 30 days, in a box capped at ~4.5 rows so the next row peeks out and
-            // signals the scroll. The inner padding (offset by the negative margin) leaves room for the
-            // cards' hover lift and shadow, which the scroll box would otherwise clip.
-            <ul
-              aria-label={`अगले 30 दिनों के ${vrats.length} व्रत`}
-              className="bz-scroll-thin -mx-1 flex max-h-[17.5rem] flex-col gap-2 overflow-y-auto overscroll-y-contain px-1 pb-3 pt-1"
-            >
+            // Every vrat of the next 30 days, all rows shown in full: no inner scroll box, so no row is ever
+            // cut off (T-29849: "last row fully visible").
+            <ul aria-label={`अगले 30 दिनों के ${vrats.length} व्रत`} className="flex flex-col gap-2">
               {vrats.map((v, i) => {
                 const katha = kathas[i];
                 return (
