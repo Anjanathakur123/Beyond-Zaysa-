@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { pathExists } from "./lib/known-paths";
+import { markKnownPathsStale, pathExists } from "./lib/known-paths";
+import { bearerToken, secretMatches } from "./lib/revalidate";
 
 /**
  * Answers unknown URLs (and listing pages past the last one) with a real 404 before rendering starts. Without
@@ -7,6 +8,13 @@ import { pathExists } from "./lib/known-paths";
  * See lib/known-paths.ts.
  */
 export async function proxy(request: NextRequest) {
+  // The publish webhook (app/api/revalidate) isn't a page: let it through, and tell the path index to rebuild.
+  if (request.nextUrl.pathname.startsWith("/api/")) {
+    if (request.method === "POST" && secretMatches(bearerToken(request.headers.get("authorization")), process.env.REVALIDATE_SECRET)) {
+      markKnownPathsStale();
+    }
+    return NextResponse.next();
+  }
   const exists = await pathExists(request.nextUrl.pathname);
   if (exists === false) {
     return NextResponse.rewrite(new URL("/_not-found", request.url), { status: 404 });
@@ -16,6 +24,6 @@ export async function proxy(request: NextRequest) {
 
 export const config = {
   // Everything except "/", files, Next internals, and the paths next.config.ts sends to WordPress
-  // (/category/, /wp-content/) and the feed.
-  matcher: ["/((?!_next/|api/|category(?:/|$)|feed/?$|wp-content/|.*\\.[a-z0-9]+$).+)"],
+  // (/category/, /wp-content/) and the feed, plus /api/revalidate/ only (see above).
+  matcher: ["/((?!_next/|api/|category(?:/|$)|feed/?$|wp-content/|.*\\.[a-z0-9]+$).+)", "/api/revalidate/"],
 };

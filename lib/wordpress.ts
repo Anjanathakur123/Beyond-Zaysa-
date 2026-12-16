@@ -1,5 +1,6 @@
 import { cacheLife, cacheTag } from "next/cache";
 import { cleanListenLead } from "./excerpt";
+import { TAGS, itemTag } from "./revalidate";
 
 /* ------------------------------------------------------------------ */
 /* Types                                                               */
@@ -55,6 +56,16 @@ export const CATEGORY_IDS = {
   heritage: [7, 15, 11, 16],
   culture: [8, 13, 17, 14],
 } as const;
+
+/**
+ * Cache lifetimes. Everything expires after 30 days so an already-built page is still served (stale) while
+ * WordPress is down; `revalidate` is how soon a visit triggers a refresh. Saves in WordPress expire the tags
+ * sooner (app/api/revalidate).
+ */
+const THIRTY_DAYS = 2592000;
+const LIST_LIFE = { stale: 300, revalidate: 900, expire: THIRTY_DAYS };
+const ITEM_LIFE = { stale: 60, revalidate: 3600, expire: THIRTY_DAYS };
+const USER_LIFE = { stale: 3600, revalidate: 86400, expire: THIRTY_DAYS };
 
 /* ------------------------------------------------------------------ */
 /* Helpers                                                             */
@@ -118,16 +129,42 @@ export function cleanExcerpt(html: string, title = ""): string {
   return text && text !== plain ? `${lead}…` : lead;
 }
 
+/**
+ * fetch with up to two retries (500ms, 1.5s apart) for transient failures only: a network error, a timeout, 429 or
+ * 5xx. Other statuses return at once for the caller to judge. The last failure is thrown, never swallowed, so an
+ * outage still reaches error.tsx instead of turning into a 404. The build gets a longer timeout because ~180 pages
+ * ask a slow WordPress at once.
+ */
+async function fetchWp(url: string): Promise<Response> {
+  const timeout = process.env.NEXT_PHASE === "phase-production-build" ? 30000 : 15000;
+  for (let attempt = 0; ; attempt++) {
+    try {
+      const res = await fetch(url, { signal: AbortSignal.timeout(timeout) });
+      if ((res.status === 429 || res.status >= 500) && attempt < 2) {
+        await res.body?.cancel();
+      } else {
+        return res;
+      }
+    } catch (error) {
+      if (attempt >= 2) throw error;
+    }
+    await new Promise((resolve) => setTimeout(resolve, attempt === 0 ? 500 : 1500));
+  }
+}
+
 async function fetchJson<T>(url: string): Promise<T> {
-  const res = await fetch(url, { signal: AbortSignal.timeout(15000) });
+  const res = await fetchWp(url);
   if (!res.ok) throw new Error(`Request failed (${res.status}) for ${new URL(url).pathname}`);
   return (await res.json()) as T;
 }
 
 async function fetchJsonWithPages<T>(url: string): Promise<{ data: T; totalPages: number; total: number }> {
-  const res = await fetch(url, { signal: AbortSignal.timeout(15000) });
-  // WP answers 400 (rest_post_invalid_page_number) for pages past the end; treat as an empty page.
-  if (res.status === 400) return { data: [] as unknown as T, totalPages: 0, total: 0 };
+  const res = await fetchWp(url);
+  // WP answers 400 (rest_post_invalid_page_number) for pages past the end; treat only that as an empty page.
+  if (res.status === 400) {
+    const body = (await res.json().catch(() => null)) as { code?: string } | null;
+    if (body?.code === "rest_post_invalid_page_number") return { data: [] as unknown as T, totalPages: 0, total: 0 };
+  }
   if (!res.ok) throw new Error(`Request failed (${res.status}) for ${new URL(url).pathname}`);
   return { data: (await res.json()) as T, totalPages: Number(res.headers.get("x-wp-totalpages") ?? "1") || 1,
     total: Number(res.headers.get("x-wp-total") ?? "0") || 0,
@@ -177,7 +214,7 @@ function normalizePost(raw: any): Post {
 /** Latest posts from the given category ids (parent + children for a pillar). */
 export async function getPosts(categoryIds: number[], perPage: number): Promise<Post[]> {
   "use cache";
-  cacheLife({ stale: 300, revalidate: 900, expire: 86400 });
+  cacheLife(LIST_LIFE);
   cacheTag("wordpress-posts");
   const url = `${apiBase()}/posts?_embed&per_page=${perPage}&categories=${categoryIds.join(",")}`;
   const data = await fetchJson<unknown[]>(url);
@@ -187,7 +224,7 @@ export async function getPosts(categoryIds: number[], perPage: number): Promise<
 /** One page of posts from the given category ids (parent + children), plus the total page count. */
 export async function getPostsPage(categoryIds: number[], page: number, perPage: number): Promise<PostsPage> {
   "use cache";
-  cacheLife({ stale: 300, revalidate: 900, expire: 86400 });
+  cacheLife(LIST_LIFE);
   cacheTag("wordpress-posts");
   const url = `${apiBase()}/posts?_embed=wp:featuredmedia,wp:term&per_page=${perPage}&page=${page}&categories=${categoryIds.join(",")}`;
   const { data, totalPages, total } = await fetchJsonWithPages<unknown[]>(url);
@@ -200,7 +237,7 @@ export async function getPostsPage(categoryIds: number[], page: number, perPage:
  */
 export async function getCategoryCounts(): Promise<Record<number, number>> {
   "use cache";
-  cacheLife({ stale: 300, revalidate: 900, expire: 86400 });
+  cacheLife(LIST_LIFE);
   cacheTag("wordpress-posts");
   const data = await fetchJson<{ id: number; count: number }[]>(`${apiBase()}/categories?per_page=100&_fields=id,count`);
   return Object.fromEntries(data.map((c) => [c.id, c.count]));
@@ -229,6 +266,8 @@ function normalizeFull(raw: any): FullPost {
 
 async function getBySlug(type: "posts" | "vrat-katha" | "pages", slug: string): Promise<FullPost | null> {
   const data = await fetchJson<unknown[]>(`${apiBase()}/${type}?_embed=wp:featuredmedia,wp:term,author&slug=${encodeURIComponent(slug)}`);
+  // A non-array answer is WordPress failing, not "no such item": throw so it never reads as a 404.
+  if (!Array.isArray(data)) throw new Error(`Unexpected answer for ${type} slug lookup`);
   return data.length > 0 ? normalizeFull(data[0]) : null;
 }
 
@@ -248,6 +287,16 @@ function permalinkKey(link: string): string {
   return (path.replace(/\/+$/, "") || "/").toLowerCase();
 }
 
+/** Every item of a REST type (per_page=100): page 1 gives X-WP-TotalPages, the rest load in parallel (max 20 pages). */
+async function fetchAllPages<T>(type: string, fields: string): Promise<T[]> {
+  const url = (page: number) => `${apiBase()}/${type}?per_page=100&page=${page}&_fields=${fields}`;
+  const first = await fetchJsonWithPages<T[]>(url(1));
+  const rest = await Promise.all(
+    Array.from({ length: Math.min(first.totalPages, 20) - 1 }, async (_, i) => (await fetchJsonWithPages<T[]>(url(i + 2))).data),
+  );
+  return [first.data, ...rest].flat();
+}
+
 /**
  * Permalink -> slug for every post and vrat katha. Some items have a custom permalink in WordPress that is not
  * their slug (e.g. slug "satayug-se-kaliyug", URL /stories/satayug-se-kaliyug-kyon-badla-insaan-ka-aakar), so
@@ -255,17 +304,12 @@ function permalinkKey(link: string): string {
  */
 async function getPermalinkIndex(): Promise<Record<string, { type: "posts" | "vrat-katha"; slug: string }>> {
   "use cache";
-  cacheLife({ stale: 300, revalidate: 900, expire: 86400 });
-  cacheTag("wordpress-posts");
-  cacheTag("wordpress-vrat-katha");
+  cacheLife(LIST_LIFE);
+  cacheTag(TAGS.permalinks);
   const index: Record<string, { type: "posts" | "vrat-katha"; slug: string }> = {};
   for (const type of ["posts", "vrat-katha"] as const) {
-    for (let page = 1; page <= 20; page++) {
-      const { data, totalPages } = await fetchJsonWithPages<{ slug: string; link: string }[]>(
-        `${apiBase()}/${type}?per_page=100&page=${page}&_fields=slug,link`,
-      );
-      for (const item of data) index[permalinkKey(item.link)] = { type, slug: item.slug };
-      if (page >= totalPages || data.length === 0) break;
+    for (const item of await fetchAllPages<{ slug: string; link: string }>(type, "slug,link")) {
+      index[permalinkKey(item.link)] = { type, slug: item.slug };
     }
   }
   return index;
@@ -285,43 +329,50 @@ export async function getByPermalink(path: string): Promise<{ type: "posts" | "v
 /** Single post by slug, or null when WordPress has none. */
 export async function getPostBySlug(slug: string): Promise<FullPost | null> {
   "use cache";
-  cacheLife({ stale: 60, revalidate: 300, expire: 86400 });
-  cacheTag("wordpress-posts");
+  cacheLife(ITEM_LIFE);
+  cacheTag(itemTag("posts", slug));
   return getBySlug("posts", slug);
 }
 
 /** Single `vrat-katha` item by slug, or null. */
 export async function getVratBySlug(slug: string): Promise<FullPost | null> {
   "use cache";
-  cacheLife({ stale: 60, revalidate: 300, expire: 86400 });
-  cacheTag("wordpress-vrat-katha");
+  cacheLife(ITEM_LIFE);
+  cacheTag(itemTag("vrat-katha", slug));
   return getBySlug("vrat-katha", slug);
 }
 
 /** WordPress page by slug, or null. */
 export async function getPageBySlug(slug: string): Promise<FullPost | null> {
   "use cache";
-  cacheLife({ stale: 60, revalidate: 300, expire: 86400 });
-  cacheTag("wordpress-pages");
+  cacheLife(ITEM_LIFE);
+  cacheTag("wordpress-pages", itemTag("pages", slug));
   return getBySlug("pages", slug);
 }
 
-/** Links of the most recent posts and vrat kathas, for generateStaticParams. */
-export async function getRecentLinks(perType: number): Promise<string[]> {
+/**
+ * Permalink and type of every post, vrat katha and page, for generateStaticParams. One type failing doesn't hide
+ * the others; throws when all three fail.
+ */
+export async function getAllLinks(): Promise<{ type: "posts" | "vrat-katha" | "pages"; link: string }[]> {
   "use cache";
-  cacheLife({ stale: 300, revalidate: 900, expire: 86400 });
-  cacheTag("wordpress-posts");
-  const [posts, vrat] = await Promise.all([
-    fetchJson<{ link: string }[]>(`${apiBase()}/posts?per_page=${perType}&_fields=link`),
-    fetchJson<{ link: string }[]>(`${apiBase()}/vrat-katha?per_page=${perType}&_fields=link`),
-  ]);
-  return [...posts, ...vrat].map((p) => p.link);
+  cacheLife(LIST_LIFE);
+  cacheTag(TAGS.permalinks);
+  const types = ["posts", "vrat-katha", "pages"] as const;
+  const results = await Promise.allSettled(types.map((type) => fetchAllPages<{ link: string }>(type, "link")));
+  if (results.every((r) => r.status === "rejected")) throw new Error("WordPress links unavailable");
+  const links: { type: (typeof types)[number]; link: string }[] = [];
+  for (const [i, result] of results.entries()) {
+    if (result.status === "fulfilled") links.push(...result.value.map((item) => ({ type: types[i], link: item.link })));
+    else console.error(`[beyond-zasya] ${types[i]} links unavailable:`, result.reason instanceof Error ? result.reason.message : result.reason);
+  }
+  return links;
 }
 
 /** Latest posts from any category. */
 export async function getLatestPosts(perPage: number): Promise<Post[]> {
   "use cache";
-  cacheLife({ stale: 300, revalidate: 900, expire: 86400 });
+  cacheLife(LIST_LIFE);
   cacheTag("wordpress-posts");
   const data = await fetchJson<unknown[]>(`${apiBase()}/posts?_embed&per_page=${perPage}`);
   return data.map(normalizePost);
@@ -330,7 +381,7 @@ export async function getLatestPosts(perPage: number): Promise<Post[]> {
 /** Posts by slug, in the order given. Missing slugs are skipped. */
 export async function getPostsBySlugs(slugs: string[]): Promise<Post[]> {
   "use cache";
-  cacheLife({ stale: 300, revalidate: 900, expire: 86400 });
+  cacheLife(LIST_LIFE);
   cacheTag("wordpress-posts");
   const url = `${apiBase()}/posts?_embed&per_page=${slugs.length}&slug=${slugs.map(encodeURIComponent).join(",")}`;
   const data = await fetchJson<unknown[]>(url);
@@ -341,7 +392,7 @@ export async function getPostsBySlugs(slugs: string[]): Promise<Post[]> {
 /** One page of `vrat-katha` items in a vrat category, plus the total page count. */
 export async function getVratPage(categoryId: number, page: number, perPage: number): Promise<PostsPage> {
   "use cache";
-  cacheLife({ stale: 300, revalidate: 900, expire: 86400 });
+  cacheLife(LIST_LIFE);
   cacheTag("wordpress-vrat-katha");
   const url = `${apiBase()}/vrat-katha?_embed=wp:featuredmedia&per_page=${perPage}&page=${page}&categories=${categoryId}&${LIST_FIELDS}`;
   const { data, totalPages, total } = await fetchJsonWithPages<unknown[]>(url);
@@ -354,7 +405,7 @@ export async function getVratPage(categoryId: number, page: number, perPage: num
  */
 export async function getVratChildren(parentId: number): Promise<(Post & { slug: string })[]> {
   "use cache";
-  cacheLife({ stale: 300, revalidate: 900, expire: 86400 });
+  cacheLife(LIST_LIFE);
   cacheTag("wordpress-vrat-katha");
   const data = await fetchJson<{ slug?: string }[]>(
     `${apiBase()}/vrat-katha?_embed=wp:featuredmedia&parent=${parentId}&per_page=100&${LIST_FIELDS},slug`,
@@ -365,7 +416,7 @@ export async function getVratChildren(parentId: number): Promise<(Post & { slug:
 /** `vrat-katha` items by id (for posts that have no category). */
 export async function getVratByIds(ids: number[]): Promise<Post[]> {
   "use cache";
-  cacheLife({ stale: 300, revalidate: 900, expire: 86400 });
+  cacheLife(LIST_LIFE);
   cacheTag("wordpress-vrat-katha");
   if (ids.length === 0) return [];
   const data = await fetchJson<unknown[]>(`${apiBase()}/vrat-katha?_embed=wp:featuredmedia&include=${ids.join(",")}&per_page=${ids.length}&${LIST_FIELDS}`);
@@ -375,7 +426,7 @@ export async function getVratByIds(ids: number[]): Promise<Post[]> {
 /** Every published vrat katha (all categories, plus uncategorized ones), title/link/excerpt only — the search index. */
 export async function getAllVratForSearch(): Promise<Post[]> {
   "use cache";
-  cacheLife({ stale: 300, revalidate: 900, expire: 86400 });
+  cacheLife(LIST_LIFE);
   cacheTag("wordpress-vrat-katha");
   const fields = "_fields=id,title,excerpt,link,date";
   const first = await fetchJsonWithPages<unknown[]>(`${apiBase()}/vrat-katha?per_page=100&page=1&${fields}`);
@@ -403,7 +454,7 @@ function normalizeStory(s: any): WebStory {
 /** One page of web stories plus the total page count (X-WP-TotalPages). */
 export async function getWebStoriesPage(page: number, perPage: number): Promise<{ stories: WebStory[]; totalPages: number }> {
   "use cache";
-  cacheLife({ stale: 300, revalidate: 900, expire: 86400 });
+  cacheLife(LIST_LIFE);
   cacheTag("wordpress-web-stories");
   const url = `${wpJsonRoot()}/web-stories/v1/web-story?per_page=${perPage}&page=${page}&_fields=id,link,title,story_poster`;
   const { data, totalPages } = await fetchJsonWithPages<unknown[]>(url);
@@ -413,7 +464,7 @@ export async function getWebStoriesPage(page: number, perPage: number): Promise<
 /** Web stories live under wp-json/web-stories/v1, not wp/v2. */
 export async function getWebStories(perPage: number): Promise<WebStory[]> {
   "use cache";
-  cacheLife({ stale: 300, revalidate: 900, expire: 86400 });
+  cacheLife(LIST_LIFE);
   cacheTag("wordpress-web-stories");
   const url = `${wpJsonRoot()}/web-stories/v1/web-story?per_page=${perPage}&_fields=id,link,title,story_poster`;
   const data = await fetchJson<unknown[]>(url);
@@ -429,7 +480,7 @@ export type WpAuthorProfile = WpAuthor & { bio: string };
 /** One author by slug, or null when there is no such public author. */
 export async function getAuthorBySlug(slug: string): Promise<WpAuthorProfile | null> {
   "use cache";
-  cacheLife({ stale: 3600, revalidate: 86400, expire: 604800 });
+  cacheLife(USER_LIFE);
   cacheTag("wordpress-users");
   const data = await fetchJson<{ id: number; name: string; slug: string; description?: string }[]>(
     `${apiBase()}/users?slug=${encodeURIComponent(slug)}&_fields=id,name,slug,description`,
@@ -442,7 +493,7 @@ export async function getAuthorBySlug(slug: string): Promise<WpAuthorProfile | n
 /** Newest posts by one author (posts only: the vrat-katha type ignores the author filter), plus the total. */
 export async function getAuthorPostsPage(authorId: number, page: number, perPage: number): Promise<PostsPage> {
   "use cache";
-  cacheLife({ stale: 300, revalidate: 900, expire: 86400 });
+  cacheLife(LIST_LIFE);
   cacheTag("wordpress-posts");
   const url = `${apiBase()}/posts?_embed=wp:featuredmedia,wp:term&per_page=${perPage}&page=${page}&author=${authorId}&_fields=id,title,excerpt,link,date,_links,_embedded`;
   const { data, totalPages, total } = await fetchJsonWithPages<unknown[]>(url);
@@ -452,7 +503,7 @@ export async function getAuthorPostsPage(authorId: number, page: number, perPage
 /** Public WordPress authors (the site account "admin" is excluded). */
 export async function getAuthors(): Promise<WpAuthor[]> {
   "use cache";
-  cacheLife({ stale: 3600, revalidate: 86400, expire: 604800 });
+  cacheLife(USER_LIFE);
   cacheTag("wordpress-users");
   const data = await fetchJson<WpAuthor[]>(`${apiBase()}/users?per_page=50&_fields=id,name,slug`);
   return data
@@ -466,7 +517,7 @@ export async function getAuthors(): Promise<WpAuthor[]> {
  */
 export async function searchContent(query: string, limit: number): Promise<{ posts: Post[]; total: number }> {
   "use cache";
-  cacheLife({ stale: 300, revalidate: 900, expire: 86400 });
+  cacheLife(LIST_LIFE);
   cacheTag("wordpress-posts", "wordpress-vrat-katha");
   const q = encodeURIComponent(query);
   const perPage = Math.min(100, limit);

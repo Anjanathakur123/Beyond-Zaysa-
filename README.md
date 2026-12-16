@@ -30,6 +30,7 @@ fresh clone or copy needs its own.
 | `GA_PROPERTY_ID`, `GA_CLIENT_EMAIL`, `GA_PRIVATE_KEY` | "Most read" lists from Google Analytics (without them, a hand-picked list) |
 | `SMTP_*`, `CONTACT_TO_EMAIL`, `CONTACT_FROM_EMAIL` | Contact form email |
 | `BREVO_*` | Newsletter sign-up |
+| `REVALIDATE_SECRET` | Secret for the publish webhook `POST /api/revalidate/` (see below); blank refuses every call |
 | `GA_ID` | GA4 measurement id (`G-…`); analytics loads only after cookie consent |
 | `SMRITI_API_URL` | Panchang API base (defaults to `https://smriti-api.zasyasolutions.com/v1`) |
 
@@ -70,6 +71,31 @@ Options:
 - `--out <file>`: where to write the report
 - `--concurrency <n>`: how many paths to check at once (default 4)
 - `--limit <n>`: check only the first `n` URLs, for a quick run
+
+## Publish webhook
+
+Saving a post, vrat katha or page in wp-admin refreshes it on the site within seconds, instead of waiting for the
+cache to age out. WordPress calls `POST /api/revalidate/` with `Authorization: Bearer <secret>`.
+
+1. Set `REVALIDATE_SECRET` (a long random value) in the Next.js environment.
+2. Copy `wordpress/mu-plugins/beyond-zasya-revalidate.php` to `wp-content/mu-plugins/` on WordPress and add to
+   `wp-config.php`:
+
+   ```php
+   define( 'BZ_REVALIDATE_URL', 'https://beyondzasya.com/api/revalidate/' );
+   define( 'BZ_REVALIDATE_SECRET', '<same value as REVALIDATE_SECRET>' );
+   ```
+
+   `BZ_REVALIDATE_URL` must end in `/api/revalidate/` (the site uses `trailingSlash: true`, so a URL without the
+   slash gets a 308 redirect) and must be reachable from the WordPress server: `localhost` only works if
+   WordPress runs on the same machine as Next.
+3. Test it (expect `{"ok":true,...}`; a wrong or missing secret gives 401):
+
+   ```bash
+   curl -X POST https://beyondzasya.com/api/revalidate/ \
+     -H "Authorization: Bearer $REVALIDATE_SECRET" -H "Content-Type: application/json" \
+     -d '{"type":"post","slug":"some-post-slug","link":"https://beyondzasya.com/gods/some-post-slug/"}'
+   ```
 
 ## Layout
 

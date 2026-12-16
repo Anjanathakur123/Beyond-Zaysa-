@@ -13,6 +13,10 @@ import { NEWS, RESERVED_ROOT, allCategoryRoutes, getCategoryRoute, getVratRoute 
 
 const TTL_MS = 15 * 60 * 1000;
 const TIMEOUT_MS = 15000;
+/** A path missing from an index older than this triggers one rebuild before it is answered as a 404. */
+const RECHECK_MS = 60 * 1000;
+/** After a failed build, don't ask WordPress again for this long. */
+const FAILURE_BACKOFF_MS = 30 * 1000;
 
 /** Single-segment paths served by their own app route (not the catch-all). */
 const STATIC_ROOT = new Set([...RESERVED_ROOT, "search"]);
@@ -33,16 +37,17 @@ export function pathKey(link: string): string {
   return (path.replace(/\/+$/, "") || "/").toLowerCase();
 }
 
-async function get(url: string): Promise<Response> {
+/** `pastEnd`: a 400 means "page past the last one" (only valid for page 2 and up), not a failure. */
+async function get(url: string, pastEnd = false): Promise<Response> {
   const res = await fetch(url, { signal: AbortSignal.timeout(TIMEOUT_MS) });
-  if (!res.ok && res.status !== 400) throw new Error(`${new URL(url).pathname} answered ${res.status}`);
+  if (!res.ok && !(pastEnd && res.status === 400)) throw new Error(`${new URL(url).pathname} answered ${res.status}`);
   return res;
 }
 
 async function fetchAll<T>(base: string, type: string, fields: string): Promise<T[]> {
   const out: T[] = [];
   for (let page = 1; page <= 20; page++) {
-    const res = await get(`${base}/${type}?per_page=100&page=${page}&_fields=${fields}`);
+    const res = await get(`${base}/${type}?per_page=100&page=${page}&_fields=${fields}`, page > 1);
     if (res.status === 400) break; // past the last page
     const data = (await res.json()) as T[];
     out.push(...data);
@@ -88,18 +93,33 @@ async function buildIndex(): Promise<Index> {
   return { keys, lastPage };
 }
 
+/** `at` is when the build started, so a publish that happened mid-build still marks it stale. */
 let index: (Index & { at: number }) | null = null;
 let pending: Promise<Index> | null = null;
+let staleMarkedAt = 0;
+let failedUntil = 0;
+
+/** Called by proxy.ts when WordPress reports a publish: the next unknown path rebuilds the index before it 404s. */
+export function markKnownPathsStale(): void {
+  staleMarkedAt = Date.now();
+}
 
 function refresh(): Promise<Index> {
-  pending ??= buildIndex()
-    .then((built) => {
-      index = { ...built, at: Date.now() };
-      return built;
-    })
-    .finally(() => {
-      pending = null;
-    });
+  if (!pending) {
+    const startedAt = Date.now();
+    pending = buildIndex()
+      .then((built) => {
+        index = { ...built, at: startedAt };
+        return built;
+      })
+      .catch((error: unknown) => {
+        failedUntil = Date.now() + FAILURE_BACKOFF_MS;
+        throw error;
+      })
+      .finally(() => {
+        pending = null;
+      });
+  }
   return pending;
 }
 
@@ -111,8 +131,14 @@ async function wordpressIndex(): Promise<Index> {
 }
 
 async function lookup(check: (idx: Index) => boolean): Promise<boolean | null> {
+  // A recent build failed: answer from what we have (a hit is still a hit) without asking WordPress again.
+  if (Date.now() < failedUntil) return index && check(index) ? true : null;
   try {
-    return check(await wordpressIndex());
+    const idx = await wordpressIndex();
+    if (check(idx)) return true;
+    // A miss: the item may be newer than the index. Rebuild once (shared by concurrent requests) before saying 404.
+    if (index && staleMarkedAt <= index.at && Date.now() - index.at <= RECHECK_MS) return false;
+    return check(await refresh());
   } catch (error) {
     console.error("[beyond-zasya] known paths unavailable:", error instanceof Error ? error.message : error);
     return null;
