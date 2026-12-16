@@ -301,7 +301,7 @@ export function ListenBar({
         ref={bar}
         className={`flex items-center gap-3.5 rounded-[32px] bg-bz-brown py-2.5 pl-2.5 pr-3.5 text-hz-page ${
           docked
-            ? "max-md:fixed max-md:inset-x-4 max-md:bottom-[calc(16px+env(safe-area-inset-bottom))] max-md:z-40 max-md:shadow-[0_10px_28px_-6px_rgba(43,26,14,0.55)] motion-safe:max-md:animate-[hz-dock-in_220ms_var(--ease-out-strong)]"
+            ? "max-md:fixed max-md:inset-x-4 max-md:bottom-[calc(16px+var(--bz-cookie-bar-h,env(safe-area-inset-bottom)))] max-md:z-40 max-md:shadow-[0_10px_28px_-6px_rgba(43,26,14,0.55)] motion-safe:max-md:animate-[hz-dock-in_220ms_var(--ease-out-strong)]"
             : ""
         }`}
       >
