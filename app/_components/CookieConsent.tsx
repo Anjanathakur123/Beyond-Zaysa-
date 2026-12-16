@@ -86,6 +86,20 @@ export function CookieConsent({ gaId }: { gaId?: string }) {
     if (showBar) bar.current?.focus({ preventScroll: true });
   }, [showBar]);
 
+  // While the bar is up, publish its height as --bz-cookie-bar-h so other bottom-fixed UI (the docked Listen bar)
+  // sits above it instead of being hidden underneath.
+  useEffect(() => {
+    const el = bar.current;
+    if (!showBar || !el) return;
+    const root = document.documentElement;
+    const ro = new ResizeObserver(() => root.style.setProperty("--bz-cookie-bar-h", `${el.offsetHeight}px`));
+    ro.observe(el);
+    return () => {
+      ro.disconnect();
+      root.style.removeProperty("--bz-cookie-bar-h");
+    };
+  }, [showBar]);
+
   const choose = (c: { analytics: boolean; video: boolean }) => {
     saveConsent(c);
     dialog.current?.close();
