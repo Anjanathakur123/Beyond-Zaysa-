@@ -5,8 +5,11 @@ export type ReadingTocItem = { id: string; title: string };
 
 /**
  * Shared reading layout of articles, kathas and the Ekadashi page.
- * - `children`: the body, in the left column. Desktop (lg+) splits the container 70 / 30 (body / side column),
- *   as the user asked; the body fills its column.
+ * - `children`: the body, in the left column. Desktop (lg+) uses a fixed reading measure: the body track is
+ *   up to 44rem (704px) and the side column takes the rest (at least 18rem), out to the hero's right edge. 44rem
+ *   keeps Hindi body text (Mukta 19-20px, about 0.53em per grapheme) at roughly 60-72 graphemes per line, where
+ *   the old 70 / 30 split gave 80+ at 1440px. Lines mixing in English run longer, as Latin letters are narrower.
+ *   Under ~1200px the side column holds at 18rem and only the body narrows; below lg it is one column.
  * - `toc`: contents list built from the body headings. Desktop (lg+): sticky side column; below lg: a
  *   collapsible box at the top of the body, like the privacy page's "इस पेज में".
  * - `aside`: the panchang card. It sits in the side column under the contents on desktop and after the body
@@ -30,7 +33,7 @@ export function ReadingLayout({
 }) {
   return (
     <div className="mx-auto flex w-full max-w-[1332px] flex-col gap-10 px-4 pb-10 pt-7 md:pb-[72px] md:pt-10">
-      <div className="grid gap-8 lg:grid-cols-[minmax(0,7fr)_minmax(0,3fr)] lg:gap-x-12">
+      <div className="grid gap-8 lg:grid-cols-[minmax(0,44rem)_minmax(18rem,1fr)] lg:gap-x-12">
         <article className="flex min-w-0 flex-col gap-6">
           {toc.length > 1 && <TocMobile items={toc} label={tocLabel} />}
           {children}
