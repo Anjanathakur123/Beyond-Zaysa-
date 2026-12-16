@@ -85,14 +85,14 @@ export function ListenBar({
   // "checking" until the browser's voices are known; "none" shows the disabled bar with `unavailable` as the reason
   const [support, setSupport] = useState<"checking" | "ok" | "none">("checking");
   const [unavailable, setUnavailable] = useState("");
-  // once playback has started the bar stays on screen (fixed to the bottom on phones) until it ends
+  // Once playback has started the bar docks to the bottom on phones (16px from the edges, above the safe area and
+  // the cookie bar) and stays there until it ends (T-29848). Desktop keeps it inline: the dock classes are max-md only.
   const [engaged, setEngaged] = useState(false);
-  const [inView, setInView] = useState(true);
   const [barHeight, setBarHeight] = useState(0);
   const slot = useRef<HTMLDivElement>(null);
   const bar = useRef<HTMLDivElement>(null);
   const rate = RATES[rateIdx];
-  const docked = engaged && !inView;
+  const docked = engaged;
 
   // progress, in seconds
   const [elapsed, setElapsed] = useState(0);
@@ -214,15 +214,6 @@ export function ListenBar({
     return () => {
       live = false;
     };
-  }, []);
-
-  // Is the bar's inline spot on screen? (Off screen + playing = fixed to the bottom on phones.)
-  useEffect(() => {
-    const el = slot.current;
-    if (!el) return;
-    const io = new IntersectionObserver(([e]) => setInView(e.isIntersecting));
-    io.observe(el);
-    return () => io.disconnect();
   }, []);
 
   // Keep the inline spot's height while the bar is fixed, and leave room under the page so it covers nothing.
