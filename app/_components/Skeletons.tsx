@@ -63,12 +63,13 @@ export function CategoryListingSkeleton() {
   return (
     <SectionSkeleton className="flex flex-col gap-7">
       <div className="flex items-center justify-between gap-3 border-b border-hz-rule pb-2.5 pt-3">
-        <div className="flex gap-5">
+        {/* Clipped like the real tab row (which scrolls), so the skeleton never widens the page on phones. */}
+        <div className="flex min-w-0 gap-5 overflow-hidden">
           {times(4).map((i) => (
-            <Bone key={i} className="h-5 w-20" />
+            <Bone key={i} className="h-5 w-20 shrink-0" />
           ))}
         </div>
-        <Bone className="h-4 w-14" />
+        <Bone className="h-4 w-14 shrink-0" />
       </div>
       <ArticleGridSkeleton />
     </SectionSkeleton>

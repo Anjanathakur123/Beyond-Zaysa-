@@ -22,8 +22,13 @@ async function submit(prev: NewsletterState, formData: FormData): Promise<Newsle
   }
 }
 
-export function NewsletterForm() {
-  const [state, formAction, pending] = useActionState(submit, INITIAL);
+/**
+ * `previewState` / `previewPending` exist only for the QA states page (/states-preview/): they start the form in a
+ * given state without a server action. Normal pages pass neither, so nothing changes for them.
+ */
+export function NewsletterForm({ previewState, previewPending = false }: { previewState?: NewsletterState; previewPending?: boolean } = {}) {
+  const [state, formAction, livePending] = useActionState(submit, previewState ?? INITIAL);
+  const pending = livePending || previewPending;
   const uid = useId();
   const inputId = `${uid}-email`;
   const msgId = `${uid}-msg`;
@@ -32,9 +37,10 @@ export function NewsletterForm() {
   const inputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
+    if (previewState) return; // a static preview must not steal focus or scroll the page
     if (state.status === "sent") statusRef.current?.focus();
     if (state.status === "invalid") inputRef.current?.focus();
-  }, [state]);
+  }, [state, previewState]);
 
   if (state.status === "sent") {
     return (

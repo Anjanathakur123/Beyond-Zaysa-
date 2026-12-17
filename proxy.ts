@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { markKnownPathsStale, pathExists } from "./lib/known-paths";
+import { statesPreviewAllowed } from "./lib/states-preview";
 import { bearerToken, secretMatches } from "./lib/revalidate";
 
 /**
@@ -14,6 +15,10 @@ export async function proxy(request: NextRequest) {
       markKnownPathsStale();
     }
     return NextResponse.next();
+  }
+  // QA states page: a real 404 unless this host may show it (lib/states-preview.ts).
+  if (/^\/states-preview\/?$/.test(request.nextUrl.pathname) && !statesPreviewAllowed(request.headers.get("host"))) {
+    return NextResponse.rewrite(new URL("/_not-found", request.url), { status: 404 });
   }
   const exists = await pathExists(request.nextUrl.pathname);
   if (exists === false) {

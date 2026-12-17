@@ -11,7 +11,7 @@ const RATES = [1, 1.25, 1.5, 0.75] as const;
 const MAX_CHUNK = 220;
 
 const NO_SPEECH = "इस ब्राउज़र में सुनने की सुविधा नहीं है। लेख पढ़ सकते हैं।";
-const NO_VOICE = "इस डिवाइस पर हिंदी आवाज़ नहीं मिली। लेख पढ़ सकते हैं।";
+export const NO_VOICE = "इस डिवाइस पर हिंदी आवाज़ नहीं मिली। लेख पढ़ सकते हैं।";
 
 const fmt = (sec: number) => {
   const s = Math.max(0, Math.round(sec));
@@ -72,19 +72,22 @@ export function ListenBar({
   title,
   label = "कथा सुनें",
   available = true,
+  previewUnavailable,
 }: {
   targetId: string;
   title: string;
   label?: string;
   /** false when the page has no text to read: shows the muted no-audio bar. */
   available?: boolean;
+  /** QA states page only (/states-preview/): start in the no-audio state with this reason, skipping the voice check. */
+  previewUnavailable?: string;
 }) {
   const [playing, setPlaying] = useState(false);
   const [rateIdx, setRateIdx] = useState(0);
   const [notice, setNotice] = useState<string | null>(null);
   // "checking" until the browser's voices are known; "none" shows the disabled bar with `unavailable` as the reason
-  const [support, setSupport] = useState<"checking" | "ok" | "none">("checking");
-  const [unavailable, setUnavailable] = useState("");
+  const [support, setSupport] = useState<"checking" | "ok" | "none">(previewUnavailable ? "none" : "checking");
+  const [unavailable, setUnavailable] = useState(previewUnavailable ?? "");
   // Once playback has started the bar docks to the bottom on phones (16px from the edges, above the safe area and
   // the cookie bar) and stays there until it ends (T-29848). Desktop keeps it inline: the dock classes are max-md only.
   const [engaged, setEngaged] = useState(false);
@@ -195,6 +198,7 @@ export function ListenBar({
 
   // Is there anything to play with? Decided once the voice list is known (it loads asynchronously).
   useEffect(() => {
+    if (previewUnavailable) return;
     let live = true;
     const check = async (): Promise<{ voice: SpeechSynthesisVoice | null; error: string }> => {
       if (!("speechSynthesis" in window)) return { voice: null, error: NO_SPEECH };
@@ -214,7 +218,7 @@ export function ListenBar({
     return () => {
       live = false;
     };
-  }, []);
+  }, [previewUnavailable]);
 
   // Keep the inline spot's height while the bar is fixed, and leave room under the page so it covers nothing.
   useEffect(() => {
