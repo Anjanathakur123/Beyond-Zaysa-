@@ -88,14 +88,14 @@ export function ListenBar({
   // "checking" until the browser's voices are known; "none" shows the disabled bar with `unavailable` as the reason
   const [support, setSupport] = useState<"checking" | "ok" | "none">(previewUnavailable ? "none" : "checking");
   const [unavailable, setUnavailable] = useState(previewUnavailable ?? "");
-  // Once playback has started the bar docks to the bottom on phones (16px from the edges, above the safe area and
-  // the cookie bar) and stays there until it ends (T-29848). Desktop keeps it inline: the dock classes are max-md only.
-  const [engaged, setEngaged] = useState(false);
   const [barHeight, setBarHeight] = useState(0);
   const slot = useRef<HTMLDivElement>(null);
   const bar = useRef<HTMLDivElement>(null);
   const rate = RATES[rateIdx];
-  const docked = engaged;
+  // While audio plays the bar docks to the bottom on phones (16px from the edges, above the safe area and the
+  // cookie bar); pausing or reaching the end puts it back in its place (T-29848). Desktop keeps it inline: the
+  // dock classes are max-md only.
+  const docked = playing;
 
   // progress, in seconds
   const [elapsed, setElapsed] = useState(0);
@@ -138,7 +138,6 @@ export function ListenBar({
         idx.current = 0;
         setElapsed(0);
         setPlaying(false);
-        setEngaged(false);
         return;
       }
       idx.current = i;
@@ -157,7 +156,6 @@ export function ListenBar({
       const end = (starts.current[i] + chunks.current[i].length) / CHARS_PER_SEC;
       tick.current = setInterval(() => setElapsed((e) => Math.min(end, e + r / 4)), 250);
       setPlaying(true);
-      setEngaged(true);
     },
     [stopSpeech],
   );
