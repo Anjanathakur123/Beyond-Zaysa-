@@ -65,7 +65,7 @@ export async function getTopPages(days: number, limit = 100): Promise<PageViews[
 /** The GA report itself, cached for a few hours: the ranking barely moves within a day. Credentials are read
  * inside (never passed in), so they don't become part of the cache key. */
 async function fetchTopPages(propertyId: string, days: number, limit: number): Promise<PageViews[]> {
-  "use cache";
+  "use cache: remote";
   cacheLife({ stale: 3600, revalidate: 6 * 3600, expire: THIRTY_DAYS });
   cacheTag("analytics");
   const config = gaConfig(propertyId);

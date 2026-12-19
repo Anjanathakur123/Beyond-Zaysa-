@@ -157,8 +157,10 @@ async function readSeoHead(wpUrl: string): Promise<HeadRead> {
     const json = (await res.json()) as { success?: boolean; head?: unknown } | null;
     if (json?.success !== true || typeof json.head !== "string") return { ok: false };
     const head = parseRankMathHead(toPublicUrls(json.head));
-    // Rank Math answers a URL WordPress doesn't have with its 404 head ("Page not found", noindex, no canonical).
-    return { ok: true, head: head?.metadata.alternates?.canonical ? head : null };
+    // Rank Math answers a URL WordPress doesn't have with its 404 head ("Page not found", noindex), which names no URL.
+    // A real page's head always does: a canonical, or only og:url when the page is noindexed.
+    const namesUrl = head?.metadata.alternates?.canonical || head?.metadata.openGraph?.url;
+    return { ok: true, head: namesUrl ? head : null };
   } catch {
     return { ok: false };
   }
@@ -170,7 +172,7 @@ async function readSeoHead(wpUrl: string): Promise<HeadRead> {
  * read is cached only briefly.
  */
 export async function getSeoHead(wpUrl: string): Promise<SeoHead | null> {
-  "use cache";
+  "use cache: remote";
   cacheTag("wordpress-head", headTag(new URL(wpUrl).pathname));
   const read = await readSeoHead(wpUrl);
   cacheLife(read.ok ? HEAD_LIFE : HEAD_RETRY_LIFE);
@@ -194,7 +196,7 @@ export async function seoMetadata(publicPath: string, fallback: Metadata, wpUrl:
 
 /** Cached text from WordPress (sitemaps, feed) with its origin rewritten to the public one. Throws on failures so they aren't cached. */
 export async function getWpText(path: string): Promise<{ status: 200 | 404; body: string }> {
-  "use cache";
+  "use cache: remote";
   cacheLife({ stale: 300, revalidate: 900, expire: 86400 });
   cacheTag(TAGS.sitemaps);
   const res = await fetch(`${wpOrigin()}${path}`, { signal: AbortSignal.timeout(15000) });
