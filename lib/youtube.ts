@@ -113,7 +113,7 @@ async function fetchUploadsViaApi(key: string): Promise<Video[]> {
 }
 
 /**
- * Never throws out of a `"use cache"` scope: an error thrown there fails the prerender of every page that reads it,
+ * Never throws out of a cached scope: an error thrown there fails the prerender of every page that reads it,
  * even when the caller catches it (safe() can't help), so one 503 from YouTube's RSS feed would stop the whole build.
  * Instead the failure is logged and cached as an empty list for a few minutes ('minutes': refreshed after about a
  * minute, never short-lived enough to break prerendering), so the next request tries again.
@@ -129,7 +129,7 @@ function noVideos(label: string, error: unknown): Video[] {
  * falls back to the channel's public RSS feed. Empty (briefly cached) when both fail.
  */
 export async function getLatestVideos(limit = 8): Promise<Video[]> {
-  "use cache";
+  "use cache: remote";
   cacheTag("youtube");
   let videos: Video[];
   try {
@@ -149,7 +149,7 @@ export async function getLatestVideos(limit = 8): Promise<Video[]> {
  * Null (briefly cached) when all of them fail, so /videos can show its error state rather than "no videos".
  */
 export async function getAllVideos(): Promise<Video[] | null> {
-  "use cache";
+  "use cache: remote";
   cacheTag("youtube");
   let videos: Video[];
   try {

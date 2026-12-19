@@ -61,6 +61,11 @@ export const CATEGORY_IDS = {
  * Cache lifetimes. Everything expires after 30 days so an already-built page is still served (stale) while
  * WordPress is down; `revalidate` is how soon a visit triggers a refresh. Saves in WordPress expire the tags
  * sooner (app/api/revalidate).
+ *
+ * Readers use "use cache: remote", here and in the other lib files: on serverless hosting plain "use cache" lives in
+ * one instance's memory, so a list rendered at request time (one that reads searchParams) would ask WordPress again on
+ * every visit, and a warm instance could miss a tag another one expired. The host provides the shared store; without
+ * one (`next start`) it is the same in-memory cache as "use cache".
  */
 export const THIRTY_DAYS = 2592000;
 const LIST_LIFE = { stale: 300, revalidate: 900, expire: THIRTY_DAYS };
@@ -213,7 +218,7 @@ function normalizePost(raw: any): Post {
 
 /** Latest posts from the given category ids (parent + children for a pillar). */
 export async function getPosts(categoryIds: number[], perPage: number): Promise<Post[]> {
-  "use cache";
+  "use cache: remote";
   cacheLife(LIST_LIFE);
   cacheTag("wordpress-posts");
   const url = `${apiBase()}/posts?_embed&per_page=${perPage}&categories=${categoryIds.join(",")}`;
@@ -223,7 +228,7 @@ export async function getPosts(categoryIds: number[], perPage: number): Promise<
 
 /** One page of posts from the given category ids (parent + children), plus the total page count. */
 export async function getPostsPage(categoryIds: number[], page: number, perPage: number): Promise<PostsPage> {
-  "use cache";
+  "use cache: remote";
   cacheLife(LIST_LIFE);
   cacheTag("wordpress-posts");
   const url = `${apiBase()}/posts?_embed=wp:featuredmedia,wp:term&per_page=${perPage}&page=${page}&categories=${categoryIds.join(",")}`;
@@ -236,7 +241,7 @@ export async function getPostsPage(categoryIds: number[], page: number, perPage:
  * date). Used for the "N लेख" badges instead of one posts query per category, which could time out and read as 0.
  */
 export async function getCategoryCounts(): Promise<Record<number, number>> {
-  "use cache";
+  "use cache: remote";
   cacheLife(LIST_LIFE);
   cacheTag("wordpress-posts");
   const data = await fetchJson<{ id: number; count: number }[]>(`${apiBase()}/categories?per_page=100&_fields=id,count`);
@@ -303,7 +308,7 @@ async function fetchAllPages<T>(type: string, fields: string): Promise<T[]> {
  * the URL's last segment can't always be looked up as a slug. Only slug + link are fetched, so this stays small.
  */
 async function getPermalinkIndex(): Promise<Record<string, { type: "posts" | "vrat-katha"; slug: string }>> {
-  "use cache";
+  "use cache: remote";
   cacheLife(LIST_LIFE);
   cacheTag(TAGS.permalinks);
   const index: Record<string, { type: "posts" | "vrat-katha"; slug: string }> = {};
@@ -328,7 +333,7 @@ export async function getByPermalink(path: string): Promise<{ type: "posts" | "v
 
 /** Single post by slug, or null when WordPress has none. */
 export async function getPostBySlug(slug: string): Promise<FullPost | null> {
-  "use cache";
+  "use cache: remote";
   cacheLife(ITEM_LIFE);
   cacheTag(itemTag("posts", slug));
   return getBySlug("posts", slug);
@@ -336,7 +341,7 @@ export async function getPostBySlug(slug: string): Promise<FullPost | null> {
 
 /** Single `vrat-katha` item by slug, or null. */
 export async function getVratBySlug(slug: string): Promise<FullPost | null> {
-  "use cache";
+  "use cache: remote";
   cacheLife(ITEM_LIFE);
   cacheTag(itemTag("vrat-katha", slug));
   return getBySlug("vrat-katha", slug);
@@ -344,7 +349,7 @@ export async function getVratBySlug(slug: string): Promise<FullPost | null> {
 
 /** WordPress page by slug, or null. */
 export async function getPageBySlug(slug: string): Promise<FullPost | null> {
-  "use cache";
+  "use cache: remote";
   cacheLife(ITEM_LIFE);
   cacheTag("wordpress-pages", itemTag("pages", slug));
   return getBySlug("pages", slug);
@@ -352,7 +357,7 @@ export async function getPageBySlug(slug: string): Promise<FullPost | null> {
 
 /**
  * Permalink and type of every post, vrat katha and page, for generateStaticParams. One type failing doesn't hide
- * the others; throws when all three fail.
+ * the others; throws when all three fail. Plain "use cache": only the build reads it.
  */
 export async function getAllLinks(): Promise<{ type: "posts" | "vrat-katha" | "pages"; link: string }[]> {
   "use cache";
@@ -371,7 +376,7 @@ export async function getAllLinks(): Promise<{ type: "posts" | "vrat-katha" | "p
 
 /** Latest posts from any category. */
 export async function getLatestPosts(perPage: number): Promise<Post[]> {
-  "use cache";
+  "use cache: remote";
   cacheLife(LIST_LIFE);
   cacheTag("wordpress-posts");
   const data = await fetchJson<unknown[]>(`${apiBase()}/posts?_embed&per_page=${perPage}`);
@@ -380,7 +385,7 @@ export async function getLatestPosts(perPage: number): Promise<Post[]> {
 
 /** Posts by slug, in the order given. Missing slugs are skipped. */
 export async function getPostsBySlugs(slugs: string[]): Promise<Post[]> {
-  "use cache";
+  "use cache: remote";
   cacheLife(LIST_LIFE);
   cacheTag("wordpress-posts");
   const url = `${apiBase()}/posts?_embed&per_page=${slugs.length}&slug=${slugs.map(encodeURIComponent).join(",")}`;
@@ -391,7 +396,7 @@ export async function getPostsBySlugs(slugs: string[]): Promise<Post[]> {
 
 /** One page of `vrat-katha` items in a vrat category, plus the total page count. */
 export async function getVratPage(categoryId: number, page: number, perPage: number): Promise<PostsPage> {
-  "use cache";
+  "use cache: remote";
   cacheLife(LIST_LIFE);
   cacheTag("wordpress-vrat-katha");
   const url = `${apiBase()}/vrat-katha?_embed=wp:featuredmedia&per_page=${perPage}&page=${page}&categories=${categoryId}&${LIST_FIELDS}`;
@@ -404,7 +409,7 @@ export async function getVratPage(categoryId: number, page: number, perPage: num
  * Empty for a katha without children.
  */
 export async function getVratChildren(parentId: number): Promise<(Post & { slug: string })[]> {
-  "use cache";
+  "use cache: remote";
   cacheLife(LIST_LIFE);
   cacheTag("wordpress-vrat-katha");
   const data = await fetchJson<{ slug?: string }[]>(
@@ -415,7 +420,7 @@ export async function getVratChildren(parentId: number): Promise<(Post & { slug:
 
 /** `vrat-katha` items by id (for posts that have no category). */
 export async function getVratByIds(ids: number[]): Promise<Post[]> {
-  "use cache";
+  "use cache: remote";
   cacheLife(LIST_LIFE);
   cacheTag("wordpress-vrat-katha");
   if (ids.length === 0) return [];
@@ -425,7 +430,7 @@ export async function getVratByIds(ids: number[]): Promise<Post[]> {
 
 /** Every published vrat katha (all categories, plus uncategorized ones), title/link/excerpt only — the search index. */
 export async function getAllVratForSearch(): Promise<Post[]> {
-  "use cache";
+  "use cache: remote";
   cacheLife(LIST_LIFE);
   cacheTag("wordpress-vrat-katha");
   const fields = "_fields=id,title,excerpt,link,date";
@@ -453,7 +458,7 @@ function normalizeStory(s: any): WebStory {
 
 /** One page of web stories plus the total page count (X-WP-TotalPages). */
 export async function getWebStoriesPage(page: number, perPage: number): Promise<{ stories: WebStory[]; totalPages: number }> {
-  "use cache";
+  "use cache: remote";
   cacheLife(LIST_LIFE);
   cacheTag("wordpress-web-stories");
   const url = `${wpJsonRoot()}/web-stories/v1/web-story?per_page=${perPage}&page=${page}&_fields=id,link,title,story_poster`;
@@ -463,7 +468,7 @@ export async function getWebStoriesPage(page: number, perPage: number): Promise<
 
 /** Web stories live under wp-json/web-stories/v1, not wp/v2. */
 export async function getWebStories(perPage: number): Promise<WebStory[]> {
-  "use cache";
+  "use cache: remote";
   cacheLife(LIST_LIFE);
   cacheTag("wordpress-web-stories");
   const url = `${wpJsonRoot()}/web-stories/v1/web-story?per_page=${perPage}&_fields=id,link,title,story_poster`;
@@ -479,7 +484,7 @@ export type WpAuthorProfile = WpAuthor & { bio: string };
 
 /** One author by slug, or null when there is no such public author. */
 export async function getAuthorBySlug(slug: string): Promise<WpAuthorProfile | null> {
-  "use cache";
+  "use cache: remote";
   cacheLife(USER_LIFE);
   cacheTag("wordpress-users");
   const data = await fetchJson<{ id: number; name: string; slug: string; description?: string }[]>(
@@ -494,7 +499,7 @@ export async function getAuthorBySlug(slug: string): Promise<WpAuthorProfile | n
 
 /** Newest posts by one author (posts only: the vrat-katha type ignores the author filter), plus the total. */
 export async function getAuthorPostsPage(authorId: number, page: number, perPage: number): Promise<PostsPage> {
-  "use cache";
+  "use cache: remote";
   cacheLife(LIST_LIFE);
   cacheTag("wordpress-posts");
   const url = `${apiBase()}/posts?_embed=wp:featuredmedia,wp:term&per_page=${perPage}&page=${page}&author=${authorId}&_fields=id,title,excerpt,link,date,_links,_embedded`;
@@ -504,7 +509,7 @@ export async function getAuthorPostsPage(authorId: number, page: number, perPage
 
 /** Public WordPress authors (the site account "admin" is excluded). */
 export async function getAuthors(): Promise<WpAuthor[]> {
-  "use cache";
+  "use cache: remote";
   cacheLife(USER_LIFE);
   cacheTag("wordpress-users");
   const data = await fetchJson<WpAuthor[]>(`${apiBase()}/users?per_page=50&_fields=id,name,slug`);
@@ -516,6 +521,7 @@ export async function getAuthors(): Promise<WpAuthor[]> {
 /**
  * Site search (WordPress `search=`, ranked by relevance) across articles and vrat kathas.
  * Returns up to `limit` results — articles first, then kathas — plus the combined total.
+ * Plain "use cache": the key is free text, so a shared store would fill with entries nobody reads again.
  */
 export async function searchContent(query: string, limit: number): Promise<{ posts: Post[]; total: number }> {
   "use cache";

@@ -47,7 +47,7 @@ export function todayIst(now: Date = new Date()): string {
  * over at IST midnight on its own; the entry is refreshed every few hours in case upstream corrects data.
  */
 async function getSmritiDay(dateIso: string, city: string): Promise<SmritiDay> {
-  "use cache";
+  "use cache: remote";
   cacheLife({ stale: 3600, revalidate: 6 * 3600, expire: 2 * 86400 });
   cacheTag("panchang");
   const url = `${SMRITI_BASE}/panchang/day/${encodeURIComponent(dateIso)}?city=${encodeURIComponent(city)}`;

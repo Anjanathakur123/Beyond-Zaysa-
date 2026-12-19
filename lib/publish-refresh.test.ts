@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import * as nodeModule from "node:module";
 import { afterEach, beforeEach, test } from "node:test";
 import type { TestContext } from "node:test";
@@ -16,19 +17,23 @@ const nextCacheStub =
     export const cacheTag = (...t) => void c.tags.push(...t);
     export const cacheLife = (l) => void c.lives.push(l);
     export const revalidateTag = (t, p) => void c.revalidated.push([t, p]);`);
+const nextConstantsStub = 'data:text/javascript,export const PHASE_PRODUCTION_BUILD = "phase-production-build";';
 
-// Plain Node can't run next/cache outside a Next server, nor resolve "@/..." and extensionless imports.
+// Plain Node can't run next/cache outside a Next server, nor import next/constants by name, nor resolve "@/..." and
+// extensionless imports.
 (nodeModule as unknown as { registerHooks(h: Hooks): void }).registerHooks({
   resolve(specifier, context, next) {
     if (specifier === "next/cache") return { url: nextCacheStub, shortCircuit: true };
     if (specifier.startsWith("@/")) return next(new URL(`../${specifier.slice(2)}.ts`, import.meta.url).href, context);
-    return next(/^\.\/[\w-]+$/.test(specifier) ? `${specifier}.ts` : specifier, context);
+    if (specifier === "next/constants") return { url: nextConstantsStub, shortCircuit: true };
+    return next(/^\.\/[\w/-]+$/.test(specifier) ? `${specifier}.ts` : specifier, context);
   },
 });
 process.env.WORDPRESS_API_URL = "https://wp.example/wp-json/wp/v2";
-const { getSeoHead } = await import("./seo.ts");
+const { getSeoHead, seoMetadata } = await import("./seo.ts");
 const { getAllLinks, getAuthorBySlug } = await import("./wordpress.ts");
 const { POST } = await import("../app/api/revalidate/route.ts");
+const { default: nextConfig } = await import("../next.config.ts");
 
 /** The contract: a head is re-read about every 6 hours, a failed read after 5 minutes, and nothing lives past 30 days. */
 const THIRTY_DAYS = 30 * 24 * 3600;
@@ -65,8 +70,16 @@ function rankMath(head: string): Response {
 const REAL_HEAD =
   '<title>Maa Kali | Beyond Zasya</title><meta name="description" content="About Maa Kali." />' +
   '<link rel="canonical" href="https://wp.example/gods/maa-kali/" />';
-// Rank Math's answer for a URL WordPress doesn't have: a title, but no canonical.
-const NO_HEAD = '<title>Page not found - Beyond Zasya</title><meta name="robots" content="noindex" />';
+// Rank Math leaves the canonical out of a noindexed page's head; og:url is still the page's URL.
+const NOINDEX_HEAD =
+  '<title>Ekadashi | Beyond Zasya</title><meta name="description" content="About Ekadashi." />' +
+  '<meta name="robots" content="nofollow, noindex"/><meta property="og:type" content="article" />' +
+  '<meta property="og:url" content="https://wp.example/vrat-katha/ekadashi/" />' +
+  '<script type="application/ld+json" class="rank-math-schema">{"@id":"https:\\/\\/wp.example\\/vrat-katha\\/ekadashi\\/"}</script>';
+// Rank Math's answer for a URL WordPress doesn't have: a title and og tags, but neither a canonical nor og:url.
+const NO_HEAD =
+  '<title>Page not found - Beyond Zasya</title><meta name="robots" content="follow, noindex"/>' +
+  '<meta property="og:type" content="article" /><meta property="og:title" content="Page not found - Beyond Zasya" />';
 
 function save(body: string, authorization?: string) {
   return POST(new Request("https://site.example/api/revalidate/", { method: "POST", body, headers: authorization ? { authorization } : {} }));
@@ -124,6 +137,21 @@ test("a head Rank Math returns is cached for the long lifetime", async (t) => {
   const head = await getSeoHead("https://wp.example/gods/maa-kali/");
   assert.equal(head?.metadata.alternates?.canonical, "https://beyondzasya.com/gods/maa-kali/");
   assert.deepEqual(calls.lives, [LONG_LIFE]);
+});
+
+test("a noindexed page keeps its own head, with public URLs and no made-up canonical", async (t) => {
+  stubFetch(t, () => rankMath(NOINDEX_HEAD));
+  const wpUrl = "https://wp.example/vrat-katha/ekadashi/";
+  const head = await getSeoHead(wpUrl);
+  assert.deepEqual(calls.lives, [LONG_LIFE]);
+  assert.equal(head?.description, "About Ekadashi.");
+  assert.deepEqual(head?.jsonLd, ['{"@id":"https:\\/\\/beyondzasya.com\\/vrat-katha\\/ekadashi\\/"}']);
+  const metadata = await seoMetadata("/vrat-katha/ekadashi/", { title: "fallback" }, wpUrl);
+  assert.equal(metadata.robots, "nofollow, noindex");
+  assert.deepEqual(metadata.title, { absolute: "Ekadashi | Beyond Zasya" });
+  assert.equal(metadata.description, "About Ekadashi.");
+  assert.equal(metadata.openGraph?.url, "https://beyondzasya.com/vrat-katha/ekadashi/");
+  assert.equal(metadata.alternates, undefined);
 });
 
 test("WordPress answering with no head for the URL is a real answer: null with the long lifetime", async (t) => {
@@ -252,4 +280,28 @@ test("getAuthorBySlug returns null for an empty list and the author for a match"
   );
   assert.equal(await getAuthorBySlug("nobody"), null);
   assert.deepEqual(await getAuthorBySlug("anjana"), { id: 7, name: "Anjana", slug: "anjana", bio: "Writer" });
+});
+
+/* ------------------------------------------------------------------ */
+/* Where cached answers are stored                                     */
+/* ------------------------------------------------------------------ */
+
+test("only the build-time and free-text readers stay out of the shared cache", () => {
+  const plain = ["wordpress", "seo", "smriti", "youtube", "analytics"].flatMap((file) => {
+    const source = readFileSync(new URL(`./${file}.ts`, import.meta.url), "utf8");
+    return source.split(/^(?:export )?async function /m).filter((fn) => /^ {2}"use cache";/m.test(fn)).map((fn) => fn.match(/^\w+/)?.[0]);
+  });
+  assert.deepEqual(plain, ["getAllLinks", "searchContent"]);
+});
+
+/* ------------------------------------------------------------------ */
+/* Redirects                                                           */
+/* ------------------------------------------------------------------ */
+
+test("WordPress's most-popular page redirects to the popular sort", async () => {
+  const redirects = await (await nextConfig("phase-production-server")).redirects?.();
+  assert.deepEqual(
+    redirects?.find((r) => r.source === "/explore/most-popular/"),
+    { source: "/explore/most-popular/", destination: "/explore/?sort=popular", statusCode: 301 },
+  );
 });

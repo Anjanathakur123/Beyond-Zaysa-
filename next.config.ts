@@ -48,6 +48,8 @@ const nextConfig: NextConfig = {
         // Same status as the live site, so search engines see an unchanged redirect.
         statusCode: 301 as const,
       })),
+      // WordPress's "most popular" page (a grid of popular posts) is this app's popular sort on /explore/.
+      { source: "/explore/most-popular/", destination: "/explore/?sort=popular", statusCode: 301 as const },
       // Page 1 of a listing is the listing itself (lib/pagination.ts).
       { source: "/:path+/page/1/", destination: "/:path+/", statusCode: 301 as const },
       { source: "/sitemap.xml", destination: "/sitemap_index.xml", statusCode: 301 as const },
