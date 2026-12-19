@@ -62,7 +62,7 @@ export const CATEGORY_IDS = {
  * WordPress is down; `revalidate` is how soon a visit triggers a refresh. Saves in WordPress expire the tags
  * sooner (app/api/revalidate).
  */
-const THIRTY_DAYS = 2592000;
+export const THIRTY_DAYS = 2592000;
 const LIST_LIFE = { stale: 300, revalidate: 900, expire: THIRTY_DAYS };
 const ITEM_LIFE = { stale: 60, revalidate: 3600, expire: THIRTY_DAYS };
 const USER_LIFE = { stale: 3600, revalidate: 86400, expire: THIRTY_DAYS };
@@ -485,6 +485,8 @@ export async function getAuthorBySlug(slug: string): Promise<WpAuthorProfile | n
   const data = await fetchJson<{ id: number; name: string; slug: string; description?: string }[]>(
     `${apiBase()}/users?slug=${encodeURIComponent(slug)}&_fields=id,name,slug,description`,
   );
+  // A non-array answer is WordPress failing, not "no such author": throw so it never reads as a 404.
+  if (!Array.isArray(data)) throw new Error("Unexpected answer for author slug lookup");
   const u = data[0];
   if (!u || u.slug === "admin" || !u.name.trim()) return null;
   return { id: u.id, name: decodeEntities(u.name).trim(), slug: u.slug, bio: stripTags(u.description ?? "") };

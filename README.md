@@ -97,6 +97,29 @@ cache to age out. WordPress calls `POST /api/revalidate/` with `Authorization: B
      -d '{"type":"post","slug":"some-post-slug","link":"https://beyondzasya.com/gods/some-post-slug/"}'
    ```
 
+## Outage check
+
+Pages that were built while WordPress was up should keep answering (200) when it is down, and an unknown URL should
+still be a 404. To check this, use a separate checkout so it doesn't touch the `.next` of a running dev server:
+
+1. `npm ci`, then build against the real WordPress:
+
+   ```bash
+   WORDPRESS_API_URL=https://beyondzasya.com/wp-json/wp/v2 npm run build
+   ```
+
+2. Start it pointing at a dead address, on port 3100:
+
+   ```bash
+   WORDPRESS_API_URL=http://127.0.0.1:59999/wp-json/wp/v2 npx next start -p 3100
+   ```
+
+3. `curl -s -o /dev/null -w "%{http_code}\n" http://localhost:3100/<path>/` for five built pages (the home page, a
+   category, a post, a vrat katha, an author): expect 200 each. The same for one URL that doesn't exist: expect 404.
+
+In PowerShell, set the variable first (`$env:WORDPRESS_API_URL = "..."`) and then run the command; the `VAR=value cmd`
+form is bash only.
+
 ## Layout
 
 - `app/`: routes. `app/[...path]` serves posts, vrat kathas and category pages at their live-site paths.

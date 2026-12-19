@@ -23,7 +23,7 @@ test("a post save expires its item and head tags now and its lists in the backgr
   assert.ok(ev);
   const { immediate, background } = tagsForEvent(ev);
   assert.deepEqual(immediate, ["wp-posts:maa-kali", "wp-head:/gods/maa-kali"]);
-  assert.deepEqual(background, [TAGS.postsList, TAGS.permalinks]);
+  assert.deepEqual(background, [TAGS.postsList, TAGS.permalinks, TAGS.sitemaps]);
 });
 
 test("a renamed item also expires its previous slug and path", () => {
@@ -36,15 +36,15 @@ test("a renamed item also expires its previous slug and path", () => {
   assert.ok(ev);
   const { immediate, background } = tagsForEvent(ev);
   assert.deepEqual(immediate, ["wp-vrat-katha:new", "wp-head:/vrat-katha/new", "wp-vrat-katha:old", "wp-head:/vrat-katha/old"]);
-  assert.deepEqual(background, [TAGS.vratList, TAGS.permalinks]);
+  assert.deepEqual(background, [TAGS.vratList, TAGS.permalinks, TAGS.sitemaps]);
 });
 
-test("a page save only touches the permalink index in the background", () => {
+test("a page save only touches the permalink index and sitemaps in the background", () => {
   const ev = parseSaveEvent({ type: "page", slug: "about-us", link: "https://beyondzasya.com/about-us/" });
   assert.ok(ev);
   const { immediate, background } = tagsForEvent(ev);
   assert.deepEqual(immediate, ["wp-pages:about-us", "wp-head:/about-us"]);
-  assert.deepEqual(background, [TAGS.permalinks]);
+  assert.deepEqual(background, [TAGS.permalinks, TAGS.sitemaps]);
 });
 
 test("an empty link still expires the item tag", () => {

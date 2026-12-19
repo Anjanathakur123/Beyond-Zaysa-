@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import { cacheLife, cacheTag } from "next/cache";
 import { SITE_ORIGIN } from "./routes";
-import { decodeEntities, wpJsonRoot, wpOrigin } from "./wordpress";
+import { TAGS, headTag } from "./revalidate";
+import { THIRTY_DAYS, decodeEntities, wpJsonRoot, wpOrigin } from "./wordpress";
 
 /** Parsed Rank Math head: Next metadata, raw JSON-LD strings and the meta description. */
 export type SeoHead = { metadata: Metadata; jsonLd: string[]; description: string | null };
@@ -138,24 +139,42 @@ export function parseRankMathHead(head: string): SeoHead | null {
   return { metadata, jsonLd, description };
 }
 
-/** Rank Math head for a WordPress URL (headless endpoint), or null when unavailable; callers use a fallback. */
-export async function getSeoHead(wpUrl: string): Promise<SeoHead | null> {
-  "use cache";
-  cacheLife({ stale: 3600, revalidate: 21600, expire: 604800 });
-  cacheTag("wordpress-head");
+/** What one Rank Math read found: a head (or none, when WordPress answered without one), or a failed read. */
+type HeadRead = { ok: true; head: SeoHead | null } | { ok: false };
+
+/** Success and "WordPress has no head for this URL": checked again about every 6 hours. */
+const HEAD_LIFE = { stale: 3600, revalidate: 21600, expire: THIRTY_DAYS };
+/** WordPress could not be read: retried after 5 minutes, so one outage doesn't pin an empty head for hours. */
+const HEAD_RETRY_LIFE = { stale: 300, revalidate: 300, expire: THIRTY_DAYS };
+
+/** Asks Rank Math for the head and tells "could not read WordPress" (network, timeout, bad status or body) apart from "no head". */
+async function readSeoHead(wpUrl: string): Promise<HeadRead> {
   try {
     const res = await fetch(`${wpJsonRoot()}/rankmath/v1/getHead?url=${encodeURIComponent(wpUrl)}`, {
       signal: AbortSignal.timeout(8000),
     });
-    if (!res.ok) return null;
-    const json = (await res.json()) as { success?: boolean; head?: unknown };
-    if (json.success !== true || typeof json.head !== "string") return null;
+    if (!res.ok) return { ok: false };
+    const json = (await res.json()) as { success?: boolean; head?: unknown } | null;
+    if (json?.success !== true || typeof json.head !== "string") return { ok: false };
     const head = parseRankMathHead(toPublicUrls(json.head));
     // Rank Math answers a URL WordPress doesn't have with its 404 head ("Page not found", noindex, no canonical).
-    return head?.metadata.alternates?.canonical ? head : null;
+    return { ok: true, head: head?.metadata.alternates?.canonical ? head : null };
   } catch {
-    return null;
+    return { ok: false };
   }
+}
+
+/**
+ * Rank Math head for a WordPress URL (headless endpoint), or null when unavailable; callers use a fallback.
+ * Tagged with the path's headTag so a save in WordPress expires it (lib/revalidate.ts). Never throws; a failed
+ * read is cached only briefly.
+ */
+export async function getSeoHead(wpUrl: string): Promise<SeoHead | null> {
+  "use cache";
+  cacheTag("wordpress-head", headTag(new URL(wpUrl).pathname));
+  const read = await readSeoHead(wpUrl);
+  cacheLife(read.ok ? HEAD_LIFE : HEAD_RETRY_LIFE);
+  return read.ok ? read.head : null;
 }
 
 /**
@@ -177,7 +196,7 @@ export async function seoMetadata(publicPath: string, fallback: Metadata, wpUrl:
 export async function getWpText(path: string): Promise<{ status: 200 | 404; body: string }> {
   "use cache";
   cacheLife({ stale: 300, revalidate: 900, expire: 86400 });
-  cacheTag("wordpress-sitemaps");
+  cacheTag(TAGS.sitemaps);
   const res = await fetch(`${wpOrigin()}${path}`, { signal: AbortSignal.timeout(15000) });
   if (res.status === 200) return { status: 200, body: toPublicUrls(await res.text()) };
   if (res.status === 404) return { status: 404, body: "" };
