@@ -44,7 +44,8 @@ export async function generateStaticParams() {
 async function loadAuthor(params: Params): Promise<WpAuthorProfile | null> {
   const { slug } = await params;
   if (slug === NO_AUTHORS) return null;
-  return safe(getAuthorBySlug(decodeURIComponent(slug)), null);
+  // No safe() here: a WordPress failure must reach error.tsx, not read as "no such author" and answer 404.
+  return getAuthorBySlug(decodeURIComponent(slug));
 }
 
 export async function generateMetadata({ params }: { params: Params }): Promise<Metadata> {

@@ -9,6 +9,8 @@ export const TAGS = {
   postsList: "wordpress-posts",
   vratList: "wordpress-vrat-katha",
   permalinks: "wordpress-permalinks",
+  /** Sitemaps and the feed (getWpText in lib/seo.ts). */
+  sitemaps: "wordpress-sitemaps",
 } as const;
 
 /** Next ignores a tag longer than this, so longer ones are replaced by a hash. */
@@ -113,7 +115,7 @@ export function parseSaveEvent(body: unknown): SaveEvent | null {
 /**
  * Tags to drop for a save. `immediate` (the saved item itself, and its old slug/path if they changed) must be
  * expired now so the editor sees the change; `background` (listings, the permalink index) can be served stale
- * while they refresh.
+ * while they refresh. Every save changes the sitemaps and the feed, so those are always in `background`.
  */
 export function tagsForEvent(ev: SaveEvent): { immediate: string[]; background: string[] } {
   const base = REST_BASE[ev.type];
@@ -122,5 +124,5 @@ export function tagsForEvent(ev: SaveEvent): { immediate: string[]; background: 
   if (ev.oldSlug) immediate.push(itemTag(base, ev.oldSlug));
   if (ev.previousPath) immediate.push(headTag(ev.previousPath));
   const list = base === "posts" ? [TAGS.postsList] : base === "vrat-katha" ? [TAGS.vratList] : [];
-  return { immediate: [...new Set(immediate)], background: [...list, TAGS.permalinks] };
+  return { immediate: [...new Set(immediate)], background: [...list, TAGS.permalinks, TAGS.sitemaps] };
 }

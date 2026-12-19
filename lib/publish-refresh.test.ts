@@ -1,0 +1,255 @@
+import assert from "node:assert/strict";
+import * as nodeModule from "node:module";
+import { afterEach, beforeEach, test } from "node:test";
+import type { TestContext } from "node:test";
+
+type Next = (specifier: string, context: unknown) => unknown;
+type Hooks = { resolve(specifier: string, context: unknown, next: Next): unknown };
+type Life = { stale: number; revalidate: number; expire: number };
+
+/** What the code under test told next/cache. */
+const calls = { tags: [] as string[], lives: [] as Life[], revalidated: [] as [string, unknown][] };
+Object.assign(globalThis, { __nextCacheCalls: calls });
+const nextCacheStub =
+  "data:text/javascript," +
+  encodeURIComponent(`const c = globalThis.__nextCacheCalls;
+    export const cacheTag = (...t) => void c.tags.push(...t);
+    export const cacheLife = (l) => void c.lives.push(l);
+    export const revalidateTag = (t, p) => void c.revalidated.push([t, p]);`);
+
+// Plain Node can't run next/cache outside a Next server, nor resolve "@/..." and extensionless imports.
+(nodeModule as unknown as { registerHooks(h: Hooks): void }).registerHooks({
+  resolve(specifier, context, next) {
+    if (specifier === "next/cache") return { url: nextCacheStub, shortCircuit: true };
+    if (specifier.startsWith("@/")) return next(new URL(`../${specifier.slice(2)}.ts`, import.meta.url).href, context);
+    return next(/^\.\/[\w-]+$/.test(specifier) ? `${specifier}.ts` : specifier, context);
+  },
+});
+process.env.WORDPRESS_API_URL = "https://wp.example/wp-json/wp/v2";
+const { getSeoHead } = await import("./seo.ts");
+const { getAllLinks, getAuthorBySlug } = await import("./wordpress.ts");
+const { POST } = await import("../app/api/revalidate/route.ts");
+
+/** The contract: a head is re-read about every 6 hours, a failed read after 5 minutes, and nothing lives past 30 days. */
+const THIRTY_DAYS = 30 * 24 * 3600;
+const LONG_LIFE = { stale: 3600, revalidate: 21600, expire: THIRTY_DAYS };
+const RETRY_LIFE = { stale: 300, revalidate: 300, expire: THIRTY_DAYS };
+
+const originalSecret = process.env.REVALIDATE_SECRET;
+
+beforeEach(() => {
+  calls.tags = [];
+  calls.lives = [];
+  calls.revalidated = [];
+});
+
+afterEach(() => {
+  if (originalSecret === undefined) delete process.env.REVALIDATE_SECRET;
+  else process.env.REVALIDATE_SECRET = originalSecret;
+});
+
+function stubFetch(t: TestContext, handler: (url: URL) => Response | Promise<Response>) {
+  t.mock.method(globalThis, "fetch", async (input: unknown) => handler(new URL(String(input))));
+}
+
+function quiet(t: TestContext) {
+  t.mock.method(console, "log", () => {});
+  t.mock.method(console, "error", () => {});
+}
+
+/** Rank Math's answer: the head HTML wrapped the way the headless endpoint returns it. */
+function rankMath(head: string): Response {
+  return Response.json({ success: true, head });
+}
+
+const REAL_HEAD =
+  '<title>Maa Kali | Beyond Zasya</title><meta name="description" content="About Maa Kali." />' +
+  '<link rel="canonical" href="https://wp.example/gods/maa-kali/" />';
+// Rank Math's answer for a URL WordPress doesn't have: a title, but no canonical.
+const NO_HEAD = '<title>Page not found - Beyond Zasya</title><meta name="robots" content="noindex" />';
+
+function save(body: string, authorization?: string) {
+  return POST(new Request("https://site.example/api/revalidate/", { method: "POST", body, headers: authorization ? { authorization } : {} }));
+}
+
+/** Tags the webhook expired at once (the immediate ones) for this save. */
+function expiredNow(): string[] {
+  return calls.revalidated.filter(([, profile]) => typeof profile === "object").map(([tag]) => tag);
+}
+
+/* ------------------------------------------------------------------ */
+/* A save reaches the tag the head read really set                     */
+/* ------------------------------------------------------------------ */
+
+const HINDI = encodeURIComponent("करवा-चौथ");
+for (const path of ["/gods/maa-kali/", `/gods/${HINDI}/`, "/"]) {
+  test(`a save expires the tag getSeoHead put on ${path}`, async (t) => {
+    quiet(t);
+    process.env.REVALIDATE_SECRET = "s3cret";
+    stubFetch(t, () => rankMath(REAL_HEAD));
+    await getSeoHead(`https://wp.example${path}`);
+    // The mu-plugin sends the permalink as WordPress writes it; its percent-escapes can differ in case.
+    const link = `https://beyondzasya.com${path.replace(/%[0-9A-F]{2}/g, (m) => m.toLowerCase())}`;
+    const res = await save(JSON.stringify({ type: "post", slug: "x", link }), "Bearer s3cret");
+    assert.equal(res.status, 200);
+    const expired = expiredNow();
+    assert.ok(calls.tags.includes("wordpress-head"), "keeps the broad tag");
+    assert.ok(
+      calls.tags.some((tag) => tag !== "wordpress-head" && expired.includes(tag)),
+      `head tags ${JSON.stringify(calls.tags)} vs expired ${JSON.stringify(expired)}`,
+    );
+  });
+}
+
+/* ------------------------------------------------------------------ */
+/* A failed read is not cached like an answer                          */
+/* ------------------------------------------------------------------ */
+
+const failedReads: [string, (t: TestContext) => void][] = [
+  ["network error", (t) => stubFetch(t, () => { throw new Error("down"); })],
+  ["HTTP 500", (t) => stubFetch(t, () => new Response("boom", { status: 500 }))],
+  ["invalid JSON", (t) => stubFetch(t, () => new Response("<html>maintenance</html>", { status: 200 }))],
+  ["an unexpected shape", (t) => stubFetch(t, () => Response.json({ success: true }))],
+];
+for (const [name, arrange] of failedReads) {
+  test(`a failed head read (${name}) returns null with the short lifetime`, async (t) => {
+    arrange(t);
+    assert.equal(await getSeoHead("https://wp.example/a/"), null);
+    assert.deepEqual(calls.lives, [RETRY_LIFE]);
+  });
+}
+
+test("a head Rank Math returns is cached for the long lifetime", async (t) => {
+  stubFetch(t, () => rankMath(REAL_HEAD));
+  const head = await getSeoHead("https://wp.example/gods/maa-kali/");
+  assert.equal(head?.metadata.alternates?.canonical, "https://beyondzasya.com/gods/maa-kali/");
+  assert.deepEqual(calls.lives, [LONG_LIFE]);
+});
+
+test("WordPress answering with no head for the URL is a real answer: null with the long lifetime", async (t) => {
+  stubFetch(t, () => rankMath(NO_HEAD));
+  assert.equal(await getSeoHead("https://wp.example/nope/"), null);
+  assert.deepEqual(calls.lives, [LONG_LIFE]);
+});
+
+/* ------------------------------------------------------------------ */
+/* The webhook                                                         */
+/* ------------------------------------------------------------------ */
+
+test("a missing, wrong or blank secret gives 401 and revalidates nothing", async (t) => {
+  quiet(t);
+  const body = JSON.stringify({ type: "post", slug: "x" });
+  process.env.REVALIDATE_SECRET = "s3cret";
+  assert.equal((await save(body)).status, 401);
+  assert.equal((await save(body, "Bearer nope")).status, 401);
+  process.env.REVALIDATE_SECRET = "";
+  assert.equal((await save(body, "Bearer s3cret")).status, 401);
+  assert.equal((await save(body, "Bearer ")).status, 401);
+  assert.deepEqual(calls.revalidated, []);
+});
+
+test("invalid JSON and an invalid event give 400 and revalidate nothing", async (t) => {
+  quiet(t);
+  process.env.REVALIDATE_SECRET = "s3cret";
+  assert.equal((await save("{not json", "Bearer s3cret")).status, 400);
+  assert.equal((await save(JSON.stringify({ type: "attachment", slug: "x" }), "Bearer s3cret")).status, 400);
+  assert.equal((await save(JSON.stringify({ type: "post", slug: "" }), "Bearer s3cret")).status, 400);
+  assert.deepEqual(calls.revalidated, []);
+});
+
+const NOW = { expire: 0 };
+const saveCases: [string, object, [string, unknown][]][] = [
+  [
+    "post",
+    { type: "post", slug: "maa-kali", link: "https://beyondzasya.com/gods/maa-kali/" },
+    [
+      ["wp-posts:maa-kali", NOW],
+      ["wp-head:/gods/maa-kali", NOW],
+      ["wordpress-posts", "max"],
+      ["wordpress-permalinks", "max"],
+      ["wordpress-sitemaps", "max"],
+    ],
+  ],
+  [
+    "vrat-katha",
+    { type: "vrat-katha", slug: "ganesh-vrat", link: "https://beyondzasya.com/vrat-katha/ganesh-vrat/" },
+    [
+      ["wp-vrat-katha:ganesh-vrat", NOW],
+      ["wp-head:/vrat-katha/ganesh-vrat", NOW],
+      ["wordpress-vrat-katha", "max"],
+      ["wordpress-permalinks", "max"],
+      ["wordpress-sitemaps", "max"],
+    ],
+  ],
+  [
+    "page",
+    { type: "page", slug: "about-us", link: "https://beyondzasya.com/about-us/" },
+    [
+      ["wp-pages:about-us", NOW],
+      ["wp-head:/about-us", NOW],
+      ["wordpress-permalinks", "max"],
+      ["wordpress-sitemaps", "max"],
+    ],
+  ],
+];
+for (const [name, event, expected] of saveCases) {
+  test(`a ${name} save revalidates exactly its tags with the right profiles`, async (t) => {
+    quiet(t);
+    process.env.REVALIDATE_SECRET = "s3cret";
+    const res = await save(JSON.stringify(event), "Bearer s3cret");
+    assert.equal(res.status, 200);
+    assert.deepEqual(calls.revalidated, expected);
+    assert.deepEqual(await res.json(), { ok: true, revalidated: expected.map(([tag]) => tag) });
+  });
+}
+
+/* ------------------------------------------------------------------ */
+/* Link and author readers                                             */
+/* ------------------------------------------------------------------ */
+
+const REST_TYPE = (url: URL) => url.pathname.split("/").pop();
+
+test("getAllLinks follows X-WP-TotalPages over 3 pages of posts", async (t) => {
+  stubFetch(t, (url) => {
+    const type = REST_TYPE(url);
+    return Response.json([{ link: `${type}-${url.searchParams.get("page")}` }], {
+      headers: { "x-wp-totalpages": type === "posts" ? "3" : "1" },
+    });
+  });
+  assert.deepEqual(
+    (await getAllLinks()).map((l) => l.link),
+    ["posts-1", "posts-2", "posts-3", "vrat-katha-1", "pages-1"],
+  );
+});
+
+test("getAllLinks keeps the other types when one fails", async (t) => {
+  quiet(t);
+  stubFetch(t, (url) =>
+    REST_TYPE(url) === "vrat-katha" ? new Response("no", { status: 403 }) : Response.json([{ link: REST_TYPE(url) }]),
+  );
+  assert.deepEqual(await getAllLinks(), [
+    { type: "posts", link: "posts" },
+    { type: "pages", link: "pages" },
+  ]);
+});
+
+test("getAllLinks rejects when every type fails", async (t) => {
+  quiet(t);
+  stubFetch(t, () => new Response("no", { status: 403 }));
+  await assert.rejects(getAllLinks(), /links unavailable/);
+});
+
+test("getAuthorBySlug throws on a non-array answer instead of reading it as no author", async (t) => {
+  stubFetch(t, () => Response.json({ code: "rest_no_route", message: "No route was found" }));
+  await assert.rejects(getAuthorBySlug("anjana"), /Unexpected answer/);
+});
+
+test("getAuthorBySlug returns null for an empty list and the author for a match", async (t) => {
+  stubFetch(t, (url) =>
+    url.searchParams.get("slug") === "anjana"
+      ? Response.json([{ id: 7, name: "Anjana", slug: "anjana", description: "<p>Writer</p>" }])
+      : Response.json([]),
+  );
+  assert.equal(await getAuthorBySlug("nobody"), null);
+  assert.deepEqual(await getAuthorBySlug("anjana"), { id: 7, name: "Anjana", slug: "anjana", bio: "Writer" });
+});

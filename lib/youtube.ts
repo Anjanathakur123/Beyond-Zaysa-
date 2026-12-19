@@ -1,5 +1,5 @@
 import { cacheLife, cacheTag } from "next/cache";
-import { decodeEntities, wpJsonRoot } from "./wordpress";
+import { THIRTY_DAYS, decodeEntities, wpJsonRoot } from "./wordpress";
 
 export type Video = {
   id: string;
@@ -137,7 +137,7 @@ export async function getLatestVideos(limit = 8): Promise<Video[]> {
   } catch (error) {
     return noVideos("getLatestVideos", error);
   }
-  cacheLife({ stale: 600, revalidate: 3600, expire: 86400 });
+  cacheLife({ stale: 600, revalidate: 3600, expire: THIRTY_DAYS });
   return videos;
 }
 
@@ -158,7 +158,7 @@ export async function getAllVideos(): Promise<Video[] | null> {
     noVideos("getAllVideos", error);
     return null;
   }
-  cacheLife({ stale: 600, revalidate: 3600, expire: 86400 });
+  cacheLife({ stale: 600, revalidate: 3600, expire: THIRTY_DAYS });
   return videos;
 }
 

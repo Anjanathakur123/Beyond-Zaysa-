@@ -1,5 +1,6 @@
 import { createSign } from "node:crypto";
 import { cacheLife, cacheTag } from "next/cache";
+import { THIRTY_DAYS } from "./wordpress";
 
 /**
  * Google Analytics 4 Data API, read through a service account that has Viewer access on the property.
@@ -65,7 +66,7 @@ export async function getTopPages(days: number, limit = 100): Promise<PageViews[
  * inside (never passed in), so they don't become part of the cache key. */
 async function fetchTopPages(propertyId: string, days: number, limit: number): Promise<PageViews[]> {
   "use cache";
-  cacheLife({ stale: 3600, revalidate: 6 * 3600, expire: 2 * 86400 });
+  cacheLife({ stale: 3600, revalidate: 6 * 3600, expire: THIRTY_DAYS });
   cacheTag("analytics");
   const config = gaConfig(propertyId);
   if (!config) return [];
