@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { createKnownPaths, parseSnapshot, pathKey, serializeIndex, type Index } from "./known-paths.ts";
+import { createKnownPaths, parseSnapshot, pathKey, probePath, serializeIndex, type Index } from "./known-paths.ts";
 
 const idx = (keys: string[], lastPage: [string, number][] = []): Index => ({
   keys: new Set(keys),
@@ -10,7 +10,7 @@ const idx = (keys: string[], lastPage: [string, number][] = []): Index => ({
 const snapshot = idx(["/books/gurukul-vs-modern-education", "/about-us"], [["/news", 4]]);
 
 /** A load that counts its calls and fails or succeeds on demand; `now` is a clock the test moves. */
-function setup(opts: { snapshot?: Index | null; live?: Index; disk?: Index } = {}) {
+function setup(opts: { snapshot?: Index | null; live?: Index; disk?: Index; probe?: (key: string) => Promise<boolean> } = {}) {
   const clock = { t: 1_000_000 };
   const state = { calls: 0, live: opts.live ?? (null as Index | null), written: [] as string[] };
   const persist = {
@@ -24,6 +24,7 @@ function setup(opts: { snapshot?: Index | null; live?: Index; disk?: Index } = {
   };
   const kp = createKnownPaths({
     load,
+    probe: opts.probe,
     snapshot: opts.snapshot === undefined ? snapshot : opts.snapshot,
     persist,
     now: () => clock.t,
@@ -136,6 +137,68 @@ test("markStale forces one rebuild before a miss is answered as 404", async () =
   assert.equal(state.calls, 2);
 });
 
+test("a fresh index that misses a new post asks WordPress about that path, without a rebuild", async () => {
+  const asked: string[] = [];
+  const published = new Set<string>();
+  const probe = async (key: string) => {
+    asked.push(key);
+    return published.has(key);
+  };
+  const { kp, clock, state } = setup({ live: idx(["/a"]), snapshot: null, probe });
+  assert.equal(await kp.pathExists("/a/"), true);
+  assert.equal(asked.length, 0); // a hit never probes
+  published.add("/test");
+  clock.t += 1_000;
+  assert.equal(await kp.pathExists("/test/"), true); // published after the index was built, first visit works
+  assert.equal(state.calls, 1); // no full rebuild
+  assert.equal(await kp.pathExists("/test/"), true); // now in the index
+  assert.deepEqual(asked, ["/test"]);
+});
+
+test("probe answers for an unknown path are reused briefly, then asked again", async () => {
+  let asks = 0;
+  const probe = async () => {
+    asks++;
+    return false;
+  };
+  const { kp, clock } = setup({ live: idx(["/a"]), snapshot: null, probe });
+  await kp.pathExists("/a/");
+  const [first, second] = await Promise.all([kp.pathExists("/nope/"), kp.pathExists("/nope/")]);
+  assert.deepEqual([first, second, asks], [false, false, 1]); // concurrent misses share one probe
+  clock.t += 5_000;
+  assert.equal(await kp.pathExists("/nope/"), false);
+  assert.equal(asks, 1); // still within the reuse window
+  clock.t += 6_000;
+  assert.equal(await kp.pathExists("/nope/"), false);
+  assert.equal(asks, 2);
+});
+
+test("a failed probe answers 404, like the fresh index it stands in for", async () => {
+  const restore = quiet();
+  try {
+    const probe = async (): Promise<boolean> => {
+      throw new Error("WordPress is down");
+    };
+    const { kp } = setup({ live: idx(["/a"]), snapshot: null, probe });
+    await kp.pathExists("/a/");
+    assert.equal(await kp.pathExists("/b/"), false);
+  } finally {
+    restore();
+  }
+});
+
+test("listing pages past the end are not probed", async () => {
+  let asks = 0;
+  const probe = async () => {
+    asks++;
+    return true;
+  };
+  const { kp } = setup({ live: idx(["/a"], [["/news", 2]]), snapshot: null, probe });
+  await kp.pathExists("/a/");
+  assert.equal(await kp.pathExists("/news/page/3/"), false);
+  assert.equal(asks, 0);
+});
+
 test("/videos paging stays undecided", async () => {
   const { kp } = setup();
   assert.equal(await kp.pathExists("/videos/page/3/"), null);
@@ -220,4 +283,23 @@ test("concurrent lookups share a single load", async () => {
   const answers = await Promise.all([kp.pathExists("/a/"), kp.pathExists("/b/"), kp.pathExists("/a/")]);
   assert.deepEqual(answers, [true, false, true]);
   assert.equal(state.calls, 1);
+});
+
+test("probePath finds a post at its permalink, a page at /<slug>, and not a post at another path", async (t) => {
+  process.env.WORDPRESS_API_URL = "https://wp.example/wp-json/wp/v2";
+  const urls: string[] = [];
+  t.mock.method(globalThis, "fetch", async (input: string | URL | Request) => {
+    const url = new URL(String(input));
+    urls.push(url.pathname + url.search);
+    const slug = url.searchParams.get("slug");
+    const type = url.pathname.split("/").pop();
+    if (type === "posts" && slug === "test") return Response.json([{ link: "https://beyondzasya.com/test/" }]);
+    if (type === "pages" && slug === "about-us") return Response.json([{ id: 7 }]);
+    return Response.json([]);
+  });
+  assert.equal(await probePath("/test"), true);
+  assert.equal(await probePath("/about-us"), true);
+  assert.equal(await probePath("/heritage/test"), false); // same slug, different permalink
+  assert.equal(await probePath("/no-such-post"), false);
+  assert.ok(urls.includes("/wp-json/wp/v2/posts?slug=test&_fields=link"), urls.join(" "));
 });

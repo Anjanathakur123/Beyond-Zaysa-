@@ -193,8 +193,8 @@ const saveCases: [string, object, [string, unknown][]][] = [
     [
       ["wp-posts:maa-kali", NOW],
       ["wp-head:/gods/maa-kali", NOW],
-      ["wordpress-posts", "max"],
-      ["wordpress-permalinks", "max"],
+      ["wordpress-posts", NOW],
+      ["wordpress-permalinks", NOW],
       ["wordpress-sitemaps", "max"],
     ],
   ],
@@ -204,8 +204,8 @@ const saveCases: [string, object, [string, unknown][]][] = [
     [
       ["wp-vrat-katha:ganesh-vrat", NOW],
       ["wp-head:/vrat-katha/ganesh-vrat", NOW],
-      ["wordpress-vrat-katha", "max"],
-      ["wordpress-permalinks", "max"],
+      ["wordpress-vrat-katha", NOW],
+      ["wordpress-permalinks", NOW],
       ["wordpress-sitemaps", "max"],
     ],
   ],
@@ -215,7 +215,7 @@ const saveCases: [string, object, [string, unknown][]][] = [
     [
       ["wp-pages:about-us", NOW],
       ["wp-head:/about-us", NOW],
-      ["wordpress-permalinks", "max"],
+      ["wordpress-permalinks", NOW],
       ["wordpress-sitemaps", "max"],
     ],
   ],

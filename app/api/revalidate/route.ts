@@ -4,7 +4,7 @@ import { bearerToken, parseSaveEvent, secretMatches, tagsForEvent } from "@/lib/
 /**
  * Publish webhook: WordPress (wordpress/mu-plugins/beyond-zasya-revalidate.php) POSTs here after a save so the
  * change shows without waiting for the cache to age out. The canonical URL ends in "/" (trailingSlash).
- * The item's own tags expire at once; listings and the permalink index are marked stale and refresh on next visit.
+ * The item, its listings and the permalink index expire at once; the sitemaps and feed refresh in the background.
  */
 export async function POST(request: Request) {
   // Check the secret before reading the body, so an unauthenticated caller can't make us parse anything.

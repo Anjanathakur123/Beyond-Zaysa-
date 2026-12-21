@@ -113,9 +113,10 @@ export function parseSaveEvent(body: unknown): SaveEvent | null {
 }
 
 /**
- * Tags to drop for a save. `immediate` (the saved item itself, and its old slug/path if they changed) must be
- * expired now so the editor sees the change; `background` (listings, the permalink index) can be served stale
- * while they refresh. Every save changes the sitemaps and the feed, so those are always in `background`.
+ * Tags to drop for a save. `immediate` is expired now, so the very next visit already shows the change: the saved
+ * item (and its old slug/path if they changed), its listings, and the permalink index, which a new post at a
+ * custom permalink (e.g. "/test/") is resolved through. Serving those stale would show the old list, or a 404 for
+ * the new post, until a second visit. Only the sitemaps and the feed, which no visitor waits on, go in `background`.
  */
 export function tagsForEvent(ev: SaveEvent): { immediate: string[]; background: string[] } {
   const base = REST_BASE[ev.type];
@@ -123,6 +124,8 @@ export function tagsForEvent(ev: SaveEvent): { immediate: string[]; background: 
   if (ev.path) immediate.push(headTag(ev.path));
   if (ev.oldSlug) immediate.push(itemTag(base, ev.oldSlug));
   if (ev.previousPath) immediate.push(headTag(ev.previousPath));
-  const list = base === "posts" ? [TAGS.postsList] : base === "vrat-katha" ? [TAGS.vratList] : [];
-  return { immediate: [...new Set(immediate)], background: [...list, TAGS.permalinks, TAGS.sitemaps] };
+  if (base === "posts") immediate.push(TAGS.postsList);
+  if (base === "vrat-katha") immediate.push(TAGS.vratList);
+  immediate.push(TAGS.permalinks);
+  return { immediate: [...new Set(immediate)], background: [TAGS.sitemaps] };
 }
