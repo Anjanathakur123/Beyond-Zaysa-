@@ -1,0 +1,82 @@
+/**
+ * Abuse protection shared by the contact and newsletter server actions: header-safe text, the honeypot check, a
+ * per-IP rate limit and the client's IP.
+ */
+
+/** A text field of a submitted form, trimmed; "" when it is missing or a file. */
+export function formText(fd: FormData, key: string): string {
+  const v = fd.get(key);
+  return typeof v === "string" ? v.trim() : "";
+}
+
+/** Name of the hidden honeypot input (app/_components/HoneypotField.tsx). */
+export const HONEYPOT_FIELD = "hz_trap";
+
+/** True when the hidden honeypot field has a value: only a bot fills it. */
+export function isHoneypotFilled(fd: FormData): boolean {
+  return formText(fd, HONEYPOT_FIELD) !== "";
+}
+
+/**
+ * For values that end up in an email header (name, subject): CR / LF and other control characters become a space,
+ * so a value cannot add headers ("x\r\nBcc: victim@example.com"). Runs of whitespace collapse to one space.
+ */
+export function cleanHeaderText(value: string): string {
+  return value.replace(/[\u0000-\u001F\u007F-\u009F\u2028\u2029]+/g, " ").replace(/\s{2,}/g, " ").trim();
+}
+
+type Bucket = { hits: number[] };
+
+export type RateLimiter = ReturnType<typeof createRateLimiter>;
+
+/** Most keys an in-memory limiter keeps; past this, expired keys are dropped first, then the oldest. */
+const MAX_KEYS = 10_000;
+
+/**
+ * Sliding-window rate limiter: at most `limit` hits per `windowMs` per key. In memory, so it counts per server
+ * process: enough for one Node server; several instances or serverless need a shared store (e.g. Redis / Upstash)
+ * behind the same interface.
+ */
+export function createRateLimiter(limit: number, windowMs: number, now: () => number = Date.now) {
+  const buckets = new Map<string, Bucket>();
+
+  function prune(t: number) {
+    for (const [key, b] of buckets) if (b.hits[b.hits.length - 1] <= t - windowMs) buckets.delete(key);
+    // Map keeps insertion order: drop the oldest keys if pruning was not enough.
+    for (const key of buckets.keys()) {
+      if (buckets.size < MAX_KEYS) break;
+      buckets.delete(key);
+    }
+  }
+
+  return {
+    /** Records a hit for `key`; false when the key is over the limit (the hit is then not counted). */
+    take(key: string): boolean {
+      const t = now();
+      let b = buckets.get(key);
+      if (!b) {
+        if (buckets.size >= MAX_KEYS) prune(t);
+        b = { hits: [] };
+        buckets.set(key, b);
+      }
+      b.hits = b.hits.filter((h) => h > t - windowMs);
+      if (b.hits.length >= limit) return false;
+      b.hits.push(t);
+      return true;
+    },
+  };
+}
+
+/**
+ * The visitor's IP from the proxy headers: Cloudflare's CF-Connecting-IP, then X-Real-IP, then the first
+ * X-Forwarded-For entry. These are only trustworthy when the host's proxy sets or overwrites them, which the
+ * deployment must ensure. "unknown" when none is present (all such requests then share one bucket).
+ */
+export function clientIp(h: { get(name: string): string | null }): string {
+  const ip =
+    h.get("cf-connecting-ip")?.trim() ||
+    h.get("x-real-ip")?.trim() ||
+    h.get("x-forwarded-for")?.split(",")[0]?.trim() ||
+    "";
+  return ip.slice(0, 64) || "unknown";
+}

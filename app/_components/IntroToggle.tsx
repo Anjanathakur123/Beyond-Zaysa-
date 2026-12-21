@@ -5,6 +5,7 @@ import { useId, useState } from "react";
 /**
  * "परिचय" copy with the live "और पढ़ें / कम पढ़ें" expand. The extra copy stays in the DOM (inert when
  * collapsed) so it is still indexable; height animates via grid rows, a rare interaction.
+ * `intro` and `more` must already be sanitised (lib/sanitize.ts) by the server component that passes them.
  */
 export function IntroToggle({ intro, more }: { intro: string; more: string }) {
   const [open, setOpen] = useState(false);

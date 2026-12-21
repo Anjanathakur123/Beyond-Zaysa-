@@ -1,4 +1,5 @@
 import { Container } from "./SectionHeading";
+import { sanitizeWpHtml } from "@/lib/sanitize";
 import { IntroToggle } from "./IntroToggle";
 
 /** Cream "परिचय" card with the owner's intro copy (shared by the hub and listing pages). */
@@ -9,7 +10,7 @@ export function IntroCard({ intro, more }: { intro: string; more: string }) {
         <h2 id="intro-title" className="pb-3 font-hz-display text-[26px] font-normal text-bz-brown md:text-[32px]">
           परिचय
         </h2>
-        <IntroToggle intro={intro} more={more} />
+        <IntroToggle intro={sanitizeWpHtml(intro)} more={sanitizeWpHtml(more)} />
       </section>
     </Container>
   );

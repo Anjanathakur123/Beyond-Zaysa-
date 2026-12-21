@@ -5,6 +5,7 @@ import Link from "next/link";
 import { connection } from "next/server";
 import { rewriteInternalLinks, toSitePath } from "@/lib/routes";
 import { EMPTY_COPY, HUB } from "@/lib/state-copy";
+import { sanitizeWpHtml } from "@/lib/sanitize";
 import { cleanVratTitle, getAllVratKathas, getVratSearchEntries, VRAT_HUB_LABELS } from "@/lib/vrat";
 import { PanchangBand } from "../_components/home/HomeSections";
 import { VratSearch } from "../_components/VratSearch";
@@ -139,9 +140,9 @@ function VratKathaPageContent() {
       <section className="border-t border-hz-rule">
         <Container className={`flex flex-col gap-3.5 py-8 md:py-14 ${prose}`}>
           <h2 className={sectionTitle}>सभी व्रत कथाएँ हिंदी में</h2>
-          <div className="bz-intro text-hz-ink" dangerouslySetInnerHTML={{ __html: INTRO }} />
+          <div className="bz-intro text-hz-ink" dangerouslySetInnerHTML={{ __html: sanitizeWpHtml(INTRO) }} />
           <h2 className={`${sectionTitle} mt-4`}>व्रत और उपवास में क्या फर्क होता है?</h2>
-          <IntroToggle intro={DIFF_INTRO} more={DIFF_MORE} />
+          <IntroToggle intro={sanitizeWpHtml(DIFF_INTRO)} more={sanitizeWpHtml(DIFF_MORE)} />
         </Container>
       </section>
       <Newsletter />

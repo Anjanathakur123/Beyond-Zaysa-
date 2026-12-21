@@ -4,6 +4,7 @@ import { connection } from "next/server";
 import { stripTags } from "@/lib/wordpress";
 import type { Post } from "@/lib/wordpress";
 import { safeResult } from "@/lib/safe";
+import { sanitizeWpHtml } from "@/lib/sanitize";
 import { EMPTY_COPY, HUB } from "@/lib/state-copy";
 import { toSitePath } from "@/lib/routes";
 import type { VratRoute } from "@/lib/routes";
@@ -166,7 +167,7 @@ export function VratArchive({
           </Suspense>
           {/* SEO copy, kept in the page but below the list so the top shows a single line. */}
           <section aria-label={`${route.heading} के बारे में`} className="rounded-2xl border border-hz-rule bg-hz-band p-5 md:p-8">
-            <p className="m-0 max-w-[820px] text-base leading-[1.75] text-hz-body" dangerouslySetInnerHTML={{ __html: route.desc }} />
+            <p className="m-0 max-w-[820px] text-base leading-[1.75] text-hz-body" dangerouslySetInnerHTML={{ __html: sanitizeWpHtml(route.desc) }} />
           </section>
       </Container>
       <Newsletter />

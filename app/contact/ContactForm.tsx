@@ -2,12 +2,14 @@
 
 import { useActionState, useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { HoneypotField } from "../_components/HoneypotField";
 import { LINKS } from "../_components/links";
-import { emailTypoError, emailTypoFix } from "@/lib/newsletter";
+import { TurnstileWidget } from "../_components/TurnstileWidget";
+import { emailTypoError, emailTypoFix, isValidEmail } from "@/lib/newsletter";
+import { TURNSTILE_ACTIONS } from "@/lib/turnstile";
 import { sendContact } from "./actions";
 import {
   EMAIL_ERROR,
-  EMAIL_RE,
   TOPICS,
   type ContactField,
   type ContactState,
@@ -49,7 +51,7 @@ export function ContactForm() {
     const next: Partial<Record<ContactField, string>> = {};
     if (!get("name")) next.name = "अपना नाम लिखें";
     const typo = emailTypoFix(get("email"));
-    if (!EMAIL_RE.test(get("email"))) next.email = EMAIL_ERROR;
+    if (!isValidEmail(get("email"))) next.email = EMAIL_ERROR;
     else if (typo) next.email = emailTypoError(typo);
     if (!get("message")) next.message = "अपना संदेश लिखें";
     setClientErrors(next);
@@ -82,14 +84,7 @@ export function ContactForm() {
           </p>
         )}
 
-        {/* Honeypot: hidden from people and assistive tech. */}
-        <div aria-hidden className="absolute -left-[9999px] h-0 w-0 overflow-hidden">
-          {/* Name and label are deliberately unlike any real field so browser autofill skips it. */}
-          <label>
-            इसे खाली छोड़ें
-            <input type="text" name="hz_trap" tabIndex={-1} autoComplete="off" data-1p-ignore data-lpignore="true" defaultValue="" />
-          </label>
-        </div>
+        <HoneypotField />
 
         <div className="flex flex-col gap-1.5">
           <label htmlFor="ct-name" className={LABEL}>नाम</label>
@@ -155,6 +150,8 @@ export function ContactForm() {
           />
           {errors.message && <span id="err-message" className={ERR}>{errors.message}</span>}
         </div>
+
+        <TurnstileWidget action={TURNSTILE_ACTIONS.contact} resetKey={state} />
 
         <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
           <button

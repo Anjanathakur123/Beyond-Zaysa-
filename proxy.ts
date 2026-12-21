@@ -2,6 +2,16 @@ import { NextResponse, type NextRequest } from "next/server";
 import { markKnownPathsStale, pathExists } from "./lib/known-paths";
 import { statesPreviewAllowed } from "./lib/states-preview";
 import { bearerToken, secretMatches } from "./lib/revalidate";
+import { baseSecurityHeaders, contentSecurityPolicy } from "./lib/security-headers";
+
+/**
+ * The next.config.ts headers() do not reach a response made here, so the 404 pages get the security headers directly.
+ */
+function withSecurityHeaders(res: NextResponse): NextResponse {
+  for (const { key, value } of baseSecurityHeaders()) res.headers.set(key, value);
+  res.headers.set("Content-Security-Policy", contentSecurityPolicy(process.env.NODE_ENV !== "production"));
+  return res;
+}
 
 /**
  * Answers unknown URLs (and listing pages past the last one) with a real 404 before rendering starts. Without
@@ -18,11 +28,11 @@ export async function proxy(request: NextRequest) {
   }
   // QA states page: a real 404 unless this host may show it (lib/states-preview.ts).
   if (/^\/states-preview\/?$/.test(request.nextUrl.pathname) && !statesPreviewAllowed(request.headers.get("host"))) {
-    return NextResponse.rewrite(new URL("/_not-found", request.url), { status: 404 });
+    return withSecurityHeaders(NextResponse.rewrite(new URL("/_not-found", request.url), { status: 404 }));
   }
   const exists = await pathExists(request.nextUrl.pathname);
   if (exists === false) {
-    return NextResponse.rewrite(new URL("/_not-found", request.url), { status: 404 });
+    return withSecurityHeaders(NextResponse.rewrite(new URL("/_not-found", request.url), { status: 404 }));
   }
   return NextResponse.next();
 }

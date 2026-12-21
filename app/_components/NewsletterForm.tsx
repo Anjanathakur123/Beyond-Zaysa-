@@ -1,9 +1,12 @@
 "use client";
 
 import { useActionState, useEffect, useId, useRef } from "react";
-import { EMAIL_RE, emailTypoError, emailTypoFix } from "@/lib/newsletter";
+import { emailTypoError, emailTypoFix, isValidEmail } from "@/lib/newsletter";
 import { NEWSLETTER_COPY as COPY } from "@/lib/state-copy";
+import { TURNSTILE_ACTIONS } from "@/lib/turnstile";
+import { HoneypotField } from "./HoneypotField";
 import { subscribeNewsletter, type NewsletterState } from "./newsletter-action";
+import { TurnstileWidget } from "./TurnstileWidget";
 
 const INITIAL: NewsletterState = { status: "idle" };
 
@@ -12,7 +15,7 @@ async function submit(prev: NewsletterState, formData: FormData): Promise<Newsle
   const raw = formData.get("email");
   const email = (typeof raw === "string" ? raw.trim() : "").slice(0, 254);
   // Cheap precheck so an obviously bad address never costs a round trip; the server stays the authority.
-  if (!EMAIL_RE.test(email)) return { status: "invalid", email };
+  if (!isValidEmail(email)) return { status: "invalid", email };
   const suggestion = emailTypoFix(email);
   if (suggestion) return { status: "invalid", email, suggestion };
   try {
@@ -99,9 +102,12 @@ export function NewsletterForm({ previewState, previewPending = false }: { previ
       )}
       {state.status === "error" && (
         <p id={errId} role="alert" className="m-0 text-[15px] font-semibold text-[#A32A12]">
-          {COPY.error}
+          {state.message ?? COPY.error}
         </p>
       )}
+      {/* The QA states page (previewState) must never load Cloudflare's script. */}
+      {!previewState && <TurnstileWidget action={TURNSTILE_ACTIONS.newsletter} resetKey={state} />}
+      <HoneypotField />
     </form>
   );
 }

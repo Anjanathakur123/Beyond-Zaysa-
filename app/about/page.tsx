@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { extractAboutText } from "@/lib/article";
 import { safe } from "@/lib/safe";
+import { sanitizeWpHtml } from "@/lib/sanitize";
 import { getAllVratKathas } from "@/lib/vrat";
 import {
   getAuthors,
@@ -78,7 +79,7 @@ async function AboutBody() {
   return (
     <div
       className="flex flex-col gap-6 [&_a]:text-hz-link [&_a]:underline [&_p]:m-0"
-      dangerouslySetInnerHTML={{ __html: rest }}
+      dangerouslySetInnerHTML={{ __html: sanitizeWpHtml(rest) }}
     />
   );
 }

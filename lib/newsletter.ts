@@ -1,5 +1,18 @@
-/** Shared by the forms (client precheck) and the server actions (the authority). */
-export const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+const LOCAL = "[A-Za-z0-9!#$%&'*+/=?^_`{|}~-]+(?:\\.[A-Za-z0-9!#$%&'*+/=?^_`{|}~-]+)*";
+const LABEL = "[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?";
+const TLD = "(?:[A-Za-z]{2,63}|xn--[A-Za-z0-9-]{1,59})";
+
+/**
+ * A plain ASCII address: dot-separated local part (no leading, trailing or double dots), a domain of valid labels
+ * and a real-looking TLD. No spaces, quotes, angle brackets, control characters or IP-literal domains.
+ */
+const EMAIL_RE = new RegExp(`^${LOCAL}@(?:${LABEL}\\.)+${TLD}$`);
+
+/** Shared by the forms (client precheck) and the server actions (the authority). Also enforces the RFC lengths. */
+export function isValidEmail(email: string): boolean {
+  if (email.length > 254 || !EMAIL_RE.test(email)) return false;
+  return email.indexOf("@") <= 64;
+}
 
 /**
  * Well-formed but almost certainly mistyped domains of the big providers (e.g. "gmai.com").

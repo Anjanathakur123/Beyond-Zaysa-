@@ -2,6 +2,7 @@ import type { NextConfig } from "next";
 import { PHASE_PRODUCTION_BUILD } from "next/constants";
 import { CATEGORY_ARCHIVE_HUBS } from "./lib/category-archives";
 import { buildIndex, serializeIndex } from "./lib/known-paths.ts";
+import { baseSecurityHeaders, contentSecurityPolicy } from "./lib/security-headers.ts";
 
 /**
  * The WordPress origin (from WORDPRESS_API_URL, the wp/v2 REST base). Pages this app doesn't rebuild are proxied
@@ -40,6 +41,22 @@ const CATEGORY_ARCHIVE_REDIRECTS: Record<string, string> = {
 const nextConfig: NextConfig = {
   // Every live-site URL ends in "/" (WordPress permalinks); keep the same URLs so links and rankings carry over.
   trailingSlash: true,
+  poweredByHeader: false,
+  async headers() {
+    const csp = { key: "Content-Security-Policy", value: contentSecurityPolicy(process.env.NODE_ENV !== "production") };
+    return [
+      { source: "/:path*", headers: baseSecurityHeaders() },
+      // The CSP is for this app's pages. Pages proxied from WordPress (web stories, the remaining category archives,
+      // uploads; see rewrites below) run WordPress's own scripts and styles, so they are left out. (Next does not add
+      // these headers to external rewrites anyway: WordPress / its proxy must send its own.)
+      { source: "/:path((?!web-stories/[^/]+/|category/|wp-content/).*)", headers: [csp] },
+      // ...except the category archives this app serves itself.
+      ...Object.keys(CATEGORY_ARCHIVE_HUBS).flatMap((from) => [
+        { source: `/${from}/`, headers: [csp] },
+        { source: `/${from}/page/:n(\\d+)/`, headers: [csp] },
+      ]),
+    ];
+  },
   async redirects() {
     return [
       ...Object.entries({ ...SHORT_CATEGORY_PATHS, ...CATEGORY_ARCHIVE_REDIRECTS }).map(([from, to]) => ({
@@ -79,7 +96,6 @@ const nextConfig: NextConfig = {
     ];
   },
   experimental: {
-    agentFeedback: true,
     // A WordPress request can time out while pages are built; retry a failed page twice before failing the build.
     staticGenerationRetryCount: 2,
     // ~180 pages prerender and each reads WordPress, which answers slowly under load: fewer workers and fewer pages

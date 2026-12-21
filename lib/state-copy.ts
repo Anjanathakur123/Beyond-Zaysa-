@@ -49,3 +49,11 @@ export const NEWSLETTER_COPY = {
   sentConfirm: "पुष्टि के लिए अपना इनबॉक्स देखें।",
   sentWeekly: "हर हफ्ते नई कथाएँ आपके इनबॉक्स में आएँगी।",
 } as const;
+
+/** Contact and newsletter forms: the rate limit, the captcha (lib/turnstile.ts) and the honeypot's hidden label. */
+export const FORM_GUARD_COPY = {
+  rateLimited: "बहुत कम समय में कई बार भेजा गया है। कृपया थोड़ी देर बाद फिर कोशिश करें।",
+  captchaFailed: "सुरक्षा जाँच पूरी नहीं हुई। कृपया जाँच पूरी करके दोबारा भेजें।",
+  captchaUnavailable: "सुरक्षा जाँच अभी नहीं हो सकी। कृपया थोड़ी देर बाद फिर कोशिश करें।",
+  honeypotLabel: "इसे खाली छोड़ें",
+} as const;

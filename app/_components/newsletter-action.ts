@@ -1,6 +1,10 @@
 "use server";
 
-import { EMAIL_RE, emailTypoFix } from "@/lib/newsletter";
+import { headers } from "next/headers";
+import { clientIp, formText, isHoneypotFilled } from "@/lib/form-guard";
+import { emailTypoFix, isValidEmail } from "@/lib/newsletter";
+import { createSubmissionLimiter, guardSubmission } from "@/lib/submission-guard";
+import { TURNSTILE_ACTIONS } from "@/lib/turnstile";
 
 export type NewsletterState = {
   status: "idle" | "invalid" | "error" | "sent";
@@ -9,23 +13,37 @@ export type NewsletterState = {
   email?: string;
   /** Corrected address when the domain looks mistyped (status "invalid"). */
   suggestion?: string;
+  /** Reason a refused sign-up (status "error") gives the visitor; the form falls back to its generic error. */
+  message?: string;
 };
+
+const limiter = createSubmissionLimiter();
 
 /**
  * Adds the email to a Brevo contact list.
  * Env (server-only): BREVO_API_KEY, BREVO_LIST_ID.
  * Optional double opt-in: BREVO_DOI_TEMPLATE_ID + BREVO_DOI_REDIRECT_URL — Brevo then emails a
  * confirmation link and only adds the contact to the list after they click it.
+ * Logs never include the address or Brevo's response body, only the status code.
  */
 export async function subscribeNewsletter(
   _prev: NewsletterState,
   formData: FormData,
 ): Promise<NewsletterState> {
-  const raw = formData.get("email");
-  const email = (typeof raw === "string" ? raw.trim() : "").slice(0, 254);
-  if (!EMAIL_RE.test(email)) return { status: "invalid", email };
+  // Honeypot: bots fill hidden fields. Pretend success without subscribing anyone.
+  if (isHoneypotFilled(formData)) {
+    console.warn("Newsletter: honeypot filled, sign-up dropped");
+    return { status: "sent" };
+  }
+
+  const email = formText(formData, "email").slice(0, 254);
+  if (!isValidEmail(email)) return { status: "invalid", email };
   const suggestion = emailTypoFix(email);
   if (suggestion) return { status: "invalid", email, suggestion };
+
+  // Rate limit, then the Turnstile captcha (skipped when TURNSTILE_SECRET_KEY is not set).
+  const refusal = await guardSubmission(limiter, clientIp(await headers()), formData, TURNSTILE_ACTIONS.newsletter);
+  if (refusal) return { status: "error", email, message: refusal };
 
   const { BREVO_API_KEY, BREVO_LIST_ID, BREVO_DOI_TEMPLATE_ID, BREVO_DOI_REDIRECT_URL } = process.env;
   const listId = Number(BREVO_LIST_ID);
@@ -55,11 +73,13 @@ export async function subscribeNewsletter(
       signal: AbortSignal.timeout(10000),
     });
     if (!res.ok) {
-      console.error("Newsletter: Brevo responded", res.status, await res.text());
+      await res.body?.cancel(); // release the connection without reading the body
+      console.error("Newsletter: Brevo responded", res.status);
       return { status: "error", email };
     }
   } catch (err) {
-    console.error("Newsletter: request to Brevo failed", err);
+    // The error name only (e.g. TimeoutError): a message could carry the request.
+    console.error("Newsletter: request to Brevo failed", err instanceof Error ? err.name : "unknown error");
     return { status: "error", email };
   }
   return { status: "sent", confirm: doi };

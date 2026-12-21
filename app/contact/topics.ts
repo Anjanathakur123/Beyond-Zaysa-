@@ -14,7 +14,6 @@ export type ContactState = {
   message?: string;
 };
 
-export const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 export const MAX_NAME = 100;
 export const MAX_MESSAGE = 5000;
 export const EMAIL_ERROR = "पूरा ईमेल पता लिखें, जैसे naam@example.com";
