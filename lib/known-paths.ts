@@ -13,7 +13,9 @@
  * real 404 and prerendered ones still pass. While WordPress is readable the live index always wins. A new instance
  * answers a hit from the disk copy or snapshot at once, but waits (up to 3s) for the first live build before
  * calling a miss a 404, so a post published after the build isn't 404ed. After markStale on an instance that has
- * never loaded, misses stay undecided (null) until a live load succeeds. The disk copy lives under
+ * never loaded, misses stay undecided (null) until a live load succeeds. markStale only reaches the instance that
+ * took the publish webhook, so a miss against a fresh index asks WordPress about that one path (probePath) before
+ * it is a 404: a new post works on its first visit on every instance. The disk copy lives under
  * process.cwd()/.next/cache (the project root, or the standalone server's folder).
  */
 import { mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from "node:fs";
@@ -25,6 +27,10 @@ const TTL_MS = 15 * 60 * 1000;
 const TIMEOUT_MS = 15000;
 /** A path missing from an index older than this triggers one rebuild before it is answered as a 404. */
 const RECHECK_MS = 60 * 1000;
+/** How long one path's probe answer is reused, so repeated hits on an unknown URL don't each ask WordPress. */
+const PROBE_TTL_MS = 10 * 1000;
+/** Probe answers kept at most; the map is cleared when full (bots can send endless unknown URLs). */
+const PROBE_CACHE_MAX = 1000;
 /** After a failed build, don't ask WordPress again for this long. */
 const FAILURE_BACKOFF_MS = 30 * 1000;
 /** A new instance waits this long for its first live build when the fallbacks say a path is missing. */
@@ -105,6 +111,25 @@ export async function buildIndex(): Promise<Index> {
   return { keys, lastPage };
 }
 
+/**
+ * Whether WordPress has an item at this path key, with one request per candidate type (by the last segment as
+ * slug). Mirrors buildIndex(): posts and vrat katha at their permalink, pages at /<slug>, authors at /author/<slug>.
+ */
+export async function probePath(key: string): Promise<boolean> {
+  const base = process.env.WORDPRESS_API_URL?.replace(/\/+$/, "");
+  if (!base) throw new Error("WORDPRESS_API_URL is not set");
+  const parts = key.split("/").filter(Boolean);
+  const slug = encodeURIComponent(parts[parts.length - 1] ?? "");
+  const items = async (type: string, fields: string) =>
+    (await (await get(`${base}/${type}?slug=${slug}&_fields=${fields}`)).json()) as { link?: string }[];
+
+  if (parts[0] === "author") return parts.length === 2 && (await items("users", "id")).length > 0;
+  const atLink = async (type: string) => (await items(type, "link")).some((item) => pathKey(item.link ?? "") === key);
+  const checks = [atLink("posts"), atLink("vrat-katha")];
+  if (parts.length === 1) checks.push(items("pages", "id").then((found) => found.length > 0));
+  return (await Promise.all(checks)).some(Boolean);
+}
+
 const SNAPSHOT_VERSION = 1;
 
 /** The index as JSON, for the build-time snapshot. */
@@ -144,6 +169,8 @@ type Persist = {
 
 type Deps = {
   load: () => Promise<Index>;
+  /** Asks WordPress about one path key that a fresh index doesn't have (a post published since it was built). */
+  probe?: (key: string) => Promise<boolean>;
   /** Build-time index, used only while WordPress can't be read. */
   snapshot: Index | null;
   persist?: Persist;
@@ -152,7 +179,7 @@ type Deps = {
   now?: () => number;
 };
 
-export function createKnownPaths({ load, snapshot, persist, coldWaitMs = COLD_WAIT_MS, now = Date.now }: Deps) {
+export function createKnownPaths({ load, probe, snapshot, persist, coldWaitMs = COLD_WAIT_MS, now = Date.now }: Deps) {
   /** The last live index saved by an earlier run of this server (newer than the build snapshot), if any. */
   let disk: Index | null = null;
   try {
@@ -165,6 +192,8 @@ export function createKnownPaths({ load, snapshot, persist, coldWaitMs = COLD_WA
   let pending: Promise<Index> | null = null;
   let staleMarkedAt = 0;
   let failedUntil = 0;
+  const probed = new Map<string, { exists: boolean; until: number }>();
+  const probing = new Map<string, Promise<boolean>>();
 
   /** Called by proxy.ts when WordPress reports a publish: the next unknown path rebuilds the index before it 404s. */
   function markStale(): void {
@@ -195,6 +224,31 @@ export function createKnownPaths({ load, snapshot, persist, coldWaitMs = COLD_WA
     return pending;
   }
 
+  /**
+   * A miss against a fresh index: asks WordPress about this one path (shared by concurrent requests, reused for
+   * PROBE_TTL_MS). A found path joins the index. A failed probe answers 404, as the fresh index did.
+   */
+  function probeMiss(key: string): Promise<boolean> {
+    const cached = probed.get(key);
+    if (cached && cached.until > now()) return Promise.resolve(cached.exists);
+    const inFlight = probing.get(key);
+    if (inFlight) return inFlight;
+    const answer = (probe ? probe(key) : Promise.resolve(false))
+      .catch((error: unknown) => {
+        console.error("[beyond-zasya] path probe failed:", error instanceof Error ? error.message : error);
+        return false;
+      })
+      .then((exists) => {
+        if (probed.size >= PROBE_CACHE_MAX) probed.clear();
+        probed.set(key, { exists, until: now() + PROBE_TTL_MS });
+        if (exists) index?.keys.add(key);
+        return exists;
+      })
+      .finally(() => probing.delete(key));
+    probing.set(key, answer);
+    return answer;
+  }
+
   /** Refresh without waiting for it; a failure is logged and starts the backoff. */
   function refreshInBackground(): void {
     refresh().catch((error: unknown) => {
@@ -221,7 +275,8 @@ export function createKnownPaths({ load, snapshot, persist, coldWaitMs = COLD_WA
     return staleMarkedAt > (index?.at ?? 0) ? null : false;
   }
 
-  async function lookup(check: (idx: Index) => boolean): Promise<boolean | null> {
+  /** `probeKey`: the item path to ask WordPress about when a fresh index misses it (not for listing pages). */
+  async function lookup(check: (idx: Index) => boolean, probeKey?: string): Promise<boolean | null> {
     // A recent build failed: don't ask WordPress again yet.
     if (now() < failedUntil) return fromFallbacks(check);
     // Cold instance with something to go on: a hit answers at once. A miss may be newer than the build, so wait a
@@ -250,8 +305,9 @@ export function createKnownPaths({ load, snapshot, persist, coldWaitMs = COLD_WA
     try {
       const idx = await wordpressIndex();
       if (check(idx)) return true;
-      // A miss: the item may be newer than the index. Rebuild once (shared by concurrent requests) before saying 404.
-      if (index && staleMarkedAt <= index.at && now() - index.at <= RECHECK_MS) return false;
+      // A miss: the item may be newer than the index. A fresh index asks WordPress about this one path; an older
+      // one (or one marked stale) is rebuilt once, shared by concurrent requests, before saying 404.
+      if (index && staleMarkedAt <= index.at && now() - index.at <= RECHECK_MS) return probeKey ? probeMiss(probeKey) : false;
       return check(await refresh());
     } catch (error) {
       console.error("[beyond-zasya] known paths unavailable:", error instanceof Error ? error.message : error);
@@ -283,7 +339,7 @@ export function createKnownPaths({ load, snapshot, persist, coldWaitMs = COLD_WA
     if (parts.length > 3) return false;
     if (parts.length === 1 && parts[0] === NEWS.path) return true;
     if (getCategoryRoute(parts.join("/")) || (parts.length === 1 && getVratRoute(parts[0]))) return true;
-    return lookup((idx) => idx.keys.has(key));
+    return lookup((idx) => idx.keys.has(key), key);
   }
 
   return { pathExists, markStale };
@@ -319,8 +375,10 @@ const diskCopy: Persist = {
 
 const known = createKnownPaths({
   load: buildIndex,
+  probe: probePath,
   snapshot: parseSnapshot(process.env.BZ_KNOWN_PATHS_SNAPSHOT),
-  persist: diskCopy,
+  // Vercel's file system is read-only, so there is no disk copy to keep there.
+  persist: process.env.VERCEL ? undefined : diskCopy,
 });
 
 export const pathExists = known.pathExists;

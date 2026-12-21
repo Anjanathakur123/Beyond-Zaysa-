@@ -18,12 +18,12 @@ test("bearerToken reads the Authorization header", () => {
   assert.equal(bearerToken(null), null);
 });
 
-test("a post save expires its item and head tags now and its lists in the background", () => {
+test("a post save expires its item, head, list and permalink tags now and only the sitemaps in the background", () => {
   const ev = parseSaveEvent({ type: "post", slug: "Maa-Kali", link: "https://beyondzasya.com/gods/maa-kali/" });
   assert.ok(ev);
   const { immediate, background } = tagsForEvent(ev);
-  assert.deepEqual(immediate, ["wp-posts:maa-kali", "wp-head:/gods/maa-kali"]);
-  assert.deepEqual(background, [TAGS.postsList, TAGS.permalinks, TAGS.sitemaps]);
+  assert.deepEqual(immediate, ["wp-posts:maa-kali", "wp-head:/gods/maa-kali", TAGS.postsList, TAGS.permalinks]);
+  assert.deepEqual(background, [TAGS.sitemaps]);
 });
 
 test("a renamed item also expires its previous slug and path", () => {
@@ -35,22 +35,29 @@ test("a renamed item also expires its previous slug and path", () => {
   });
   assert.ok(ev);
   const { immediate, background } = tagsForEvent(ev);
-  assert.deepEqual(immediate, ["wp-vrat-katha:new", "wp-head:/vrat-katha/new", "wp-vrat-katha:old", "wp-head:/vrat-katha/old"]);
-  assert.deepEqual(background, [TAGS.vratList, TAGS.permalinks, TAGS.sitemaps]);
+  assert.deepEqual(immediate, [
+    "wp-vrat-katha:new",
+    "wp-head:/vrat-katha/new",
+    "wp-vrat-katha:old",
+    "wp-head:/vrat-katha/old",
+    TAGS.vratList,
+    TAGS.permalinks,
+  ]);
+  assert.deepEqual(background, [TAGS.sitemaps]);
 });
 
-test("a page save only touches the permalink index and sitemaps in the background", () => {
+test("a page save expires the permalink index now and has no listing", () => {
   const ev = parseSaveEvent({ type: "page", slug: "about-us", link: "https://beyondzasya.com/about-us/" });
   assert.ok(ev);
   const { immediate, background } = tagsForEvent(ev);
-  assert.deepEqual(immediate, ["wp-pages:about-us", "wp-head:/about-us"]);
-  assert.deepEqual(background, [TAGS.permalinks, TAGS.sitemaps]);
+  assert.deepEqual(immediate, ["wp-pages:about-us", "wp-head:/about-us", TAGS.permalinks]);
+  assert.deepEqual(background, [TAGS.sitemaps]);
 });
 
 test("an empty link still expires the item tag", () => {
   const ev = parseSaveEvent({ type: "post", slug: "x", link: "" });
   assert.ok(ev);
-  assert.deepEqual(tagsForEvent(ev).immediate, ["wp-posts:x"]);
+  assert.deepEqual(tagsForEvent(ev).immediate, ["wp-posts:x", TAGS.postsList, TAGS.permalinks]);
 });
 
 test("unknown types, bad links and bad slugs are rejected", () => {
@@ -72,7 +79,7 @@ test("a Hindi slug is decoded so it matches the page's own decoded slug", () => 
   assert.equal(headTag(`/gods/${encoded}/`), headTag("/gods/करवा-चौथ"));
   const ev = parseSaveEvent({ type: "post", slug: encoded, link: `https://beyondzasya.com/gods/${encoded}/` });
   assert.ok(ev);
-  assert.deepEqual(tagsForEvent(ev).immediate, ["wp-posts:करवा-चौथ", "wp-head:/gods/करवा-चौथ"]);
+  assert.deepEqual(tagsForEvent(ev).immediate, ["wp-posts:करवा-चौथ", "wp-head:/gods/करवा-चौथ", TAGS.postsList, TAGS.permalinks]);
 });
 
 test("a tag over 256 characters falls back to a hash", () => {

@@ -5,14 +5,16 @@
  *
  * Install: copy this file to wp-content/mu-plugins/ (must-use plugins load automatically), then add to wp-config.php:
  *
- *   define( 'BZ_REVALIDATE_URL', 'https://beyondzasya.com/api/revalidate/' );
+ *   define( 'BZ_REVALIDATE_URL', 'https://beyond-zasya-nextjs.vercel.app/api/revalidate/' );
  *   define( 'BZ_REVALIDATE_SECRET', '...' ); // the same value as REVALIDATE_SECRET in the Next.js env
  *
- * The trailing slash on the URL is required: the Next.js site uses trailingSlash: true, so without it the call is
- * answered with a 308 redirect.
+ * The URL is the Next.js site (today the Vercel deployment above), never the WordPress site itself: WordPress has
+ * no /api/revalidate/ and answers 404, so nothing would refresh. The trailing slash is required: the Next.js site
+ * uses trailingSlash: true, so without it the call is answered with a 308 redirect.
  *
  * Without both constants it does nothing. Calls are sent after the response, so saving in wp-admin is not slowed
- * down; a failed call is logged (error_log) and the page still refreshes on its normal timer (5-15 minutes).
+ * down; a failed call is logged (error_log) and the page still refreshes on its normal timer (lists within 15
+ * minutes, a single post within an hour).
  */
 
 if ( ! defined( 'ABSPATH' ) ) {
