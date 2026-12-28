@@ -17,7 +17,7 @@ export type NewsletterState = {
   refusal?: FormRefusal;
 };
 
-const limiter = createSubmissionLimiter();
+const limiter = createSubmissionLimiter(TURNSTILE_ACTIONS.newsletter);
 
 /**
  * Adds the email to a Brevo contact list.
