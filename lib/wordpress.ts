@@ -153,6 +153,9 @@ async function fetchJsonWithPages<T>(url: string): Promise<{ data: T; totalPages
  *  Next's 2MB data-cache limit and makes the fetch come back empty. `_links` is needed for `_embed` to work. */
 const LIST_FIELDS = "_fields=id,title,excerpt,link,date,_links,_embedded";
 
+/** Every list of posts asks for just this: whole posts are ten times the size, and time out first when WordPress is slow. */
+const POST_LIST = `_embed=wp:featuredmedia,wp:term&${LIST_FIELDS}`;
+
 /* eslint-disable @typescript-eslint/no-explicit-any */
 function pickImage(raw: any): PostImage | null {
   const media = raw?._embedded?.["wp:featuredmedia"]?.[0];
@@ -194,7 +197,7 @@ export async function getPosts(categoryIds: number[], perPage: number): Promise<
   "use cache: remote";
   cacheLife(LIST_LIFE);
   cacheTag("wordpress-posts");
-  const url = `${apiBase()}/posts?_embed&per_page=${perPage}&categories=${categoryIds.join(",")}`;
+  const url = `${apiBase()}/posts?${POST_LIST}&per_page=${perPage}&categories=${categoryIds.join(",")}`;
   const data = await fetchJson<unknown[]>(url);
   return data.map(normalizePost);
 }
@@ -204,7 +207,7 @@ export async function getPostsPage(categoryIds: number[], page: number, perPage:
   "use cache: remote";
   cacheLife(LIST_LIFE);
   cacheTag("wordpress-posts");
-  const url = `${apiBase()}/posts?_embed=wp:featuredmedia,wp:term&per_page=${perPage}&page=${page}&categories=${categoryIds.join(",")}`;
+  const url = `${apiBase()}/posts?${POST_LIST}&per_page=${perPage}&page=${page}&categories=${categoryIds.join(",")}`;
   const { data, totalPages, total } = await fetchJsonWithPages<unknown[]>(url);
   return { posts: data.map(normalizePost), totalPages, total };
 }
@@ -382,7 +385,7 @@ export async function getLatestPosts(perPage: number): Promise<Post[]> {
   "use cache: remote";
   cacheLife(LIST_LIFE);
   cacheTag("wordpress-posts");
-  const data = await fetchJson<unknown[]>(`${apiBase()}/posts?_embed&per_page=${perPage}`);
+  const data = await fetchJson<unknown[]>(`${apiBase()}/posts?${POST_LIST}&per_page=${perPage}`);
   return data.map(normalizePost);
 }
 
@@ -391,7 +394,7 @@ export async function getPostsBySlugs(slugs: string[]): Promise<Post[]> {
   "use cache: remote";
   cacheLife(LIST_LIFE);
   cacheTag("wordpress-posts");
-  const url = `${apiBase()}/posts?_embed&per_page=${slugs.length}&slug=${slugs.map(encodeURIComponent).join(",")}`;
+  const url = `${apiBase()}/posts?${POST_LIST},slug&per_page=${slugs.length}&slug=${slugs.map(encodeURIComponent).join(",")}`;
   const data = await fetchJson<unknown[]>(url);
   const posts = data.map((raw) => ({ slug: String((raw as { slug?: string }).slug ?? ""), post: normalizePost(raw) }));
   return slugs.flatMap((slug) => posts.filter((p) => p.slug === slug).map((p) => p.post));
