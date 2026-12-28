@@ -1,41 +1,41 @@
+import type { HinduMonth, Paksha } from "./panchang-words.ts";
+
 /**
  * The 24 Ekadashis of the year in Hindu calendar order (purnimanta months, as North Indian panchangs count
  * them): Margashirsha Krishna (Utpanna) to Kartik Shukla (Dev Uthani). Keyed by the WordPress slug, which is
- * also the katha slug the Smriti panchang API returns.
+ * also the katha slug the Smriti panchang API returns. Months and pakshas are keys; their names are in lib/panchang-words.ts.
  */
-export type Paksha = "कृष्ण" | "शुक्ल";
-
-const ORDER: [slug: string, month: string, paksha: Paksha][] = [
-  ["utpanna-ekadashi", "मार्गशीर्ष", "कृष्ण"],
-  ["mokshada-ekadashi", "मार्गशीर्ष", "शुक्ल"],
-  ["saphala-ekadashi", "पौष", "कृष्ण"],
-  ["pausha-putrada-ekadashi", "पौष", "शुक्ल"],
-  ["shattila-ekadashi", "माघ", "कृष्ण"],
-  ["jaya-ekadashi", "माघ", "शुक्ल"],
-  ["vijaya-ekadashi", "फाल्गुन", "कृष्ण"],
-  ["amalaki-ekadashi", "फाल्गुन", "शुक्ल"],
-  ["papmochani-ekadashi", "चैत्र", "कृष्ण"],
-  ["kamada-ekadashi", "चैत्र", "शुक्ल"],
-  ["varuthini-ekadashi", "वैशाख", "कृष्ण"],
-  ["mohini-ekadashi", "वैशाख", "शुक्ल"],
-  ["apra-ekadashi", "ज्येष्ठ", "कृष्ण"],
-  ["nirjala-ekadashi", "ज्येष्ठ", "शुक्ल"],
-  ["yogini-ekadashi", "आषाढ़", "कृष्ण"],
-  ["devshayani-ekadashi", "आषाढ़", "शुक्ल"],
-  ["kamika-ekadashi", "श्रावण", "कृष्ण"],
-  ["shravan-putrada-ekadashi", "श्रावण", "शुक्ल"],
-  ["aja-ekadashi", "भाद्रपद", "कृष्ण"],
-  ["parivartini-ekadashi", "भाद्रपद", "शुक्ल"],
-  ["indira-ekadashi", "आश्विन", "कृष्ण"],
-  ["papankusha-ekadashi", "आश्विन", "शुक्ल"],
-  ["rama-ekadashi", "कार्तिक", "कृष्ण"],
-  ["dev-uthani-ekadashi", "कार्तिक", "शुक्ल"],
+const ORDER: [slug: string, month: HinduMonth, paksha: Paksha][] = [
+  ["utpanna-ekadashi", "margashirsha", "krishna"],
+  ["mokshada-ekadashi", "margashirsha", "shukla"],
+  ["saphala-ekadashi", "pausha", "krishna"],
+  ["pausha-putrada-ekadashi", "pausha", "shukla"],
+  ["shattila-ekadashi", "magha", "krishna"],
+  ["jaya-ekadashi", "magha", "shukla"],
+  ["vijaya-ekadashi", "phalguna", "krishna"],
+  ["amalaki-ekadashi", "phalguna", "shukla"],
+  ["papmochani-ekadashi", "chaitra", "krishna"],
+  ["kamada-ekadashi", "chaitra", "shukla"],
+  ["varuthini-ekadashi", "vaishakha", "krishna"],
+  ["mohini-ekadashi", "vaishakha", "shukla"],
+  ["apra-ekadashi", "jyeshtha", "krishna"],
+  ["nirjala-ekadashi", "jyeshtha", "shukla"],
+  ["yogini-ekadashi", "ashadha", "krishna"],
+  ["devshayani-ekadashi", "ashadha", "shukla"],
+  ["kamika-ekadashi", "shravana", "krishna"],
+  ["shravan-putrada-ekadashi", "shravana", "shukla"],
+  ["aja-ekadashi", "bhadrapada", "krishna"],
+  ["parivartini-ekadashi", "bhadrapada", "shukla"],
+  ["indira-ekadashi", "ashwin", "krishna"],
+  ["papankusha-ekadashi", "ashwin", "shukla"],
+  ["rama-ekadashi", "kartik", "krishna"],
+  ["dev-uthani-ekadashi", "kartik", "shukla"],
 ];
 
 const INDEX = new Map(ORDER.map(([slug, month, paksha], i) => [slug, { order: i, month, paksha }]));
 
 /** Month and paksha of an Ekadashi katha, or undefined for a slug outside the 24. */
-export function ekadashiInfo(slug: string): { order: number; month: string; paksha: Paksha } | undefined {
+export function ekadashiInfo(slug: string): { order: number; month: HinduMonth; paksha: Paksha } | undefined {
   return INDEX.get(slug);
 }
 

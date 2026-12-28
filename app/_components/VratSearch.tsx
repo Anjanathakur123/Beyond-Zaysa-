@@ -2,7 +2,10 @@
 
 import { useId, useMemo, useState } from "react";
 import { foldForSearch, matchesAll } from "@/lib/search";
+import type { Lang } from "@/lib/english-path";
 import { EMPTY_COPY, STATE_COPY } from "@/lib/state-copy";
+import { VRAT_PAGE_COPY } from "@/lib/vrat-copy";
+import { hindiLang } from "@/lib/text-lang";
 import { RetryButton } from "./RetryButton";
 
 /** `slug`, `deity` and `excerpt` are optional extra text that may match; only `title` is shown. */
@@ -17,12 +20,15 @@ const MAX_RESULTS = 8;
 export function VratSearch({
   items,
   failed = false,
+  lang,
 }: {
   items: VratSearchItem[];
   /** The entries could not be fetched: the input is disabled and a retry is offered. */
   failed?: boolean;
+  lang: Lang;
 }) {
   const uid = useId();
+  const copy = VRAT_PAGE_COPY[lang].hub;
   const listId = `${uid}-list`;
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState(false);
@@ -88,7 +94,7 @@ export function VratSearch({
           <path d="M20 20l-3.5-3.5" />
         </svg>
         <label htmlFor={`${uid}-input`} className="sr-only">
-          व्रत कथा खोजें
+          {copy.searchLabel}
         </label>
         <input
           id={`${uid}-input`}
@@ -100,7 +106,7 @@ export function VratSearch({
           aria-activedescendant={expanded && active >= 0 ? `${uid}-opt-${active}` : undefined}
           autoComplete="off"
           disabled={failed}
-          placeholder="व्रत या देवता का नाम लिखें"
+          placeholder={copy.searchPlaceholder}
           value={query}
           onChange={(e) => {
             setQuery(e.target.value);
@@ -114,21 +120,21 @@ export function VratSearch({
       </div>
       {failed && (
         <p role="alert" className="m-0 flex flex-wrap items-center gap-x-3 pt-1 text-[15px] text-[#A32A12]">
-          {STATE_COPY.errorTitle}
-          <RetryButton compact />
+          {STATE_COPY[lang].errorTitle}
+          <RetryButton lang={lang} compact />
         </p>
       )}
       {expanded && (
         <ul
           id={listId}
           role="listbox"
-          aria-label="व्रत कथा खोज परिणाम"
+          aria-label={copy.searchResults}
           onMouseDown={(e) => e.preventDefault()}
           className="absolute inset-x-0 top-full z-20 mt-2 origin-top overflow-hidden rounded-xl border border-hz-rule bg-white shadow-lg starting:scale-[0.97] starting:opacity-0 motion-safe:transition-[opacity,scale] motion-safe:duration-150 motion-safe:ease-out-strong"
         >
           {results.length === 0 ? (
             <li role="option" aria-selected="false" aria-disabled="true" className="flex min-h-11 items-center px-4 text-[15px] text-hz-caption">
-              {EMPTY_COPY.searchNoMatch}
+              {EMPTY_COPY[lang].searchNoMatch}
             </li>
           ) : (
             results.map((r, i) => (
@@ -139,7 +145,7 @@ export function VratSearch({
                   onMouseEnter={() => setActive(i)}
                   className={`flex min-h-11 items-center px-4 py-2 text-[16px] leading-snug text-hz-ink hover:bg-hz-band ${i === active ? "bg-hz-band" : ""}`}
                 >
-                  {r.title}
+                  <span lang={hindiLang(r.title, lang)}>{r.title}</span>
                 </a>
               </li>
             ))

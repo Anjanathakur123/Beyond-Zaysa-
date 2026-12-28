@@ -1,3 +1,5 @@
+import type { Lang } from "./english-path.ts";
+
 /** Format a WordPress `post.date` (site-local, no tz) in Hindi. Never reads the current time. */
 export function formatDateHi(date: string): string {
   const d = new Date(date.length === 10 ? `${date}T00:00:00Z` : `${date.replace(/Z$/, "")}Z`);
@@ -29,4 +31,9 @@ export function formatTimeEn(date: string): string {
   return new Intl.DateTimeFormat("en-US", { hour: "numeric", minute: "2-digit", hour12: true, timeZone: "UTC" })
     .format(d)
     .replace(/\s?(AM|PM)$/, (m) => ` ${m.trim().toLowerCase()}`);
+}
+
+/** A WordPress date in the page's language: Hindi ("28 सितंबर 2026") or English ("September 28, 2026"). */
+export function formatDate(date: string, lang: Lang): string {
+  return lang === "en" ? formatDateEn(date) : formatDateHi(date);
 }

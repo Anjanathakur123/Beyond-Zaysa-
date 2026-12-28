@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { localHref, type Lang } from "@/lib/english-path";
 import { STATE_COPY } from "@/lib/state-copy";
 import { MORE_BUTTON } from "./button-styles";
 import { RetryButton } from "./RetryButton";
@@ -9,22 +10,24 @@ export function StateEmpty({
   hub,
   compact = false,
   className = "",
+  lang,
 }: {
   message: string;
   hub: { href: string; label: string };
   compact?: boolean;
   className?: string;
+  lang: Lang;
 }) {
   return (
     <div className={`flex flex-col items-center text-center ${compact ? "gap-1 py-4" : "gap-3 py-10"} ${className}`}>
-      {!compact && <p className="m-0 font-hz-display text-2xl font-normal text-bz-brown">{STATE_COPY.emptyTitle}</p>}
+      {!compact && <p className="m-0 font-hz-display text-2xl font-normal text-bz-brown">{STATE_COPY[lang].emptyTitle}</p>}
       <p className="m-0 text-[17px] leading-[1.6] text-hz-body">{message}</p>
       {compact ? (
-        <Link href={hub.href} className="inline-flex min-h-11 items-center font-semibold text-hz-link underline hover:text-bz-brown">
+        <Link href={localHref(hub.href, lang)} className="inline-flex min-h-11 items-center font-semibold text-hz-link underline hover:text-bz-brown">
           {hub.label}
         </Link>
       ) : (
-        <Link href={hub.href} className={`${MORE_BUTTON} mt-1`}>
+        <Link href={localHref(hub.href, lang)} className={`${MORE_BUTTON} mt-1`}>
           {hub.label}
         </Link>
       )}
@@ -39,19 +42,23 @@ export function StateEmpty({
 export function StateError({
   compact = false,
   className = "",
-  title = STATE_COPY.errorTitle,
+  title,
   onRetry,
+  lang,
 }: {
   compact?: boolean;
   className?: string;
   title?: string;
   onRetry?: () => void;
+  lang: Lang;
 }) {
+  const copy = STATE_COPY[lang];
+  const heading = title ?? copy.errorTitle;
   return (
     <div role="alert" className={`flex flex-col items-center text-center ${compact ? "gap-1 py-4" : "gap-3 py-10"} ${className}`}>
-      {!compact && <p className="m-0 font-hz-display text-2xl font-normal text-bz-brown">{title}</p>}
-      <p className="m-0 text-[17px] leading-[1.6] text-hz-body">{compact ? title : STATE_COPY.errorHint}</p>
-      <RetryButton compact={compact} onRetry={onRetry} />
+      {!compact && <p className="m-0 font-hz-display text-2xl font-normal text-bz-brown">{heading}</p>}
+      <p className="m-0 text-[17px] leading-[1.6] text-hz-body">{compact ? heading : copy.errorHint}</p>
+      <RetryButton compact={compact} onRetry={onRetry} lang={lang} />
     </div>
   );
 }

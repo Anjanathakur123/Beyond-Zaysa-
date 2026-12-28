@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { cacheLife, cacheTag } from "next/cache";
+import { toEnglishPath, type Lang } from "./english-path";
 import { SITE_ORIGIN } from "./routes";
 import { TAGS, headTag } from "./revalidate";
 import { THIRTY_DAYS, decodeEntities, wpJsonRoot, wpOrigin } from "./wordpress";
@@ -25,6 +26,61 @@ export function absoluteCanonical(pathOrUrl: string): string {
   }
   path = `/${path.replace(/^\/+/, "")}`;
   return `${SITE_ORIGIN}${path.endsWith("/") ? path : `${path}/`}`;
+}
+
+/** Canonical URL of a page's English twin: https://beyondzasya.com/en/a/b/ for the Hindi path (or link) /a/b/. */
+export function englishUrl(hindiPath: string): string {
+  return absoluteCanonical(toEnglishPath(new URL(absoluteCanonical(hindiPath)).pathname));
+}
+
+/** hreflang alternates of a page that exists in both languages: Hindi, English, and Hindi as the default. */
+export function languageAlternates(hindiPath: string): Record<string, string> {
+  const hindi = absoluteCanonical(hindiPath);
+  return { hi: hindi, en: englishUrl(hindiPath), "x-default": hindi };
+}
+
+/** `metadata` with the hreflang links added when the page has an English twin; its canonical is kept. */
+export function withLanguages(metadata: Metadata, hindiPath: string, hasEnglish: boolean): Metadata {
+  if (!hasEnglish) return metadata;
+  return { ...metadata, alternates: { ...metadata.alternates, languages: languageAlternates(hindiPath) } };
+}
+
+/** The title as plain text (for Open Graph), whichever form Next metadata gives it. */
+function plainTitle(title: Metadata["title"]): string | undefined {
+  if (!title) return undefined;
+  if (typeof title === "string") return title;
+  return "absolute" in title ? title.absolute : title.default;
+}
+
+/** What an English page says about itself. `path` is the Hindi twin's path (or link); the page's own URL is its /en/ twin. */
+export type EnglishPage = {
+  path: string;
+  title: Metadata["title"];
+  description?: string | null;
+  image?: string;
+  type?: "website" | "article";
+};
+
+/**
+ * Metadata of an indexable English page: its own canonical (self), hreflang to the Hindi twin and itself, and Open
+ * Graph in en_US. Rank Math describes only the Hindi pages, so there is no head to copy here.
+ */
+export function englishMetadata({ path, title, description, image, type = "website" }: EnglishPage): Metadata {
+  const url = englishUrl(path);
+  const text = description || undefined;
+  return {
+    title,
+    description: text,
+    alternates: { canonical: url, languages: languageAlternates(path) },
+    openGraph: {
+      type,
+      locale: "en_US",
+      url,
+      title: plainTitle(title),
+      description: text,
+      ...(image ? { images: [{ url: image }] } : {}),
+    },
+  };
 }
 
 /** Replaces the WordPress origin with the public one (plain, protocol-relative and JSON-escaped forms). */
@@ -194,10 +250,30 @@ export async function seoMetadata(publicPath: string, fallback: Metadata, wpUrl:
   };
 }
 
+/** The head fields a page's copy gives for one language. */
+export type PageHead = { title: Metadata["title"]; description?: string };
+
+/**
+ * Metadata of a site page (explore, about, ...) in `lang`; both languages are whole pages, so each has its own self
+ * canonical and hreflang to the other. Hindi: Rank Math's head when available, else `head.hi` (as seoMetadata), with
+ * the public path as its canonical (WordPress may serve the page under another path). English: its title and
+ * description from `head.en`, indexable.
+ */
+export async function pageMetadata(lang: Lang, publicPath: string, head: Record<Lang, PageHead>, wpUrl?: string): Promise<Metadata> {
+  const { title, description } = head[lang];
+  if (lang === "en") return englishMetadata({ path: publicPath, title, description });
+  const metadata = await seoMetadata(publicPath, { title, description }, wpUrl);
+  const withCanonical = { ...metadata, alternates: { ...metadata.alternates, canonical: absoluteCanonical(publicPath) } };
+  return withLanguages(withCanonical, publicPath, true);
+}
+
+/** How long a cached sitemap is served before it is read again (WordPress's own, and the English ones built from them). */
+export const SITEMAP_LIFE = { stale: 300, revalidate: 900, expire: 86400 };
+
 /** Cached text from WordPress (sitemaps, feed) with its origin rewritten to the public one. Throws on failures so they aren't cached. */
 export async function getWpText(path: string): Promise<{ status: 200 | 404; body: string }> {
   "use cache: remote";
-  cacheLife({ stale: 300, revalidate: 900, expire: 86400 });
+  cacheLife(SITEMAP_LIFE);
   cacheTag(TAGS.sitemaps);
   const res = await fetch(`${wpOrigin()}${path}`, { signal: AbortSignal.timeout(15000) });
   if (res.status === 200) return { status: 200, body: toPublicUrls(await res.text()) };

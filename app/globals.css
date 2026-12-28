@@ -707,30 +707,6 @@ html.bz-consented [data-cookie-bar] {
   color: var(--color-bz-brown);
 }
 
-/* Google Translate website element: hide its UI and the layout side effects it injects. */
-.goog-te-banner-frame,
-iframe.skiptranslate,
-.goog-te-balloon-frame,
-#goog-gt-tt,
-.goog-tooltip,
-.goog-te-spinner-pos,
-.bz-gt-element {
-  display: none !important;
-  visibility: hidden !important;
-}
-body {
-  top: 0 !important;
-  position: static !important;
-}
-.goog-text-highlight {
-  background: none !important;
-  box-shadow: none !important;
-}
-font {
-  /* Google wraps text in <font>; keep it visually transparent. */
-  background: none;
-}
-
 @keyframes contact-in {
   from {
     opacity: 0;

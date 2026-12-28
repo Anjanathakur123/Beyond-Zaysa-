@@ -1,13 +1,16 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import type { Lang } from "@/lib/english-path";
+import { HOME_COPY } from "@/lib/home-copy";
 
 /**
  * Horizontal snap rail with page dots underneath. A "page" is one rail-width of scroll; the dot for
  * the current page is a wider brown pill. Dots are real buttons (44px tall hit area) and jump to
  * their page; swiping or scrolling the rail updates them. Smooth scrolling only under motion-safe.
  */
-export function StoryCarousel({ label, children }: { label: string; children: React.ReactNode }) {
+export function StoryCarousel({ lang, children }: { lang: Lang; children: React.ReactNode }) {
+  const { label, page: pageLabel } = HOME_COPY[lang].stories;
   const rail = useRef<HTMLUListElement>(null);
   const [pages, setPages] = useState(1);
   const [active, setActive] = useState(0);
@@ -51,7 +54,7 @@ export function StoryCarousel({ label, children }: { label: string; children: Re
             <button
               key={i}
               type="button"
-              aria-label={`${label}: पेज ${i + 1} / ${pages}`}
+              aria-label={pageLabel(i + 1, pages)}
               aria-current={i === active ? "true" : undefined}
               onClick={() => goTo(i)}
               className="group flex h-11 items-center justify-center px-[3px]"

@@ -1,6 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { formatDateEn, formatTimeEn } from "@/lib/format";
+import { sanitizeWpHtml } from "@/lib/sanitize";
 import { CalendarIcon, ClockIcon } from "./icons";
 
 type Pill = { label: string; href: string };
@@ -60,7 +61,7 @@ export function PageHero({
         {description && (
           <p
             className={`leading-normal ${descriptionClassName}`}
-            dangerouslySetInnerHTML={{ __html: description.replace(/^<p>|<\/p>$/g, "") }}
+            dangerouslySetInnerHTML={{ __html: sanitizeWpHtml(description.replace(/^<p>|<\/p>$/g, "")) }}
           />
         )}
         {pills && pills.length > 0 && (

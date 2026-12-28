@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import type { Lang } from "@/lib/english-path";
 import { STATE_COPY } from "@/lib/state-copy";
 
 const times = (n: number) => Array.from({ length: n }, (_, i) => i);
@@ -45,11 +46,11 @@ export function ArticleGridSkeleton({ count = 9, grid = ARTICLE_GRID }: { count?
  * of one list). Same contract as the page frame: fades in after 300ms so fast loads never flash it, and
  * announces "loading" once to screen readers.
  */
-export function SectionSkeleton({ className = "", children }: { className?: string; children: ReactNode }) {
+export function SectionSkeleton({ className = "", children, lang }: { className?: string; children: ReactNode; lang: Lang }) {
   return (
     <div aria-busy="true" className="bz-skeleton-delay">
       <span className="sr-only" role="status">
-        {STATE_COPY.loading}
+        {STATE_COPY[lang].loading}
       </span>
       <div aria-hidden className={className}>
         {children}
@@ -59,9 +60,9 @@ export function SectionSkeleton({ className = "", children }: { className?: stri
 }
 
 /** Mirrors the sub-category listing: sibling tabs row with the count, then the article card grid. */
-export function CategoryListingSkeleton() {
+export function CategoryListingSkeleton({ lang }: { lang: Lang }) {
   return (
-    <SectionSkeleton className="flex flex-col gap-7">
+    <SectionSkeleton lang={lang} className="flex flex-col gap-7">
       <div className="flex items-center justify-between gap-3 border-b border-hz-rule pb-2.5 pt-3">
         {/* Clipped like the real tab row (which scrolls), so the skeleton never widens the page on phones. */}
         <div className="flex min-w-0 gap-5 overflow-hidden">
@@ -77,9 +78,9 @@ export function CategoryListingSkeleton() {
 }
 
 /** Mirrors the vrat category list: heading + count row, then 72px rows (number, title + line, chevron circle). */
-export function VratListSkeleton() {
+export function VratListSkeleton({ lang }: { lang: Lang }) {
   return (
-    <SectionSkeleton className="flex flex-col gap-5">
+    <SectionSkeleton lang={lang} className="flex flex-col gap-5">
       <div className="flex items-baseline justify-between gap-4">
         <Bone className="h-8 w-48 md:h-9" />
         <Bone className="h-4 w-16" />
@@ -101,9 +102,9 @@ export function VratListSkeleton() {
 }
 
 /** Mirrors the news archive: 16:9 lead story (date, two title lines, excerpt), then thumbnail rows. */
-export function NewsListSkeleton() {
+export function NewsListSkeleton({ lang }: { lang: Lang }) {
   return (
-    <SectionSkeleton className="flex flex-col">
+    <SectionSkeleton lang={lang} className="flex flex-col">
       <div className="flex flex-col gap-3.5 pb-7">
         <Bone className="aspect-video rounded-xl" />
         <Bone className="h-4 w-28" />
@@ -126,14 +127,14 @@ export function NewsListSkeleton() {
 }
 
 /** Mirrors the "और लेख" band (MoreList): heading + "सभी N" link, then ruled 52px title rows. */
-export function MoreListSkeleton({ wide = false }: { wide?: boolean }) {
+export function MoreListSkeleton({ wide = false, lang }: { wide?: boolean; lang: Lang }) {
   return (
     <section aria-busy="true" className="border-t border-hz-rule bg-hz-band">
       <div
         className={`bz-skeleton-delay mx-auto flex ${wide ? "w-full max-w-[1332px] md:py-12" : "max-w-[760px] md:px-8 md:py-12"} flex-col gap-4 px-4 py-8`}
       >
         <span className="sr-only" role="status">
-          {STATE_COPY.loading}
+          {STATE_COPY[lang].loading}
         </span>
         <div aria-hidden className="flex flex-col gap-4">
           <div className="flex items-baseline justify-between gap-4">

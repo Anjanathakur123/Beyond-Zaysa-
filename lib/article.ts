@@ -1,3 +1,4 @@
+import type { Lang } from "./english-path";
 import { rewriteInternalLinks } from "./routes";
 import { stripTags } from "./wordpress";
 
@@ -154,8 +155,8 @@ export function extractElementorPost(html: string, title: string): string {
   );
 }
 
-/** Adds ids to h2/h3 headings (anchors for the sidebar TOC), rewrites internal links, and returns the TOC. */
-export function prepareArticle(html: string): { html: string; toc: TocItem[] } {
+/** Adds ids to h2/h3 headings (anchors for the sidebar TOC), rewrites internal links for `lang`, and returns the TOC. */
+export function prepareArticle(html: string, lang: Lang = "hi"): { html: string; toc: TocItem[] } {
   const toc: TocItem[] = [];
   let n = 0;
   const withIds = html.replace(/<(h[23])([^>]*)>([\s\S]*?)<\/\1>/g, (_m, tag: string, attrs: string, inner: string) => {
@@ -167,7 +168,7 @@ export function prepareArticle(html: string): { html: string; toc: TocItem[] } {
     const cleaned = attrs.replace(/\sid="[^"]*"/, "");
     return `<${tag}${cleaned} id="${id}">${inner}</${tag}>`;
   });
-  return { html: rewriteInternalLinks(withIds), toc };
+  return { html: rewriteInternalLinks(withIds, lang), toc };
 }
 
 /**

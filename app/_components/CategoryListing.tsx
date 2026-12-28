@@ -2,7 +2,10 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { notFound } from "next/navigation";
 import { CATEGORY_COPY } from "@/lib/category-copy";
-import { CHILD_ORDER, SUB_NAME } from "@/lib/category-names";
+import { CHILD_ORDER, categoryName } from "@/lib/category-names";
+import { ARTICLE_COPY } from "@/lib/article-copy";
+import { cardsFor } from "@/lib/english-cards";
+import { CATEGORY_PAGE_COPY, LIST_COPY } from "@/lib/page-copy";
 import { CATEGORY_ROUTES } from "@/lib/routes";
 import type { CategoryRoute } from "@/lib/routes";
 import { safeResult } from "@/lib/safe";
@@ -17,34 +20,36 @@ import { Container } from "./SectionHeading";
 import { Newsletter } from "./Newsletter";
 import { StateEmpty, StateError } from "./StateViews";
 import { CategoryListingSkeleton } from "./Skeletons";
+import { getLang } from "@/lib/lang";
+import { localHref, type Lang } from "@/lib/english-path";
 
 
 const tabBase = "flex min-h-11 shrink-0 items-center border-b-[3px] px-0.5 py-3 text-[17px] motion-safe:transition-colors motion-safe:duration-150 motion-safe:ease-out-strong";
 
-function Tabs({ route, count }: { route: CategoryRoute; count: number | null }) {
+function Tabs({ route, count, lang }: { route: CategoryRoute; count: number | null; lang: Lang }) {
   const pillar = CATEGORY_ROUTES[route.parent!];
-  const pillarTitle = CATEGORY_COPY[pillar.slug].title;
+  const pillarTitle = CATEGORY_COPY[lang][pillar.slug].title;
   const siblings = (CHILD_ORDER[pillar.path] ?? pillar.children).map((p) => CATEGORY_ROUTES[p]);
   return (
     <div className="flex flex-wrap items-center justify-between gap-3 border-b border-hz-rule">
       <ScrollFade tone="page" className="min-w-0 max-w-full">
-      <nav aria-label={`${pillarTitle} के विषय`} className="bz-hide-scrollbar flex max-w-full gap-5 overflow-x-auto pr-8">
+      <nav aria-label={CATEGORY_PAGE_COPY[lang].topics(pillarTitle)} className="bz-hide-scrollbar flex max-w-full gap-5 overflow-x-auto pr-8">
         {siblings.map((s) => {
           const active = s.path === route.path;
           return (
             <Link
               key={s.path}
-              href={`/${s.path}/`}
+              href={localHref(`/${s.path}/`, lang)}
               aria-current={active ? "page" : undefined}
               className={`${tabBase} ${active ? "border-bz-saffron font-bold text-bz-brown" : "border-transparent font-semibold text-hz-caption hover:text-bz-brown"}`}
             >
-              {SUB_NAME[s.slug] ?? s.name}
+              {categoryName(s.slug, lang, s.name, "title")}
             </Link>
           );
         })}
       </nav>
       </ScrollFade>
-      {count !== null && <span className="pb-2 text-sm text-hz-caption">{count} लेख</span>}
+      {count !== null && <span className="pb-2 text-sm text-hz-caption">{LIST_COPY[lang].articleCount(count)}</span>}
     </div>
   );
 }
@@ -56,6 +61,7 @@ async function Listing({
   route: CategoryRoute;
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
+  const lang = await getLang();
   const pillar = CATEGORY_ROUTES[route.parent!];
   const sp = await searchParams;
   const raw = Array.isArray(sp.page) ? sp.page[0] : sp.page;
@@ -66,28 +72,29 @@ async function Listing({
   if (!res.ok) {
     return (
       <>
-        <Tabs route={route} count={null} />
-        <StateError />
+        <Tabs route={route} count={null} lang={lang} />
+        <StateError lang={lang} />
       </>
     );
   }
   const result = res.data;
+  const posts = await cardsFor(result.posts, lang);
   return (
     <>
-      <Tabs route={route} count={result.total > 0 ? result.total : null} />
+      <Tabs route={route} count={result.total > 0 ? result.total : null} lang={lang} />
       {result.posts.length === 0 ? (
-        <StateEmpty
-          message={EMPTY_COPY.category}
-          hub={{ href: `/${pillar.path}/`, label: `${CATEGORY_COPY[pillar.slug].title} पर लौटें` }}
+        <StateEmpty lang={lang}
+          message={EMPTY_COPY[lang].category}
+          hub={{ href: `/${pillar.path}/`, label: CATEGORY_PAGE_COPY[lang].backTo(CATEGORY_COPY[lang][pillar.slug].title) }}
         />
       ) : (
         <>
           <div className="grid grid-cols-1 gap-x-8 gap-y-10 sm:grid-cols-2 lg:grid-cols-3">
-            {result.posts.map((p, i) => (
-              <ArticleCard key={p.id} post={p} priority={i < 3} excerpt showCategory={false} />
+            {posts.map((p, i) => (
+              <ArticleCard key={p.id} post={p} lang={lang} priority={i < 3} excerpt showCategory={false} />
             ))}
           </div>
-          <PagePills basePath={`/${route.path}/`} current={page} total={result.totalPages} />
+          <PagePills lang={lang} basePath={`/${route.path}/`} current={page} total={result.totalPages} />
         </>
       )}
     </>
@@ -97,24 +104,27 @@ async function Listing({
 export function CategoryListing({
   route,
   searchParams,
+  lang,
 }: {
   route: CategoryRoute;
   searchParams: Promise<Record<string, string | string[] | undefined>>;
+  lang: Lang;
 }) {
-  const copy = CATEGORY_COPY[route.slug];
+  const copy = CATEGORY_COPY[lang][route.slug];
   const pillar = CATEGORY_ROUTES[route.parent!];
-  const name = SUB_NAME[route.slug] ?? copy.title;
+  const name = categoryName(route.slug, lang, copy.title, "title");
+  const words = ARTICLE_COPY[lang];
   return (
     <main id="main" className="flex-1 bg-hz-page font-hz-text text-hz-ink">
       <section className="border-b border-hz-rule bg-hz-band">
         <Container className="flex flex-col gap-2.5 py-6 md:py-10">
-          <nav aria-label="ब्रेडक्रम्ब" className="flex flex-wrap gap-2 text-sm text-hz-caption">
-            <Link href="/" className="text-hz-caption">
-              होम
+          <nav aria-label={words.breadcrumb} className="flex flex-wrap gap-2 text-sm text-hz-caption">
+            <Link href={localHref("/", lang)} className="text-hz-caption">
+              {words.home}
             </Link>
             <span aria-hidden>/</span>
-            <Link href={`/${pillar.path}/`} className="text-hz-caption">
-              {CATEGORY_COPY[pillar.slug].title}
+            <Link href={localHref(`/${pillar.path}/`, lang)} className="text-hz-caption">
+              {CATEGORY_COPY[lang][pillar.slug].title}
             </Link>
             <span aria-hidden>/</span>
             <span>{name}</span>
@@ -124,11 +134,11 @@ export function CategoryListing({
         </Container>
       </section>
       <Container className="flex flex-col gap-7 pb-10 pt-4 md:pb-16 md:pt-8">
-        <Suspense fallback={<CategoryListingSkeleton />}>
+        <Suspense fallback={<CategoryListingSkeleton lang={lang} />}>
           <Listing route={route} searchParams={searchParams} />
         </Suspense>
       </Container>
-      <IntroCard intro={copy.intro} more={copy.more} />
+      <IntroCard intro={copy.intro} more={copy.more} lang={lang} />
       <Newsletter />
     </main>
   );

@@ -43,3 +43,7 @@ next-env.d.ts
 
 # URL check report (npm run check:urls)
 url-check-diff.txt
+
+# local agent / session files (never committed)
+/.claude/
+session-*.md

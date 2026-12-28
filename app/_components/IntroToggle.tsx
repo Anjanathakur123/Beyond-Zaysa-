@@ -1,13 +1,17 @@
 "use client";
 
 import { useId, useState } from "react";
+import type { Lang } from "@/lib/english-path";
+import { CATEGORY_PAGE_COPY } from "@/lib/page-copy";
 
 /**
  * "परिचय" copy with the live "और पढ़ें / कम पढ़ें" expand. The extra copy stays in the DOM (inert when
  * collapsed) so it is still indexable; height animates via grid rows, a rare interaction.
+ * `intro` and `more` must already be sanitised (lib/sanitize.ts) by the server component that passes them.
  */
-export function IntroToggle({ intro, more }: { intro: string; more: string }) {
+export function IntroToggle({ intro, more, lang }: { intro: string; more: string; lang: Lang }) {
   const [open, setOpen] = useState(false);
+  const copy = CATEGORY_PAGE_COPY[lang];
   const id = useId();
   return (
     <div>
@@ -30,7 +34,7 @@ export function IntroToggle({ intro, more }: { intro: string; more: string }) {
             onClick={() => setOpen((v) => !v)}
             className="mt-2 inline-flex min-h-11 items-center rounded border border-bz-brown bg-white px-4 text-base text-bz-brown hover:bg-bz-brown hover:text-white active:scale-[0.97] motion-safe:transition-[scale,background-color,color] motion-safe:duration-150 motion-safe:ease-out-strong"
           >
-            {open ? "कम पढ़ें" : "और पढ़ें"}
+            {open ? copy.readLess : copy.readMore}
           </button>
         </>
       )}

@@ -2,6 +2,7 @@ import type { NextConfig } from "next";
 import { PHASE_PRODUCTION_BUILD } from "next/constants";
 import { CATEGORY_ARCHIVE_HUBS } from "./lib/category-archives";
 import { buildIndex, serializeIndex } from "./lib/known-paths.ts";
+import { baseSecurityHeaders, contentSecurityPolicy } from "./lib/security-headers.ts";
 
 /**
  * The WordPress origin (from WORDPRESS_API_URL, the wp/v2 REST base). Pages this app doesn't rebuild are proxied
@@ -40,6 +41,22 @@ const CATEGORY_ARCHIVE_REDIRECTS: Record<string, string> = {
 const nextConfig: NextConfig = {
   // Every live-site URL ends in "/" (WordPress permalinks); keep the same URLs so links and rankings carry over.
   trailingSlash: true,
+  poweredByHeader: false,
+  async headers() {
+    const csp = { key: "Content-Security-Policy", value: contentSecurityPolicy(process.env.NODE_ENV !== "production") };
+    return [
+      { source: "/:path*", headers: baseSecurityHeaders() },
+      // The CSP is for this app's pages. Pages proxied from WordPress (web stories, the remaining category archives,
+      // uploads; see rewrites below) run WordPress's own scripts and styles, so they are left out. (Next does not add
+      // these headers to external rewrites anyway: WordPress / its proxy must send its own.)
+      { source: "/:path((?!web-stories/[^/]+/|category/|wp-content/).*)", headers: [csp] },
+      // ...except the category archives this app serves itself.
+      ...Object.keys(CATEGORY_ARCHIVE_HUBS).flatMap((from) => [
+        { source: `/${from}/`, headers: [csp] },
+        { source: `/${from}/page/:n(\\d+)/`, headers: [csp] },
+      ]),
+    ];
+  },
   async redirects() {
     return [
       ...Object.entries({ ...SHORT_CATEGORY_PATHS, ...CATEGORY_ARCHIVE_REDIRECTS }).map(([from, to]) => ({
@@ -62,24 +79,26 @@ const nextConfig: NextConfig = {
         source: "/:file((?:sitemap_index|main-sitemap|[a-z-]+-sitemap\\d*)\\.(?:xml|xsl))",
         destination: "/wp-sitemaps/:file",
       },
-      // Category archives with a page in this app, including their pagination: rewritten to their own URL, so the
-      // catch-all route serves them (with the archive's Rank Math head) before the WordPress rewrite below can.
-      // ?wpArchive= on paginated archives tells the page which archive page this is, so its SEO head is that page's.
+      // Category archives with a page in this app, including their pagination: rewritten to the Hindi catch-all route
+      // (proxy.ts skips /category/, so it doesn't add the /hi/ segment here), which serves them with the archive's Rank
+      // Math head before the WordPress rewrite below can. ?wpArchive= on paginated archives tells the page which archive
+      // page this is, so its SEO head is that page's.
       ...Object.keys(CATEGORY_ARCHIVE_HUBS).flatMap((from) => [
-        { source: `/${from}/`, destination: `/${from}/` },
-        { source: `/${from}/page/:n(\\d+)/`, destination: `/${from}/?page=:n&wpArchive=${from}/page/:n` },
+        { source: `/${from}/`, destination: `/hi/${from}/` },
+        { source: `/${from}/page/:n(\\d+)/`, destination: `/hi/${from}/?page=:n&wpArchive=${from}/page/:n` },
       ]),
       // Served by WordPress at their live URLs: individual web stories (AMP), the remaining category archives and
       // uploaded media (images linked from post HTML). The /web-stories/ listing itself is this app's page.
       { source: "/web-stories/:slug/", destination: `${WP_ORIGIN}/web-stories/:slug/` },
       { source: "/category/:path*/", destination: `${WP_ORIGIN}/category/:path*/` },
       { source: "/wp-content/uploads/:path*", destination: `${WP_ORIGIN}/wp-content/uploads/:path*` },
-      // Listing pagination at /<path>/page/<n>/ like the live site; the listings read ?page (lib/pagination.ts).
-      { source: "/:path+/page/:n(\\d+)/", destination: "/:path+/?page=:n" },
+      // Listing pagination (/<path>/page/<n>/) is rewritten by proxy.ts, with the language (lib/locale-routing.ts).
     ];
   },
   experimental: {
-    agentFeedback: true,
+    // Every page sits under the app/[lang] root layout, so there is no layout for a URL that matches no route: this
+    // renders app/global-not-found.tsx for those. Known URLs that don't exist get the not-found page of their language.
+    globalNotFound: true,
     // A WordPress request can time out while pages are built; retry a failed page twice before failing the build.
     staticGenerationRetryCount: 2,
     // ~180 pages prerender and each reads WordPress, which answers slowly under load: fewer workers and fewer pages

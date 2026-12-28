@@ -3,13 +3,18 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useRef, useState } from "react";
-import { HUBS, LINKS, NAV_LINKS, STRIP_LINKS } from "./links";
+import { localHref, stripLangPrefix, type Lang } from "@/lib/english-path";
+import { SITE_COPY } from "@/lib/site-copy";
+import { HUBS, LINKS, MENU_LINKS, NAV_LINKS, STRIP_LINKS } from "./links";
 import { LanguageShortToggle, LanguageToggle } from "./LanguageSwitcher";
 
-/** The current section: exact match, or a page inside it (/hindu-mythology/temples is in माइथोलॉजी). */
+/**
+ * The current section: exact match, or a page inside it (/hindu-mythology/temples is in Mythology). Compared without
+ * the language segment: a Hindi page's pathname is /hi/<path>/ on the server but /<path>/ in the browser.
+ */
 function isCurrent(pathname: string, href: string): boolean {
   // Links and paths end in "/" (trailingSlash), so compare without it.
-  const strip = (p: string) => p.replace(/\/+$/, "") || "/";
+  const strip = (p: string) => stripLangPrefix(p).replace(/\/+$/, "") || "/";
   const path = strip(pathname);
   const base = strip(href);
   if (base === "/") return path === "/";
@@ -19,18 +24,19 @@ function isCurrent(pathname: string, href: string): boolean {
 const current = (on: boolean) => (on ? ({ "aria-current": "page" } as const) : {});
 
 /** Desktop main menu (Header board): eight top-level links, no dropdowns. */
-export function DesktopNav() {
+export function DesktopNav({ lang }: { lang: Lang }) {
   const pathname = usePathname();
+  const copy = SITE_COPY[lang];
   return (
-    <nav aria-label="मुख्य मेनू" className="flex items-center gap-1">
+    <nav aria-label={copy.header.mainMenu} className="flex items-center gap-1">
       {NAV_LINKS.map((l) => (
         <Link
           key={l.href}
-          href={l.href}
+          href={localHref(l.href, lang)}
           {...current(isCurrent(pathname, l.href))}
           className="whitespace-nowrap rounded p-3 text-base font-semibold text-hz-page decoration-bz-saffron decoration-2 underline-offset-[6px] hover:underline aria-[current=page]:underline"
         >
-          {l.label}
+          {copy.nav[l.label]}
         </Link>
       ))}
     </nav>
@@ -71,8 +77,10 @@ const row = "flex min-h-[46px] items-center border-t border-hz-rule text-lg font
  * Mobile header (M-Header board) and the full-screen menu (MobileMenu board). The menu is a modal <dialog>, so
  * focus stays inside it and Escape closes it. The search button opens the menu with the search field focused.
  */
-export function MobileNav({ logo }: { logo: React.ReactNode }) {
+export function MobileNav({ logo, lang }: { logo: React.ReactNode; lang: Lang }) {
   const pathname = usePathname();
+  const copy = SITE_COPY[lang];
+  const href = (path: string) => localHref(path, lang);
   const dialog = useRef<HTMLDialogElement>(null);
   const search = useRef<HTMLInputElement>(null);
   const closeBtn = useRef<HTMLButtonElement>(null);
@@ -82,7 +90,7 @@ export function MobileNav({ logo }: { logo: React.ReactNode }) {
 
   const open = (from: HTMLButtonElement, focusSearch: boolean) => {
     opener.current = from;
-    setExpanded(HUBS.find((h) => isCurrent(pathname, h.href))?.label ?? null);
+    setExpanded(HUBS.find((h) => isCurrent(pathname, h.href))?.key ?? null);
     dialog.current?.showModal();
     document.documentElement.style.overflow = "hidden";
     (focusSearch ? search.current : closeBtn.current)?.focus();
@@ -99,12 +107,12 @@ export function MobileNav({ logo }: { logo: React.ReactNode }) {
         {logo}
         <div className="flex items-center">
           <LanguageShortToggle />
-          <button type="button" aria-label="खोजें" onClick={(e) => open(e.currentTarget, true)} className={iconBtn}>
+          <button type="button" aria-label={copy.header.search} onClick={(e) => open(e.currentTarget, true)} className={iconBtn}>
             <SearchGlyph size={22} stroke="#FFFDF8" />
           </button>
           <button
             type="button"
-            aria-label="मेनू खोलें"
+            aria-label={copy.header.openMenu}
             aria-haspopup="dialog"
             onClick={(e) => open(e.currentTarget, false)}
             className={iconBtn}
@@ -119,30 +127,30 @@ export function MobileNav({ logo }: { logo: React.ReactNode }) {
       </div>
 
       <nav
-        aria-label="सेक्शन"
+        aria-label={copy.header.sections}
         className="bz-strip flex gap-1 overflow-x-auto whitespace-nowrap border-b-[3px] border-bz-saffron bg-hz-band px-2"
       >
         {STRIP_LINKS.map((l) => (
           <Link
             key={l.href}
-            href={l.href}
+            href={href(l.href)}
             {...current(isCurrent(pathname, l.href))}
             className="shrink-0 rounded px-2.5 py-3 text-[15px] font-semibold text-hz-ink decoration-bz-saffron decoration-2 underline-offset-[6px] aria-[current=page]:text-hz-link aria-[current=page]:underline"
           >
-            {l.label}
+            {copy.nav[l.label]}
           </Link>
         ))}
       </nav>
 
       <dialog
         ref={dialog}
-        aria-label="मेनू"
+        aria-label={copy.header.menu}
         onClose={onClosed}
         className="m-0 h-dvh max-h-none w-full max-w-none bg-hz-page p-0 font-hz-text text-hz-ink backdrop:bg-transparent open:flex open:flex-col motion-safe:open:animate-[bz-fade_180ms_cubic-bezier(0.23,1,0.32,1)]"
       >
         <div className="bz-on-dark flex h-[60px] shrink-0 items-center justify-between gap-3 bg-bz-brown pl-4 pr-2">
           {logo}
-          <button ref={closeBtn} type="button" aria-label="मेनू बंद करें" onClick={close} className={iconBtn}>
+          <button ref={closeBtn} type="button" aria-label={copy.header.closeMenu} onClick={close} className={iconBtn}>
             <svg aria-hidden width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#FFFDF8" strokeWidth="2" strokeLinecap="round">
               <path d="M6 6l12 12" />
               <path d="M18 6L6 18" />
@@ -153,13 +161,13 @@ export function MobileNav({ logo }: { logo: React.ReactNode }) {
         <div className="flex min-h-0 flex-auto flex-col gap-3 overflow-y-auto px-4 py-3">
           <form
             role="search"
-            action="/search"
+            action={href(LINKS.search)}
             method="get"
             className="flex h-12 shrink-0 items-center gap-2 rounded border border-[#c9b691] bg-white px-3.5 focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-bz-brown"
           >
             <SearchGlyph size={18} stroke="#6B5645" />
             <label htmlFor="mm-search" className="sr-only">
-              खोजें
+              {copy.header.search}
             </label>
             <input
               ref={search}
@@ -167,17 +175,17 @@ export function MobileNav({ logo }: { logo: React.ReactNode }) {
               type="search"
               name="q"
               autoComplete="off"
-              placeholder="मंदिर, कथा, त्योहार खोजें"
+              placeholder={copy.header.searchPlaceholder}
               className="w-full min-w-0 border-0 bg-transparent text-base text-hz-ink outline-none placeholder:text-hz-caption"
             />
           </form>
 
-          <nav aria-label="मुख्य मेनू" className="flex flex-col">
-            <Link href={LINKS.explore} onClick={close} className={row}>
-              एक्सप्लोर
+          <nav aria-label={copy.header.mainMenu} className="flex flex-col">
+            <Link href={href(LINKS.explore)} onClick={close} className={row}>
+              {copy.nav.explore}
             </Link>
             {HUBS.map((hub) => {
-              const isOpen = expanded === hub.label;
+              const isOpen = expanded === hub.key;
               const id = `mm-${hub.href.slice(1)}`;
               return (
                 <div key={hub.href} className="flex flex-col">
@@ -185,46 +193,40 @@ export function MobileNav({ logo }: { logo: React.ReactNode }) {
                     type="button"
                     aria-expanded={isOpen}
                     aria-controls={id}
-                    onClick={() => setExpanded(isOpen ? null : hub.label)}
+                    onClick={() => setExpanded(isOpen ? null : hub.key)}
                     className={`${row} justify-between bg-transparent p-0 text-left font-[inherit] ${isOpen ? "font-bold text-bz-brown" : ""}`}
                   >
-                    {hub.label}
+                    {copy.nav[hub.key]}
                     <Chevron up={isOpen} />
                   </button>
                   <div id={id} hidden={!isOpen} className="mb-1.5 flex-col border-l-[3px] border-bz-saffron pl-4 [&:not([hidden])]:flex">
-                    <Link href={hub.href} onClick={close} className="flex min-h-11 items-center text-base font-semibold text-hz-link">
-                      {hub.all}
+                    <Link href={href(hub.href)} onClick={close} className="flex min-h-11 items-center text-base font-semibold text-hz-link">
+                      {copy.hubAll[hub.key]}
                     </Link>
                     {hub.children.map((c) => (
                       <Link
                         key={c.href}
-                        href={c.href}
+                        href={href(c.href)}
                         onClick={close}
                         {...current(isCurrent(pathname, c.href))}
                         className="flex min-h-11 items-center text-base text-hz-ink aria-[current=page]:font-semibold aria-[current=page]:text-hz-link"
                       >
-                        {c.label}
+                        {copy.subsections[c.key]}
                       </Link>
                     ))}
                   </div>
                 </div>
               );
             })}
-            {[
-              { label: "व्रत कथा", href: LINKS.vratKatha },
-              { label: "न्यूज़", href: LINKS.news },
-              { label: "वीडियो", href: LINKS.videos },
-              { label: "वेब स्टोरी", href: LINKS.stories },
-              { label: "हमारे बारे में", href: LINKS.about },
-            ].map((l, i, all) => (
+            {MENU_LINKS.map((l, i, all) => (
               <Link
                 key={l.href}
-                href={l.href}
+                href={href(l.href)}
                 onClick={close}
                 {...current(isCurrent(pathname, l.href))}
                 className={`${row} aria-[current=page]:text-hz-link ${i === all.length - 1 ? "border-b" : ""}`}
               >
-                {l.label}
+                {copy.nav[l.label]}
               </Link>
             ))}
           </nav>
