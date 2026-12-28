@@ -63,9 +63,15 @@ export function sourceHash({ title, excerpt, html }: TranslationSource): string 
   return shortHash([normalise(title), normalise(excerpt), stripTags(html)]);
 }
 
-/** Hash of a card's title and excerpt: a list has no body, so a card is checked against these two alone. */
+/**
+ * How much of an excerpt a card's hash reads. WordPress cuts an automatic excerpt at 25 or 55 words depending on the
+ * other posts in the same list, so only words that are there in both count.
+ */
+const CARD_EXCERPT_WORDS = 20;
+
+/** Hash of a card's title and the start of its excerpt: a list has no body, so a card is checked against these two alone. */
 export function cardHash({ title, excerpt }: Pick<TranslationSource, "title" | "excerpt">): string {
-  return shortHash([normalise(title), normalise(excerpt)]);
+  return shortHash([normalise(title), normalise(excerpt).split(" ").slice(0, CARD_EXCERPT_WORDS).join(" ")]);
 }
 
 export function itemKey(id: number, hash: string): string {

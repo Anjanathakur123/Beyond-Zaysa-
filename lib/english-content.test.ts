@@ -129,3 +129,10 @@ test("a stored item changed by hand is cleaned on the way in: no event handlers 
   assert.equal(content, '<p>Text</p><img src="a.webp" alt="x"><a>link</a>');
   assert.doesNotMatch(content, /onerror|javascript:|<script/i);
 });
+
+test("cardHash is the same however long WordPress cuts an automatic excerpt, and changes with its opening words", () => {
+  const words = Array.from({ length: 55 }, (_, i) => `शब्द${i}`);
+  const card = (excerpt: string) => cardHash({ title: "शीर्षक", excerpt });
+  assert.equal(card(words.slice(0, 25).join(" ")), card(`${words.join(" ")}…`));
+  assert.notEqual(card(words.join(" ")), card(["नया", ...words].join(" ")));
+});
