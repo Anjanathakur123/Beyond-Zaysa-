@@ -57,5 +57,3 @@ export function emailTypoFix(email: string): string | null {
   return fixed ? `${email.slice(0, at)}@${fixed}` : null;
 }
 
-/** Hindi message for a mistyped domain. */
-export const emailTypoError = (suggestion: string) => `ईमेल पता जाँच लें। क्या आपका मतलब ${suggestion} है?`;

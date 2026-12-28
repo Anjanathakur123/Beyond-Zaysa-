@@ -1,7 +1,10 @@
 "use client";
 
 import { useId, useMemo, useState } from "react";
+import type { Lang } from "@/lib/english-path";
 import { foldForSearch, matchesAll } from "@/lib/search";
+import { VIDEOS_PAGE_COPY } from "@/lib/page-copy";
+import { hindiLang } from "@/lib/text-lang";
 import type { Video } from "@/lib/youtube";
 import { SearchIcon } from "./icons";
 import { PagePills } from "./Pagination";
@@ -14,7 +17,8 @@ import { VideosHeader } from "./VideosHeader";
  * Search filters ALL videos by title client-side (all matches shown, pagination hidden); otherwise the grid is
  * `videos.slice(1)` paginated by the server-provided `page`.
  */
-export function VideoBrowser({ videos, page, perPage }: { videos: Video[]; page: number; perPage: number }) {
+export function VideoBrowser({ videos, page, perPage, lang }: { videos: Video[]; page: number; perPage: number; lang: Lang }) {
+  const copy = VIDEOS_PAGE_COPY[lang];
   const [query, setQuery] = useState("");
   const inputId = useId();
   const q = foldForSearch(query);
@@ -29,7 +33,7 @@ export function VideoBrowser({ videos, page, perPage }: { videos: Video[]; page:
       <section className="border-b border-hz-rule bg-hz-band text-hz-ink">
         <Container className="flex flex-col gap-6 pb-8 pt-6 md:pb-12 md:pt-10">
           <div className="flex flex-wrap items-end justify-between gap-4">
-            <VideosHeader />
+            <VideosHeader lang={lang} />
             <form
               role="search"
               onSubmit={(e) => e.preventDefault()}
@@ -37,7 +41,7 @@ export function VideoBrowser({ videos, page, perPage }: { videos: Video[]; page:
             >
               <SearchIcon className="size-[18px] shrink-0 text-hz-caption" />
               <label htmlFor={inputId} className="sr-only">
-                वीडियो खोजें
+                {copy.searchLabel}
               </label>
               <input
                 id={inputId}
@@ -45,7 +49,7 @@ export function VideoBrowser({ videos, page, perPage }: { videos: Video[]; page:
                 name="keyword"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder="वीडियो खोजें"
+                placeholder={copy.searchLabel}
                 autoComplete="off"
                 className="h-full min-w-0 flex-1 bg-transparent text-base text-hz-ink outline-none placeholder:text-hz-caption"
               />
@@ -53,18 +57,18 @@ export function VideoBrowser({ videos, page, perPage }: { videos: Video[]; page:
           </div>
           <div className="flex flex-wrap items-center gap-8">
             <div className="relative aspect-video min-w-0 flex-[3_1_440px] overflow-hidden rounded-xl bg-black">
-              <VideoPlayer id={featured.id} title={featured.title} variant="feature" priority />
+              <VideoPlayer id={featured.id} title={featured.title} lang={lang} variant="feature" priority />
             </div>
             <div className="flex min-w-0 flex-[2_1_300px] flex-col gap-3">
-              <span className="text-[13px] font-bold tracking-[0.06em] text-hz-link">नया वीडियो</span>
-              <h2 className="m-0 font-hz-display text-2xl font-normal leading-[1.3] text-bz-brown md:text-[30px]">{featured.title}</h2>
+              <span className="text-[13px] font-bold tracking-[0.06em] text-hz-link">{copy.newVideo}</span>
+              <h2 lang={hindiLang(featured.title, lang)} className="m-0 font-hz-display text-2xl font-normal leading-[1.3] text-bz-brown md:text-[30px]">{featured.title}</h2>
               <a
                 href={featured.url}
                 target="_blank"
                 rel="noopener"
                 className="self-start py-2.5 text-base font-bold text-hz-link hover:underline"
               >
-                YouTube पर देखें
+                {copy.watch}
               </a>
             </div>
           </div>
@@ -72,20 +76,20 @@ export function VideoBrowser({ videos, page, perPage }: { videos: Video[]; page:
       </section>
       <Container className="flex flex-col gap-8 pb-10 pt-8 md:pb-16 md:pt-12">
         {shown.length === 0 ? (
-          <p className="py-8 text-hz-body">कोई वीडियो नहीं मिला।</p>
+          <p className="py-8 text-hz-body">{copy.none}</p>
         ) : (
           <ul className="grid grid-cols-[repeat(auto-fill,minmax(min(320px,100%),1fr))] gap-x-8 gap-y-9">
             {shown.map((v) => (
               <li key={v.id} className="flex flex-col gap-2.5">
                 <div className="relative aspect-video overflow-hidden rounded-xl bg-black">
-                  <VideoPlayer id={v.id} title={v.title} variant="card" />
+                  <VideoPlayer id={v.id} title={v.title} lang={lang} variant="card" />
                 </div>
-                <p className="m-0 line-clamp-2 text-[19px] font-semibold leading-[1.45] text-hz-ink">{v.title}</p>
+                <p lang={hindiLang(v.title, lang)} className="m-0 line-clamp-2 text-[19px] font-semibold leading-[1.45] text-hz-ink">{v.title}</p>
               </li>
             ))}
           </ul>
         )}
-        {!q && <PagePills basePath="/videos/" current={page} total={totalPages} />}
+        {!q && <PagePills lang={lang} basePath="/videos/" current={page} total={totalPages} />}
       </Container>
     </>
   );

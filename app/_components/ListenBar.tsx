@@ -279,9 +279,9 @@ export function ListenBar({
           </svg>
         </button>
         <div className="flex min-w-0 flex-col gap-0.5">
-          <span className="text-[15px] font-bold text-hz-caption">{STATE_COPY.audioUnavailable}</span>
+          <span className="text-[15px] font-bold text-hz-caption">{STATE_COPY.hi.audioUnavailable}</span>
           <span id={`${targetId}-listen-note`} role="status" className="text-sm leading-snug text-hz-body">
-            {available ? unavailable : STATE_COPY.audioNoText}
+            {available ? unavailable : STATE_COPY.hi.audioNoText}
           </span>
         </div>
       </div>

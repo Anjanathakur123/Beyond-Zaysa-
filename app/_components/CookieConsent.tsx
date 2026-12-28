@@ -2,6 +2,8 @@
 
 import Script from "next/script";
 import { useEffect, useRef, useState } from "react";
+import { localHref, type Lang } from "@/lib/english-path";
+import { SITE_COPY } from "@/lib/site-copy";
 import { LINKS } from "./links";
 import { OPEN_SETTINGS, openCookieSettings, saveConsent, useConsent } from "./consent";
 
@@ -53,7 +55,8 @@ function Row({ title, text, children, htmlFor }: { title: string; text: string; 
  * `gaId` is the GA4 measurement id, read from GA_ID by the root layout on the server and passed in, because a
  * client component only sees NEXT_PUBLIC_ variables.
  */
-export function CookieConsent({ gaId }: { gaId?: string }) {
+export function CookieConsent({ gaId, lang }: { gaId?: string; lang: Lang }) {
+  const copy = SITE_COPY[lang].cookies;
   const consent = useConsent();
   const dialog = useRef<HTMLDialogElement>(null);
   const bar = useRef<HTMLDivElement>(null);
@@ -61,7 +64,7 @@ export function CookieConsent({ gaId }: { gaId?: string }) {
   const [video, setVideo] = useState(false);
 
   // Rendered in the server HTML too (consent is null there), so a first visit sees the bar at once. A returning
-  // visitor's stored choice hides it before first paint (CONSENT_EARLY_SCRIPT in app/layout.tsx), then this re-renders
+  // visitor's stored choice hides it before first paint (CONSENT_EARLY_SCRIPT in app/[lang]/layout.tsx), then this re-renders
   // without it.
   const showBar = consent === null;
   // The settings panel opens on the current choice (read from a ref so the listener is set up once).
@@ -112,16 +115,16 @@ export function CookieConsent({ gaId }: { gaId?: string }) {
           ref={bar}
           data-cookie-bar
           role="region"
-          aria-label="कुकी सूचना"
+          aria-label={copy.region}
           tabIndex={-1}
           className="bz-on-dark fixed inset-x-0 bottom-0 z-40 bg-[#3a2414] pb-[env(safe-area-inset-bottom)] font-hz-text text-hz-cream-text shadow-[0_-8px_24px_-12px_rgba(0,0,0,0.4)] outline-none motion-safe:animate-[bz-rise_240ms_cubic-bezier(0.23,1,0.32,1)]"
         >
           <div className="mx-auto flex max-w-[1332px] flex-col gap-3.5 px-4 py-5 md:flex-row md:flex-wrap md:items-center md:justify-between md:gap-x-8 md:gap-y-4">
             <p className="m-0 min-w-0 text-base leading-[1.6] md:flex-[1_1_420px]">
-              हम यह समझने के लिए कुकीज़ का उपयोग करते हैं कि कौन से लेख पढ़े जाते हैं, और YouTube वीडियो दिखाने के लिए।
-              <span className="hidden md:inline"> आप चुन सकते हैं।</span>{" "}
-              <a href={LINKS.privacyPolicy} className="font-semibold text-bz-saffron underline underline-offset-2">
-                Privacy Policy
+              {copy.notice}
+              <span className="hidden md:inline"> {copy.noticeChoice}</span>{" "}
+              <a href={localHref(LINKS.privacyPolicy, lang)} className="font-semibold text-bz-saffron underline underline-offset-2">
+                {copy.privacyPolicy}
               </a>
             </p>
             <div className="flex flex-col gap-2 md:flex-row md:flex-wrap">
@@ -130,14 +133,14 @@ export function CookieConsent({ gaId }: { gaId?: string }) {
                 onClick={() => choose({ analytics: true, video: true })}
                 className={`${btn} border-2 border-bz-saffron bg-bz-saffron text-hz-ink hover:bg-[#d98f00] md:order-3`}
               >
-                सभी स्वीकार करें
+                {copy.acceptAll}
               </button>
               <button
                 type="button"
                 onClick={() => choose({ analytics: false, video: false })}
                 className={`${btn} border-2 border-hz-cream-text bg-transparent text-white md:order-2`}
               >
-                सिर्फ़ ज़रूरी
+                {copy.essentialOnly}
               </button>
               <button
                 type="button"
@@ -148,7 +151,7 @@ export function CookieConsent({ gaId }: { gaId?: string }) {
                 }}
                 className="inline-flex h-11 items-center justify-center px-5 text-base font-semibold text-hz-cream-text underline underline-offset-4 md:order-1 md:h-12"
               >
-                सेटिंग्स
+                {copy.settings}
               </button>
             </div>
           </div>
@@ -163,11 +166,11 @@ export function CookieConsent({ gaId }: { gaId?: string }) {
         <div className="flex min-h-full flex-col gap-1 p-5 md:p-7">
           <div className="flex items-center justify-between gap-4 pb-2">
             <h2 id="ck-title" className="m-0 font-hz-display text-[28px] font-normal text-bz-brown">
-              कुकी सेटिंग्स
+              {copy.title}
             </h2>
             <button
               type="button"
-              aria-label="बंद करें"
+              aria-label={copy.close}
               onClick={() => dialog.current?.close()}
               className="-mr-2 flex size-11 items-center justify-center rounded"
             >
@@ -178,14 +181,14 @@ export function CookieConsent({ gaId }: { gaId?: string }) {
             </button>
           </div>
 
-          <Row title="ज़रूरी" text="साइट चलाने और आपकी यह पसंद याद रखने के लिए। बंद नहीं हो सकतीं।">
-            <span className="shrink-0 pt-1 text-sm font-bold text-hz-body">हमेशा चालू</span>
+          <Row title={copy.essentialTitle} text={copy.essentialText}>
+            <span className="shrink-0 pt-1 text-sm font-bold text-hz-body">{copy.alwaysOn}</span>
           </Row>
-          <Row htmlFor="ck-analytics" title="एनालिटिक्स" text="Google Analytics। कौन से लेख पढ़े जाते हैं, यह गिनने के लिए।">
+          <Row htmlFor="ck-analytics" title={copy.analyticsTitle} text={copy.analyticsText}>
             <Switch id="ck-analytics" checked={analytics} onChange={setAnalytics} />
           </Row>
           <div className="border-b border-hz-rule">
-            <Row htmlFor="ck-video" title="वीडियो" text="YouTube। बंद रखने पर वीडियो की जगह तस्वीर और YouTube का लिंक दिखेगा।">
+            <Row htmlFor="ck-video" title={copy.videoTitle} text={copy.videoText}>
               <Switch id="ck-video" checked={video} onChange={setVideo} />
             </Row>
           </div>
@@ -196,14 +199,14 @@ export function CookieConsent({ gaId }: { gaId?: string }) {
               onClick={() => choose({ analytics: false, video: false })}
               className={`${btn} border-2 border-bz-brown bg-transparent text-bz-brown`}
             >
-              सिर्फ़ ज़रूरी
+              {copy.essentialOnly}
             </button>
             <button
               type="button"
               onClick={() => choose({ analytics, video })}
               className={`${btn} border-2 border-bz-brown bg-bz-brown text-hz-page`}
             >
-              पसंद सहेजें
+              {copy.save}
             </button>
           </div>
         </div>
@@ -222,10 +225,10 @@ export function CookieConsent({ gaId }: { gaId?: string }) {
 }
 
 /** Footer "Cookies Settings": reopens the settings panel. */
-export function CookieSettingsLink({ className }: { className?: string }) {
+export function CookieSettingsLink({ lang, className }: { lang: Lang; className?: string }) {
   return (
     <button type="button" onClick={openCookieSettings} className={className}>
-      Cookies Settings
+      {SITE_COPY[lang].footer.cookieSettings}
     </button>
   );
 }

@@ -6,7 +6,7 @@ type Next = (s: string, c: unknown) => unknown;
 // next has no "exports" map, so plain Node can't resolve the bare "next/navigation" that lib/safe.ts imports.
 (nodeModule as unknown as { registerHooks(h: { resolve(s: string, c: unknown, n: Next): unknown }): void })
   .registerHooks({ resolve: (s, c, n) => n(s === "next/navigation" ? "next/navigation.js" : s, c) });
-const { safe, safeResult } = await import("./safe.ts");
+const { resolveWithin, safe, safeResult } = await import("./safe.ts");
 const { notFound } = await import("next/navigation.js");
 
 test("resolved data is ok", async () => {
@@ -40,4 +40,16 @@ test("Next control-flow errors (notFound) are rethrown, not swallowed", async (t
     err = e;
   }
   await assert.rejects(safeResult(Promise.reject(err)));
+});
+
+test("resolveWithin gives the value when it comes in time", async () => {
+  const fetched: Promise<{ ok: true; data: number } | { ok: false }> = Promise.resolve({ ok: true, data: 1 });
+  assert.deepEqual(await resolveWithin(fetched, 50, { ok: false }), { ok: true, data: 1 });
+});
+
+test("resolveWithin gives the fallback when the promise is too slow", async () => {
+  const slow = new Promise((resolve) => setTimeout(() => resolve("late"), 200));
+  const started = Date.now();
+  assert.equal(await resolveWithin(slow, 20, "fallback"), "fallback");
+  assert.ok(Date.now() - started < 150);
 });

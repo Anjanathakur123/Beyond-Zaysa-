@@ -1,10 +1,12 @@
 "use client";
 
 import { useEffect } from "react";
+import { ARTICLE_COPY } from "@/lib/article-copy";
+import type { Lang } from "@/lib/english-path";
 import { videoAllowed } from "./consent";
 
 /** Swaps a `.hz-video` thumbnail (see lib/post-html.ts) for the YouTube player when it is clicked. */
-export function VideoFacades() {
+export function VideoFacades({ lang }: { lang: Lang }) {
   useEffect(() => {
     const onClick = (e: MouseEvent) => {
       const btn = (e.target as Element | null)?.closest<HTMLButtonElement>("button.hz-video[data-yt]");
@@ -18,7 +20,7 @@ export function VideoFacades() {
       }
       const iframe = document.createElement("iframe");
       iframe.src = `https://www.youtube-nocookie.com/embed/${id}?autoplay=1&rel=0`;
-      iframe.title = btn.dataset.title || "YouTube वीडियो";
+      iframe.title = btn.dataset.title || ARTICLE_COPY[lang].youtubeVideo;
       iframe.allow = "accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture";
       iframe.allowFullscreen = true;
       iframe.className = "hz-video-frame";
@@ -27,6 +29,6 @@ export function VideoFacades() {
     };
     document.addEventListener("click", onClick);
     return () => document.removeEventListener("click", onClick);
-  }, []);
+  }, [lang]);
   return null;
 }

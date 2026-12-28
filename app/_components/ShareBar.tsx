@@ -1,19 +1,25 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { ARTICLE_COPY } from "@/lib/article-copy";
 
 const pill =
   "inline-flex h-11 items-center justify-center rounded-full border border-[#d9c9ae] bg-white text-[15px] font-semibold text-bz-brown no-underline hover:border-hz-link hover:text-hz-link active:scale-[0.97] motion-safe:transition-[scale,border-color,color] motion-safe:duration-150 motion-safe:ease-out-strong";
+
+/** The copy-link button's words; Hindi unless the English article passes its ARTICLE_COPY. */
+export type ShareCopy = { copyLink: string; linkCopied: string };
 
 /** Copy-link, WhatsApp and Facebook share controls for the article meta row. */
 export function ShareBar({
   url,
   title,
   textCopy = false,
+  copy: words = ARTICLE_COPY.hi,
 }: {
   url: string;
   title: string;
   textCopy?: boolean;
+  copy?: ShareCopy;
 }) {
   const [copied, setCopied] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
@@ -33,7 +39,7 @@ export function ShareBar({
   const enc = encodeURIComponent;
   const status = (
     <span role="status" className="sr-only">
-      {copied ? "लिंक कॉपी हो गया" : ""}
+      {copied ? words.linkCopied : ""}
     </span>
   );
   const social = (
@@ -61,7 +67,7 @@ export function ShareBar({
       <>
         {social}
         <button type="button" onClick={copy} className={`${pill} px-4`}>
-          {copied ? "लिंक कॉपी हो गया" : "लिंक कॉपी करें"}
+          {copied ? words.linkCopied : words.copyLink}
         </button>
         {status}
       </>
@@ -72,7 +78,7 @@ export function ShareBar({
       <button
         type="button"
         onClick={copy}
-        aria-label={copied ? "लिंक कॉपी हो गया" : "लिंक कॉपी करें"}
+        aria-label={copied ? words.linkCopied : words.copyLink}
         className={`${pill} w-11`}
       >
         {copied ? (

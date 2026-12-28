@@ -31,6 +31,7 @@ fresh clone or copy needs its own.
 | `SMTP_*`, `CONTACT_TO_EMAIL`, `CONTACT_FROM_EMAIL` | Contact form email |
 | `BREVO_*` | Newsletter sign-up |
 | `REVALIDATE_SECRET` | Secret for the publish webhook `POST /api/revalidate/` (see below); blank refuses every call |
+| `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_AI_TOKEN`, `BLOB_READ_WRITE_TOKEN`, `ENGLISH_BLOB_BASE_URL` | English versions of articles (see "English versions" below); without them `/en/` pages show "Not yet available in English" |
 | `GA_ID` | GA4 measurement id (`G-…`); analytics loads only after cookie consent |
 | `SMRITI_API_URL` | Panchang API base (defaults to `https://smriti-api.zasyasolutions.com/v1`) |
 
@@ -96,6 +97,27 @@ cache to age out. WordPress calls `POST /api/revalidate/` with `Authorization: B
      -H "Authorization: Bearer $REVALIDATE_SECRET" -H "Content-Type: application/json" \
      -d '{"type":"post","slug":"some-post-slug","link":"https://beyondzasya.com/gods/some-post-slug/"}'
    ```
+
+## English versions
+
+An article's English version lives at `/en/<the article's path>/`. It is made once, when the article is saved in
+WordPress: the publish webhook above translates its text with Cloudflare Workers AI (`lib/translate.ts`, markup kept as
+it was, `lib/html-segments.ts`), cleans it (`lib/sanitize-html.ts`) and stores it as JSON in Vercel Blob
+(`lib/english-job.ts`). A page view only reads the stored file (`lib/english-store.ts`) and never translates. Files are
+named after a hash of the Hindi text, so an edit that changes the text is shown in English only once it has been
+translated again; until then the `/en/` page offers Google Translate and the Hindi article.
+
+To translate the articles that already exist, or to repair some, call `POST /api/english/` (same secret as the webhook)
+through the thin client:
+
+```bash
+node --env-file=.env scripts/english-seed.mjs translate --url https://beyondzasya.com
+```
+
+Names with no English translation (gods, holy places, festivals) are written in English letters before translating, from `lib/name-glossary.ts`. After adding names there (and bumping `GLOSSARY_VERSION`), `retranslate` makes again the machine
+translations that contain them; imported ones are kept.
+
+`export` and `import` do the same with translations made elsewhere; `node scripts/english-seed.mjs` prints the usage.
 
 ## Outage check
 

@@ -1,45 +1,46 @@
 "use client";
 
+import { usePathname } from "next/navigation";
 import { useSyncExternalStore } from "react";
+import { fromEnglishPath, isEnglishPath, isSearchPath, toEnglishPath, type Lang } from "@/lib/english-path";
+import { isTranslateProxyHost, languageSwitchUrl } from "@/lib/translate-proxy";
 
-export type Lang = "hi" | "en";
-
-/**
- * Reads the Google Translate cookie: `/hi/en` means English, anything else Hindi. Google Translate also writes
- * this cookie for the domain, so there can be more than one; English wins if any of them says English.
- */
-export function readLang(): Lang {
-  const values = [...document.cookie.matchAll(/(?:^|;\s*)googtrans=([^;]*)/g)].map((m) => decodeURIComponent(m[1]));
-  return values.includes("/hi/en") ? "en" : "hi";
-}
-
-// The cookie only changes right before a full reload, so there is nothing to subscribe to.
+// The language only changes with a full page load, so there is nothing to subscribe to.
 const subscribe = () => () => {};
 
-/** Server snapshot is Hindi so SSR HTML is stable; the client value is read after hydration. */
-export function useLang(): Lang {
-  return useSyncExternalStore(subscribe, readLang, () => "hi" as Lang);
+const proxyLang = (): Lang => (isTranslateProxyHost(location.hostname) ? "en" : "hi");
+
+/**
+ * The page's language as the reader sees it: English on an /en/ page and on Google Translate's copy of a page
+ * (translate.goog), else Hindi. The server snapshot is Hindi unless the path is /en/, so SSR HTML is stable (a Hindi
+ * page's server pathname is /hi/<path>/, which isn't English either). For the switcher and error boundaries only:
+ * other client components get `lang` from their server parent.
+ */
+export function usePageLang(): Lang {
+  const lang = useSyncExternalStore(subscribe, proxyLang, () => "hi" as Lang);
+  return isEnglishPath(usePathname()) ? "en" : lang;
+}
+
+/** True when this page declares a page in `lang` (<link rel="alternate" hreflang>): its English twin is ready to read. */
+function hasAlternate(lang: Lang): boolean {
+  return document.querySelector(`link[rel="alternate"][hreflang="${lang}"]`) !== null;
 }
 
 /**
- * Removes every copy of the cookie (host-only and the domain ones Google Translate writes), then sets the new
- * one. A stale domain cookie such as `/hi/hi` would otherwise keep the page in Hindi.
+ * Switches the page language. On an /en/ page हिंदी goes to the same path without /en/. On a Hindi page that declares
+ * an English twin (hreflang) or is the search page (which declares none), English goes to /en/<path>/; any other page
+ * opens Google Translate's copy of itself (translate.goog), and हिंदी leaves that copy for the original. The query is
+ * kept. No Google script runs on our pages.
  */
-export function writeLangCookie(lang: Lang) {
-  const host = location.hostname;
-  const past = "; expires=Thu, 01 Jan 1970 00:00:00 GMT";
-  // "/" plus every parent path of this page ("/a", "/a/b"), where an old copy may also live.
-  const parts = location.pathname.split("/").filter(Boolean);
-  const paths = ["/", ...parts.map((_, i) => `/${parts.slice(0, i + 1).join("/")}`)];
-  for (const path of paths) {
-    for (const domain of ["", `; domain=${host}`, `; domain=.${host}`]) {
-      document.cookie = `googtrans=${domain}; path=${path}${past}`;
-    }
+export function switchLang(lang: Lang) {
+  const { pathname, search } = location;
+  if (isEnglishPath(pathname)) {
+    // A full page load on purpose: the two languages have different root layouts (<html lang>), which a client navigation can't swap.
+    // eslint-disable-next-line @next/next/no-location-assign-relative-destination
+    if (lang === "hi") location.assign(`${fromEnglishPath(pathname)}${search}`);
+    return;
   }
-  if (lang === "en") document.cookie = "googtrans=/hi/en; path=/; SameSite=Lax";
-}
-
-export function setLang(lang: Lang) {
-  writeLangCookie(lang);
-  location.reload();
+  if (lang === proxyLang()) return;
+  const twin = lang === "en" && (hasAlternate("en") || isSearchPath(pathname)) ? `${toEnglishPath(pathname)}${search}` : null;
+  location.assign(twin ?? languageSwitchUrl(location.href, lang));
 }
