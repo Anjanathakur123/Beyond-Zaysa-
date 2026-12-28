@@ -42,10 +42,16 @@ test("isHoneypotFilled is true only when the hidden field has text", () => {
 
 test("clientIp prefers the proxy's headers", () => {
   const h = (o: Record<string, string>) => ({ get: (k: string) => o[k] ?? null });
-  assert.equal(clientIp(h({ "cf-connecting-ip": "9.9.9.9", "x-forwarded-for": "1.1.1.1" })), "9.9.9.9");
+  assert.equal(clientIp(h({ "x-real-ip": "8.8.8.8", "x-forwarded-for": "1.1.1.1" })), "8.8.8.8");
   assert.equal(clientIp(h({ "x-real-ip": "8.8.8.8" })), "8.8.8.8");
   assert.equal(clientIp(h({ "x-forwarded-for": "1.1.1.1, 10.0.0.1" })), "1.1.1.1");
   assert.equal(clientIp(h({})), "unknown");
+});
+
+test("clientIp ignores cf-connecting-ip, which a visitor can fake", () => {
+  const h = (o: Record<string, string>) => ({ get: (k: string) => o[k] ?? null });
+  assert.equal(clientIp(h({ "cf-connecting-ip": "9.9.9.9", "x-real-ip": "8.8.8.8" })), "8.8.8.8");
+  assert.equal(clientIp(h({ "cf-connecting-ip": "9.9.9.9" })), "unknown");
 });
 
 test("isValidEmail accepts normal addresses", () => {

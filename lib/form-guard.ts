@@ -68,13 +68,14 @@ export function createRateLimiter(limit: number, windowMs: number, now: () => nu
 }
 
 /**
- * The visitor's IP from the proxy headers: Cloudflare's CF-Connecting-IP, then X-Real-IP, then the first
- * X-Forwarded-For entry. These are only trustworthy when the host's proxy sets or overwrites them, which the
- * deployment must ensure. "unknown" when none is present (all such requests then share one bucket).
+ * The visitor's IP from the headers the host sets: X-Real-IP, then the first X-Forwarded-For entry. Vercel overwrites
+ * both, so a visitor can't fake them. CF-Connecting-IP is not read: without Cloudflare's proxy in front, Vercel passes
+ * on whatever the visitor sends, and a new made-up value each time would get past the rate limit. If that proxy is
+ * ever put in front, these headers carry Cloudflare's IP and this needs another look. "unknown" when neither is
+ * present (all such requests then share one bucket).
  */
 export function clientIp(h: { get(name: string): string | null }): string {
   const ip =
-    h.get("cf-connecting-ip")?.trim() ||
     h.get("x-real-ip")?.trim() ||
     h.get("x-forwarded-for")?.split(",")[0]?.trim() ||
     "";
