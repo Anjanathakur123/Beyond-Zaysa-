@@ -115,15 +115,15 @@ export function toBatches(texts: string[], indexes: number[]): number[][] {
   return batches;
 }
 
-/**
- * One batch in one request. When the answer doesn't split back into as many non-blank texts as were sent (the model
- * merged or dropped a break), the batch is sent again one text at a time, so a translation never lands on the wrong text.
- */
 /** One text's translation, or the text itself when the model gives none, so one lone word never fails a whole article. */
 async function translateOrKeep(text: string, accountId: string, token: string, retryDelaysMs: number[]): Promise<string> {
   return (await translateOne(text, accountId, token, retryDelaysMs)) || text;
 }
 
+/**
+ * One batch in one request. When the answer doesn't split back into as many non-blank texts as were sent (the model
+ * merged or dropped a break), the batch is sent again one text at a time, so a translation never lands on the wrong text.
+ */
 async function translateBatch(batch: string[], accountId: string, token: string, retryDelaysMs: number[]): Promise<string[]> {
   if (batch.length === 1) return [await translateOrKeep(batch[0], accountId, token, retryDelaysMs)];
   const parts = (await translateOne(batch.join(BATCH_SEPARATOR), accountId, token, retryDelaysMs)).split(BATCH_SPLIT).map((part) => part.trim());
