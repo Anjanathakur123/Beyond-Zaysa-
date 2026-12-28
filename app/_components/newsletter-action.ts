@@ -3,7 +3,7 @@
 import { headers } from "next/headers";
 import { clientIp, formText, isHoneypotFilled } from "@/lib/form-guard";
 import { emailTypoFix, isValidEmail } from "@/lib/newsletter";
-import { createSubmissionLimiter, guardSubmission } from "@/lib/submission-guard";
+import { createSubmissionLimiter, guardSubmission, type FormRefusal } from "@/lib/submission-guard";
 import { TURNSTILE_ACTIONS } from "@/lib/turnstile";
 
 export type NewsletterState = {
@@ -13,8 +13,8 @@ export type NewsletterState = {
   email?: string;
   /** Corrected address when the domain looks mistyped (status "invalid"). */
   suggestion?: string;
-  /** Reason a refused sign-up (status "error") gives the visitor; the form falls back to its generic error. */
-  message?: string;
+  /** Why a sign-up was refused before it was sent (rate limit or captcha); the form shows its generic error without it. */
+  refusal?: FormRefusal;
 };
 
 const limiter = createSubmissionLimiter();
@@ -43,7 +43,7 @@ export async function subscribeNewsletter(
 
   // Rate limit, then the Turnstile captcha (skipped when TURNSTILE_SECRET_KEY is not set).
   const refusal = await guardSubmission(limiter, clientIp(await headers()), formData, TURNSTILE_ACTIONS.newsletter);
-  if (refusal) return { status: "error", email, message: refusal };
+  if (refusal) return { status: "error", email, refusal };
 
   const { BREVO_API_KEY, BREVO_LIST_ID, BREVO_DOI_TEMPLATE_ID, BREVO_DOI_REDIRECT_URL } = process.env;
   const listId = Number(BREVO_LIST_ID);

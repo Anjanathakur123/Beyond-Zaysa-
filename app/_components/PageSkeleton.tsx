@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { Container } from "./SectionHeading";
+import type { Lang } from "@/lib/english-path";
 import { STATE_COPY } from "@/lib/state-copy";
 import {
   ArticleGridSkeleton,
@@ -19,11 +20,11 @@ import {
  * a real 404), and only the list below it streams behind a list-shaped SectionSkeleton (Skeletons.tsx).
  * min-h-screen keeps the footer below the fold while loading. Fades in after 300ms so fast loads never flash it.
  */
-function PageSkeletonFrame({ children }: { children: ReactNode }) {
+function PageSkeletonFrame({ children, lang }: { children: ReactNode; lang: Lang }) {
   return (
     <main id="main" aria-busy="true" className="bz-skeleton-delay min-h-screen flex-1 bg-hz-page">
       <span className="sr-only" role="status">
-        {STATE_COPY.loading}
+        {STATE_COPY[lang].loading}
       </span>
       <div aria-hidden>{children}</div>
     </main>
@@ -46,9 +47,9 @@ function HeaderBand({ intro = true, children }: { intro?: boolean; children?: Re
   );
 }
 
-export function ExplorePageSkeleton() {
+export function ExplorePageSkeleton({ lang }: { lang: Lang }) {
   return (
-    <PageSkeletonFrame>
+    <PageSkeletonFrame lang={lang}>
       <HeaderBand />
       <Container className="flex flex-col gap-7 pb-10 pt-6 md:pb-16 md:pt-10">
         {/* Same height as Controls (sort tabs + 44px chips). */}
@@ -59,9 +60,9 @@ export function ExplorePageSkeleton() {
   );
 }
 
-export function VideosPageSkeleton() {
+export function VideosPageSkeleton({ lang }: { lang: Lang }) {
   return (
-    <PageSkeletonFrame>
+    <PageSkeletonFrame lang={lang}>
       <HeaderBand intro={false} />
       <Container className="flex flex-col gap-8 pb-10 pt-8 md:pb-16 md:pt-12">
         <VideoGridSkeleton />
@@ -70,9 +71,9 @@ export function VideosPageSkeleton() {
   );
 }
 
-export function WebStoriesPageSkeleton() {
+export function WebStoriesPageSkeleton({ lang }: { lang: Lang }) {
   return (
-    <PageSkeletonFrame>
+    <PageSkeletonFrame lang={lang}>
       <HeaderBand />
       <Container className="flex flex-col gap-8 pb-10 pt-6 md:pb-16 md:pt-10">
         <StoryGridSkeleton />
@@ -82,9 +83,9 @@ export function WebStoriesPageSkeleton() {
 }
 
 /** Mirrors /search: breadcrumb, title, the 48px search field + button, then the auto-fit article card grid. */
-export function SearchPageSkeleton() {
+export function SearchPageSkeleton({ lang }: { lang: Lang }) {
   return (
-    <PageSkeletonFrame>
+    <PageSkeletonFrame lang={lang}>
       <section className="border-b border-hz-rule bg-hz-band">
         <Container className="flex flex-col gap-4 py-6 md:py-10">
           <Bone className="h-4 w-24" />
@@ -102,9 +103,9 @@ export function SearchPageSkeleton() {
   );
 }
 
-export function VratKathaPageSkeleton() {
+export function VratKathaPageSkeleton({ lang }: { lang: Lang }) {
   return (
-    <PageSkeletonFrame>
+    <PageSkeletonFrame lang={lang}>
       <HeaderBand>
         <Bone className="h-12 w-full max-w-[420px] flex-[1_1_280px] rounded-full" />
       </HeaderBand>
@@ -118,11 +119,11 @@ export function VratKathaPageSkeleton() {
   );
 }
 
-export function PageSkeleton() {
+export function PageSkeleton({ lang }: { lang: Lang }) {
   return (
     <main id="main" aria-busy="true" className="bz-skeleton-delay min-h-screen flex-1 bg-hz-page">
       <span className="sr-only" role="status">
-        {STATE_COPY.loading}
+        {STATE_COPY[lang].loading}
       </span>
       <Container className="pb-16 pt-6 md:pt-10">
         <div aria-hidden className="flex flex-col gap-10">

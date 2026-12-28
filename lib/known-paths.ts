@@ -4,8 +4,9 @@
  * proxy.ts (see node_modules/next/dist/docs/01-app/02-guides/streaming.md, "The HTTP contract").
  *
  * Runs in Proxy, so it can't use "use cache": the index lives in module memory and is refreshed every 15 minutes.
- * Mirrors resolve() in app/[...path]/page.tsx: category and vrat archives from lib/routes, plus every post and vrat
- * katha at its WordPress permalink and every WordPress page at /<slug>, plus /author/<slug> for app/author/[slug].
+ * Mirrors resolvePath() (lib/resolve-path.ts, for app/[lang]/[...path]): category and vrat archives from lib/routes, plus every post and vrat
+ * katha at its WordPress permalink and every WordPress page at /<slug>, plus /author/<slug> for app/[lang]/author/[slug].
+ * /en/<path> exists exactly where <path> does, except for the paths only WordPress or a route handler serves.
  * Paginated listings (/<path>/page/<n>/) exist up to their last page, worked out from WordPress's counts.
  *
  * When WordPress can't be read (an outage), the answer comes from the last good index in memory, or else from a
@@ -20,8 +21,9 @@
  */
 import { mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { EN_PREFIX, HI_PREFIX, fromEnglishPath, isEnglishPath } from "./english-path.ts";
 import { PER_PAGE, splitPaged } from "./pagination.ts";
-import { NEWS, RESERVED_ROOT, allCategoryRoutes, getCategoryRoute, getVratRoute } from "./routes.ts";
+import { NEWS, NOT_FOUND_SEGMENT, RESERVED_ROOT, allCategoryRoutes, getCategoryRoute, getVratRoute } from "./routes.ts";
 
 const TTL_MS = 15 * 60 * 1000;
 const TIMEOUT_MS = 15000;
@@ -38,6 +40,8 @@ const COLD_WAIT_MS = 3000;
 
 /** Single-segment paths served by their own app route (not the catch-all). */
 const STATIC_ROOT = new Set([...RESERVED_ROOT, "search"]);
+/** First segments of paths that have no English twin: WordPress or a route handler serves them, or they are Hindi-only (QA page). */
+const NO_ENGLISH_ROOT = new Set(["category", "feed", "states-preview", EN_PREFIX]);
 
 /** "/a/b/" or "https://beyondzasya.com/a/b/" -> "/a/b", decoded and lower-cased. */
 export function pathKey(link: string): string {
@@ -321,6 +325,19 @@ export function createKnownPaths({ load, probe, snapshot, persist, coldWaitMs = 
    * decide, as before.
    */
   async function pathExists(pathname: string): Promise<boolean | null> {
+    return isEnglishPath(pathname) ? englishPathExists(pathname) : hindiPathExists(pathname);
+  }
+
+  /** /en/<path> exists exactly where <path> does, except for shared and Hindi-only paths (NO_ENGLISH_ROOT, single web stories). */
+  async function englishPathExists(pathname: string): Promise<boolean | null> {
+    const path = fromEnglishPath(pathname);
+    const parts = pathKey(path).split("/").filter(Boolean);
+    if (NO_ENGLISH_ROOT.has(parts[0] ?? "")) return false;
+    if (parts[0] === "web-stories" && parts.length > 1 && !splitPaged(path)) return false;
+    return hindiPathExists(path);
+  }
+
+  async function hindiPathExists(pathname: string): Promise<boolean | null> {
     const paged = splitPaged(pathname);
     if (paged) {
       const base = pathKey(paged.base);
@@ -332,6 +349,8 @@ export function createKnownPaths({ load, probe, snapshot, persist, coldWaitMs = 
     const key = pathKey(pathname);
     const parts = key.split("/").filter(Boolean);
     if (parts.length === 0) return true;
+    // The route segments behind the proxy's rewrites are never public URLs: /hi/<path>/ is only reached as /<path>/.
+    if (parts[0] === HI_PREFIX || parts[0] === NOT_FOUND_SEGMENT) return false;
     if (parts.length === 1 && STATIC_ROOT.has(parts[0])) return true;
     // Individual web stories are served by WordPress (next.config.ts rewrite), which answers its own 404.
     if (parts[0] === "web-stories") return parts.length === 2;

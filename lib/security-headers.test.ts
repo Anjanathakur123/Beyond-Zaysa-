@@ -29,8 +29,10 @@ test("CSP allows what the site loads: GA, YouTube, WordPress and YouTube images"
   assert.match(dir("img-src"), /https:\/\/i\.ytimg\.com/);
   assert.match(dir("img-src"), /https:\/\/\*\.googleusercontent\.com/);
   assert.match(dir("font-src"), /'self'/);
-  // Google Translate loads its language list as JSONP from translate-pa (found in a browser test).
-  assert.match(dir("script-src"), /https:\/\/translate-pa\.googleapis\.com/);
+});
+
+test("CSP allows no Google Translate host: its widget is not used", () => {
+  assert.doesNotMatch(contentSecurityPolicy(false), /translate|gstatic|www\.google\.com/);
 });
 
 test("CSP lets Cloudflare Turnstile load its script and challenge iframe", () => {

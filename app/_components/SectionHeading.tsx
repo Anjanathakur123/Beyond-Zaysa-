@@ -1,16 +1,21 @@
 import Link from "next/link";
+import type { Lang } from "@/lib/english-path";
+import { SITE_COPY } from "@/lib/site-copy";
 
+/** `linkLabel` defaults to "See all" in the page's language. */
 export function SectionHeading({
   id,
   title,
   href,
-  linkLabel = "सभी देखें",
+  linkLabel,
   size = "md",
+  lang,
 }: {
   id?: string;
   title: string;
   href?: string;
   linkLabel?: string;
+  lang: Lang;
   /** "lg" = 30px heading (explore page). */
   size?: "md" | "lg";
 }) {
@@ -22,7 +27,7 @@ export function SectionHeading({
           href={href}
           className="inline-flex min-h-11 shrink-0 items-center rounded border border-bz-brown px-4 text-base font-medium text-bz-brown hover:bg-bz-brown hover:text-white active:scale-[0.97] motion-safe:transition-[scale,background-color,color] motion-safe:duration-150 motion-safe:ease-out-strong"
         >
-          {linkLabel}
+          {linkLabel ?? SITE_COPY[lang].seeAll}
         </Link>
       )}
     </div>

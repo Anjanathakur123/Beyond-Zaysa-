@@ -2,7 +2,6 @@
  * Server-side check of a Cloudflare Turnstile token (the captcha on the contact and newsletter forms).
  * Pure apart from `fetch` and console: no secret means the check is skipped, so the forms still work without a captcha.
  */
-import { FORM_GUARD_COPY } from "./state-copy.ts";
 
 /** Name of the hidden input the Turnstile widget adds to the form. */
 export const TURNSTILE_FIELD = "cf-turnstile-response";
@@ -75,9 +74,4 @@ export async function verifyTurnstile(token: string, opts: TurnstileOptions): Pr
     return { ok: false, reason: "rejected" };
   }
   return { ok: true, skipped: false };
-}
-
-/** The Hindi message for a failed check. */
-export function turnstileMessage(reason: TurnstileFailure): string {
-  return reason === "unavailable" ? FORM_GUARD_COPY.captchaUnavailable : FORM_GUARD_COPY.captchaFailed;
 }

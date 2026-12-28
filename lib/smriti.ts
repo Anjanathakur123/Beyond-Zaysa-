@@ -1,4 +1,6 @@
 import { cacheLife, cacheTag } from "next/cache";
+import type { Lang } from "./english-path";
+import { PANCHANG_WORDS } from "./panchang-words";
 
 /**
  * Smriti panchang API (Zasya). Replaces scraping the WordPress homepage for the panchang.
@@ -66,24 +68,23 @@ function addDays(dateIso: string, n: number): string {
   return new Date(Date.parse(`${dateIso}T00:00:00Z`) + n * DAY_MS).toISOString().slice(0, 10);
 }
 
-function hiDate(dateIso: string, opts: Intl.DateTimeFormatOptions): string {
-  return new Intl.DateTimeFormat("hi-IN", { timeZone: "UTC", ...opts }).format(new Date(`${dateIso}T12:00:00Z`));
+/** "Wednesday, 23 December 2026" (en-IN) or "बुधवार, 23 दिसंबर 2026" (hi-IN). */
+function longDate(dateIso: string, lang: Lang): string {
+  const locale = lang === "en" ? "en-IN" : "hi-IN";
+  return new Intl.DateTimeFormat(locale, { timeZone: "UTC", weekday: "long", day: "numeric", month: "long", year: "numeric" }).format(
+    new Date(`${dateIso}T12:00:00Z`),
+  );
 }
 
-/** "11:42 PM" -> "रात 11:42"; "06:15 AM, Nov 24" -> "कल सुबह 06:15". */
-function hiTime(t: string | null | undefined): string {
+/** "11:42 PM" -> "रात 11:42" / "11:42 PM"; "06:15 AM, Nov 24" -> "कल सुबह 06:15" / "tomorrow 06:15 AM". */
+function localTime(t: string | null | undefined, lang: Lang): string {
   if (!t) return "";
   const m = t.match(/^(\d{1,2}):(\d{2})\s*(AM|PM)(,.*)?$/i);
   if (!m) return t;
-  const h12 = Number(m[1]);
-  const h24 = (h12 % 12) + (m[3].toUpperCase() === "PM" ? 12 : 0);
-  const part = h24 < 4 ? "रात" : h24 < 12 ? "सुबह" : h24 < 16 ? "दोपहर" : h24 < 19 ? "शाम" : "रात";
-  return `${m[4] ? "कल " : ""}${part} ${m[1].padStart(2, "0")}:${m[2]}`;
-}
-
-/** "06:50 AM" -> "06:50" (clock only, for sunrise / sunset). */
-function clock(t: string | null | undefined): string {
-  return t ? t.replace(/\s*(AM|PM).*$/i, "") : "";
+  const h24 = (Number(m[1]) % 12) + (m[3].toUpperCase() === "PM" ? 12 : 0);
+  const words = PANCHANG_WORDS[lang];
+  const time = words.clock(h24, m[2]);
+  return m[4] ? words.tomorrow(time) : time;
 }
 
 /** "06:50 AM" -> "06:50", "05:25 PM" -> "17:25" (24-hour clock for the panchang tiles). */
@@ -132,52 +133,41 @@ const NAKSHATRA_HI: Record<string, string> = Object.fromEntries(
 );
 
 export type TodayTithi = {
-  /** e.g. "रात 11:42" (when the tithi ends) */
+  /** e.g. "रात 11:42" / "11:42 PM" (when the tithi ends) */
   tithiUntil: string;
-  /** Hindi nakshatra name, or the API's English name when unmapped. Empty when the API has none. */
+  /** In Hindi: the nakshatra name, or the API's English name when unmapped. In English: the API's name. Empty when the API has none. */
   nakshatraName: string;
   nakshatraUntil: string;
   /** 24-hour "06:50" / "17:25" */
   sunrise: string;
   sunset: string;
-  /** e.g. "शुक्ल चतुर्दशी" */
+  /** e.g. "शुक्ल चतुर्दशी" / "Shukla Chaturdashi" */
   title: string;
-  /** e.g. "सोमवार, 23 नवंबर 2026 · कार्तिक, विक्रम संवत 2083" */
+  /** e.g. "सोमवार, 23 नवंबर 2026 · कार्तिक, विक्रम संवत 2083" / "Monday, 23 November 2026 · Kartik, Vikram Samvat 2083" */
   dateLine: string;
-  /** e.g. "सूर्योदय 06:50 · सूर्यास्त 05:25 · तिथि रात 11:42 तक" */
-  timesLine: string;
   moon: { percent: number; waxing: boolean };
 };
 
-/** Today's tithi summary for the home page band. Null on any failure. */
-export async function getTodayTithi(dateIso: string, city = DEFAULT_CITY): Promise<TodayTithi | null> {
+/** Today's tithi summary for the home page band, in `lang`. Null on any failure. */
+export async function getTodayTithi(dateIso: string, lang: Lang, city = DEFAULT_CITY): Promise<TodayTithi | null> {
   try {
     const { day, panchang } = await getSmritiDay(dateIso, city);
     if (!day.tithi || !day.paksha) return null;
-    const pakshaShort = (day.paksha.nameHindi ?? day.paksha.name).replace(/\s*पक्ष$/, "");
-    const tithi = day.tithi.nameHindi ?? day.tithi.name;
-    const month = day.hinduMonth?.nameHindi ?? day.hinduMonth?.name;
-    const samvat = day.vikramSamvat ? `विक्रम संवत ${day.vikramSamvat.year}` : "";
-    const dateLine = [
-      hiDate(dateIso, { weekday: "long", day: "numeric", month: "long", year: "numeric" }),
-      [month, samvat].filter(Boolean).join(", "),
-    ]
-      .filter(Boolean)
-      .join(" · ");
-    const times = [
-      panchang.sunrise && `सूर्योदय ${clock(panchang.sunrise)}`,
-      panchang.sunset && `सूर्यास्त ${clock(panchang.sunset)}`,
-      day.tithi.endTime && `तिथि ${hiTime(day.tithi.endTime)} तक`,
-    ].filter(Boolean);
+    const hindi = lang === "hi";
+    const pakshaShort = (hindi ? (day.paksha.nameHindi ?? day.paksha.name) : day.paksha.name).replace(/\s*(पक्ष|paksha)$/i, "");
+    const tithi = hindi ? (day.tithi.nameHindi ?? day.tithi.name) : day.tithi.name;
+    const monthName = day.hinduMonth && (hindi ? (day.hinduMonth.nameHindi ?? day.hinduMonth.name) : day.hinduMonth.name);
+    const samvat = day.vikramSamvat ? PANCHANG_WORDS[lang].vikramSamvat(day.vikramSamvat.year) : "";
+    const dateLine = [longDate(dateIso, lang), [monthName, samvat].filter(Boolean).join(", ")].filter(Boolean).join(" · ");
+    const nakshatra = day.nakshatra && (hindi ? (NAKSHATRA_HI[nakKey(day.nakshatra.name)] ?? day.nakshatra.name) : day.nakshatra.name);
     return {
       title: `${pakshaShort} ${tithi}`,
-      tithiUntil: hiTime(day.tithi.endTime),
-      nakshatraName: day.nakshatra ? (NAKSHATRA_HI[nakKey(day.nakshatra.name)] ?? day.nakshatra.name) : "",
-      nakshatraUntil: hiTime(day.nakshatra?.endTime),
+      tithiUntil: localTime(day.tithi.endTime, lang),
+      nakshatraName: nakshatra ?? "",
+      nakshatraUntil: localTime(day.nakshatra?.endTime, lang),
       sunrise: clock24(panchang.sunrise),
       sunset: clock24(panchang.sunset),
       dateLine,
-      timesLine: times.join(" · "),
       moon: { percent: day.moonIllumination?.percent ?? 50, waxing: /shukla/i.test(day.paksha.name) },
     };
   } catch (error) {
@@ -187,9 +177,11 @@ export async function getTodayTithi(dateIso: string, city = DEFAULT_CITY): Promi
 }
 
 export type UpcomingVrat = {
+  /** The Hindi name. */
   name: string;
+  /** The API's English name. */
+  nameEn: string;
   dateIso: string;
-  /** "27 नवं" */
   kathaSlug: string | null;
 };
 
@@ -207,6 +199,7 @@ export async function getUpcomingVrats(fromIso: string, days = 30, limit = Infin
       const d = dates[i];
       out.push({
         name: v.nameHindi || v.name,
+        nameEn: v.name,
         dateIso: d,
         kathaSlug: v.katha?.slug ?? null,
       });

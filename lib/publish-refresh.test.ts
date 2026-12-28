@@ -9,7 +9,7 @@ type Hooks = { resolve(specifier: string, context: unknown, next: Next): unknown
 type Life = { stale: number; revalidate: number; expire: number };
 
 /** What the code under test told next/cache. */
-const calls = { tags: [] as string[], lives: [] as Life[], revalidated: [] as [string, unknown][] };
+const calls = { tags: [] as string[], lives: [] as Life[], revalidated: [] as [string, unknown][], after: [] as (() => unknown)[] };
 Object.assign(globalThis, { __nextCacheCalls: calls });
 const nextCacheStub =
   "data:text/javascript," +
@@ -17,16 +17,27 @@ const nextCacheStub =
     export const cacheTag = (...t) => void c.tags.push(...t);
     export const cacheLife = (l) => void c.lives.push(l);
     export const revalidateTag = (t, p) => void c.revalidated.push([t, p]);`);
+const nextServerStub =
+  "data:text/javascript," +
+  encodeURIComponent(`const c = globalThis.__nextCacheCalls;
+    export const after = (task) => void c.after.push(task);`);
+const vercelBlobStub = 'data:text/javascript,export const put = async () => { throw new Error("no Blob in tests"); };';
 const nextConstantsStub = 'data:text/javascript,export const PHASE_PRODUCTION_BUILD = "phase-production-build";';
 
-// Plain Node can't run next/cache outside a Next server, nor import next/constants by name, nor resolve "@/..." and
-// extensionless imports.
+// Plain Node can't run next/cache or next/server outside a Next server, nor import next/constants by name, nor resolve
+// "@/..." and extensionless imports; @vercel/blob is stubbed so no test can write to a store.
 (nodeModule as unknown as { registerHooks(h: Hooks): void }).registerHooks({
   resolve(specifier, context, next) {
     if (specifier === "next/cache") return { url: nextCacheStub, shortCircuit: true };
     if (specifier.startsWith("@/")) return next(new URL(`../${specifier.slice(2)}.ts`, import.meta.url).href, context);
+    if (specifier === "@vercel/blob") return { url: vercelBlobStub, shortCircuit: true };
+    if (specifier === "next/server") return { url: nextServerStub, shortCircuit: true };
     if (specifier === "next/constants") return { url: nextConstantsStub, shortCircuit: true };
-    return next(/^\.\/[\w/-]+$/.test(specifier) ? `${specifier}.ts` : specifier, context);
+    // next has no "exports" map, so the bare name lib/safe.ts imports needs its file name.
+    if (specifier === "next/navigation") return next("next/navigation.js", context);
+    // Only this app's own .ts files leave out the extension; next's CommonJS files require theirs as they are.
+    const fromTs = (context as { parentURL?: string }).parentURL?.endsWith(".ts") ?? false;
+    return next(fromTs && /^\.\/[\w/-]+$/.test(specifier) ? `${specifier}.ts` : specifier, context);
   },
 });
 process.env.WORDPRESS_API_URL = "https://wp.example/wp-json/wp/v2";
@@ -46,6 +57,7 @@ beforeEach(() => {
   calls.tags = [];
   calls.lives = [];
   calls.revalidated = [];
+  calls.after = [];
 });
 
 afterEach(() => {
@@ -230,6 +242,40 @@ for (const [name, event, expected] of saveCases) {
     assert.deepEqual(await res.json(), { ok: true, revalidated: expected.map(([tag]) => tag) });
   });
 }
+
+test("a valid save schedules the English translation after the answer, once; refused and invalid saves schedule none", async (t) => {
+  quiet(t);
+  process.env.REVALIDATE_SECRET = "s3cret";
+  await save(JSON.stringify({ type: "post", slug: "x" }), "Bearer nope");
+  await save("{not json", "Bearer s3cret");
+  await save(JSON.stringify({ type: "attachment", slug: "x" }), "Bearer s3cret");
+  assert.equal(calls.after.length, 0);
+  assert.equal((await save(JSON.stringify({ type: "post", slug: "x" }), "Bearer s3cret")).status, 200);
+  assert.equal(calls.after.length, 1);
+});
+
+test("the scheduled translation does nothing, and reaches no server, when Cloudflare or Blob is not configured", async (t) => {
+  quiet(t);
+  const names = ["CLOUDFLARE_ACCOUNT_ID", "CLOUDFLARE_AI_TOKEN", "BLOB_READ_WRITE_TOKEN", "ENGLISH_BLOB_BASE_URL"];
+  const saved = names.map((name) => process.env[name]);
+  names.forEach((name) => delete process.env[name]);
+  try {
+    process.env.REVALIDATE_SECRET = "s3cret";
+    const fetchCalls: unknown[] = [];
+    t.mock.method(globalThis, "fetch", async (input: unknown) => void fetchCalls.push(input));
+    await save(JSON.stringify({ type: "post", slug: "x" }), "Bearer s3cret");
+    assert.deepEqual(await calls.after[0](), {
+      status: "skipped",
+      missing: ["BLOB_READ_WRITE_TOKEN", "ENGLISH_BLOB_BASE_URL", "CLOUDFLARE_ACCOUNT_ID", "CLOUDFLARE_AI_TOKEN"],
+    });
+    assert.equal(fetchCalls.length, 0);
+  } finally {
+    names.forEach((name, i) => {
+      if (saved[i] === undefined) delete process.env[name];
+      else process.env[name] = saved[i];
+    });
+  }
+});
 
 /* ------------------------------------------------------------------ */
 /* Link and author readers                                             */

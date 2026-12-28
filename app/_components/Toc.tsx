@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { ARTICLE_COPY } from "@/lib/article-copy";
+import type { Lang } from "@/lib/english-path";
 
 type Item = { id: string; title: string };
 
@@ -52,11 +54,19 @@ export function TocDesktop({ items }: { items: Item[] }) {
 }
 
 /** Mobile collapsible TOC; closes after picking a section. */
-export function TocMobile({ items, label }: { items: Item[]; label: string }) {
+export function TocMobile({
+  items,
+  label,
+  lang = "hi",
+}: {
+  items: Item[];
+  label: string;
+  lang?: Lang;
+}) {
   return (
     <details className="group rounded-2xl border border-hz-rule bg-white lg:hidden">
       <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between px-4 text-[16px] font-bold text-bz-brown [&::-webkit-details-marker]:hidden">
-        {label} ({items.length} भाग)
+        {label} ({ARTICLE_COPY[lang].tocParts(items.length)})
         <span
           aria-hidden
           className="text-hz-link group-open:rotate-180 motion-safe:transition-transform motion-safe:duration-200 motion-safe:ease-out-strong"

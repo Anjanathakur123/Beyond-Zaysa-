@@ -2,11 +2,16 @@
 
 import { useState } from "react";
 import Image from "next/image";
+import type { Lang } from "@/lib/english-path";
+import { HOME_COPY } from "@/lib/home-copy";
+import { hindiLang } from "@/lib/text-lang";
 import { videoAllowed } from "./consent";
 
 type Props = {
   id: string;
+  /** The video's own (YouTube) title; Hindi for most videos, whatever the page language. */
   title: string;
+  lang: Lang;
   /** "feature" = the large player in the dark header; "card" = a grid thumbnail. */
   variant: "feature" | "card";
   priority?: boolean;
@@ -31,7 +36,7 @@ function PlayButton({ feature }: { feature: boolean }) {
  * Lightweight YouTube "click to load" facade: a thumbnail and play button until the visitor clicks, then the
  * youtube-nocookie.com iframe replaces it in place (no third-party requests before that).
  */
-export function VideoPlayer({ id, title, variant, priority = false }: Props) {
+export function VideoPlayer({ id, title, lang, variant, priority = false }: Props) {
   const [playing, setPlaying] = useState(false);
   const feature = variant === "feature";
   const [src, setSrc] = useState(`https://i.ytimg.com/vi/${id}/${feature ? "maxresdefault" : "hqdefault"}.jpg`);
@@ -40,6 +45,7 @@ export function VideoPlayer({ id, title, variant, priority = false }: Props) {
     return (
       <iframe
         title={title}
+        lang={hindiLang(title, lang)}
         src={`https://www.youtube-nocookie.com/embed/${id}?autoplay=1&rel=0`}
         allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
         allowFullScreen
@@ -56,7 +62,8 @@ export function VideoPlayer({ id, title, variant, priority = false }: Props) {
         if (videoAllowed()) setPlaying(true);
         else window.open(`https://www.youtube.com/watch?v=${id}`, "_blank", "noopener");
       }}
-      aria-label={`वीडियो चलाएँ: ${title}`}
+      lang={hindiLang(title, lang)}
+      aria-label={HOME_COPY[lang].video.play(title)}
       className="group absolute inset-0 block size-full cursor-pointer overflow-hidden bg-black text-left"
     >
       <Image

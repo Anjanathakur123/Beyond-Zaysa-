@@ -23,3 +23,19 @@ export async function safe<T>(promise: Promise<T>, fallback: T): Promise<T> {
   const result = await safeResult(promise);
   return result.ok ? result.data : fallback;
 }
+
+/**
+ * `promise`, or `fallback` when it hasn't settled within `ms`: for a lookup that must not hold up a page. The promise keeps
+ * running (and fills its cache) in the background.
+ */
+export async function resolveWithin<T>(promise: Promise<T>, ms: number, fallback: T): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<T>((resolve) => {
+    timer = setTimeout(() => resolve(fallback), ms);
+  });
+  try {
+    return await Promise.race([promise, late]);
+  } finally {
+    clearTimeout(timer);
+  }
+}

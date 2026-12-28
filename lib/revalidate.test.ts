@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { TAGS, bearerToken, headTag, itemTag, parseSaveEvent, secretMatches, tagsForEvent } from "./revalidate.ts";
+import { TAGS, bearerToken, englishTag, hasValidSecret, headTag, itemTag, itemTypeOf, parseSaveEvent, secretMatches, tagsForEvent } from "./revalidate.ts";
 
 test("secretMatches accepts only the exact non-empty secret", () => {
   assert.equal(secretMatches("s3cret", "s3cret"), true);
@@ -89,4 +89,34 @@ test("a tag over 256 characters falls back to a hash", () => {
   assert.equal(tag, itemTag("posts", "A".repeat(300)));
   assert.notEqual(tag, itemTag("posts", "a".repeat(301)));
   assert.match(headTag(`/${"b".repeat(300)}/`), /^wp-head:h-[0-9a-f]{16}$/);
+});
+
+test("englishTag is per item id, and is not one of the Hindi tags", () => {
+  assert.equal(englishTag(123), "en-item:123");
+  const ev = parseSaveEvent({ type: "post", slug: "maa-kali", link: "https://beyondzasya.com/gods/maa-kali/" });
+  assert.ok(ev);
+  const { immediate, background } = tagsForEvent(ev);
+  assert.ok(![...immediate, ...background].includes(englishTag(123)));
+});
+
+test("itemTypeOf maps the webhook's type names to REST bases", () => {
+  assert.equal(itemTypeOf("post"), "posts");
+  assert.equal(itemTypeOf("vrat-katha"), "vrat-katha");
+  assert.equal(itemTypeOf("page"), "pages");
+});
+
+test("hasValidSecret checks the bearer token against REVALIDATE_SECRET", () => {
+  const saved = process.env.REVALIDATE_SECRET;
+  try {
+    process.env.REVALIDATE_SECRET = "s3cret";
+    assert.equal(hasValidSecret("Bearer s3cret"), true);
+    assert.equal(hasValidSecret("Bearer wrong"), false);
+    assert.equal(hasValidSecret("s3cret"), false);
+    assert.equal(hasValidSecret(null), false);
+    delete process.env.REVALIDATE_SECRET;
+    assert.equal(hasValidSecret("Bearer s3cret"), false);
+  } finally {
+    if (saved === undefined) delete process.env.REVALIDATE_SECRET;
+    else process.env.REVALIDATE_SECRET = saved;
+  }
 });

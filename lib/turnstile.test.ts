@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import { test, type TestContext } from "node:test";
-import { FORM_GUARD_COPY } from "./state-copy.ts";
-import { turnstileMessage, verifyTurnstile } from "./turnstile.ts";
+import { verifyTurnstile } from "./turnstile.ts";
 
 /** Silences the logging the check does on purpose. */
 function quiet(t: TestContext) {
@@ -93,10 +92,4 @@ test("a timeout or network failure is unavailable and does not throw", async (t)
     const { fetchImpl } = stubFetch(() => Promise.reject(Object.assign(new Error("boom"), { name })));
     assert.deepEqual(await verifyTurnstile("tok", { secret: "s", fetchImpl }), { ok: false, reason: "unavailable" }, name);
   }
-});
-
-test("turnstileMessage maps each reason to its Hindi copy", () => {
-  assert.equal(turnstileMessage("missing"), FORM_GUARD_COPY.captchaFailed);
-  assert.equal(turnstileMessage("rejected"), FORM_GUARD_COPY.captchaFailed);
-  assert.equal(turnstileMessage("unavailable"), FORM_GUARD_COPY.captchaUnavailable);
 });

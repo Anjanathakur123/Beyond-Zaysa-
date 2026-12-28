@@ -11,6 +11,8 @@ export const TAGS = {
   permalinks: "wordpress-permalinks",
   /** Sitemaps and the feed (getWpText in lib/seo.ts). */
   sitemaps: "wordpress-sitemaps",
+  /** The English sitemaps (lib/english-sitemap.ts): they list only items with English, so a saved translation expires them. */
+  englishSitemaps: "english-sitemaps",
 } as const;
 
 /** Next ignores a tag longer than this, so longer ones are replaced by a hash. */
@@ -20,6 +22,19 @@ const MAX_TAG = 256;
 const REST_BASE = { post: "posts", "vrat-katha": "vrat-katha", page: "pages" } as const;
 
 type SaveType = keyof typeof REST_BASE;
+
+/** REST base of a WordPress item type: the `type` of the cached readers and of the stored English translation. */
+export type ItemType = (typeof REST_BASE)[SaveType];
+
+/** Every item type: what POST /api/english accepts and what a stored English file may say it is. */
+export const ITEM_TYPES: readonly ItemType[] = Object.values(REST_BASE);
+
+export const isItemType = (value: unknown): value is ItemType => ITEM_TYPES.includes(value as ItemType);
+
+/** The REST base of a webhook type name: "post" -> "posts". */
+export function itemTypeOf(type: SaveType): ItemType {
+  return REST_BASE[type];
+}
 
 export type SaveEvent = {
   type: SaveType;
@@ -55,8 +70,13 @@ function withPrefix(prefix: string, value: string): string {
 }
 
 /** Cache tag of one post / vrat katha / page: "wp-posts:<slug>". The slug is decoded and lower-cased. */
-export function itemTag(type: "posts" | "vrat-katha" | "pages", slug: string): string {
+export function itemTag(type: ItemType, slug: string): string {
   return withPrefix(`wp-${type}`, decode(slug).toLowerCase());
+}
+
+/** Cache tag of the stored English translation of one WordPress item (by id: slugs can change): "en-item:123". */
+export function englishTag(id: number): string {
+  return `en-item:${id}`;
 }
 
 /** Cache tag of the live <head> read for a path: "wp-head:/a/b". Trailing slashes are ignored. */
@@ -73,13 +93,19 @@ export function secretMatches(provided: string | null | undefined, expected: str
   return timingSafeEqual(a, b);
 }
 
+/** True when an "Authorization: Bearer <token>" header carries REVALIDATE_SECRET (the secret of the publish webhook and /api/english). */
+export function hasValidSecret(authorization: string | null | undefined): boolean {
+  return secretMatches(bearerToken(authorization), process.env.REVALIDATE_SECRET);
+}
+
 /** The token of an "Authorization: Bearer <token>" header, or null. */
 export function bearerToken(header: string | null | undefined): string | null {
   const match = header?.match(/^Bearer\s+(\S+)\s*$/i);
   return match ? match[1] : null;
 }
 
-function isSlug(value: unknown): value is string {
+/** A slug as the webhook and POST /api/english send it: a non-empty string of at most 200 characters. */
+export function isSlug(value: unknown): value is string {
   return typeof value === "string" && value.length > 0 && value.length <= 200;
 }
 

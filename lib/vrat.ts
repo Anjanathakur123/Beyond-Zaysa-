@@ -1,50 +1,12 @@
+import { cardsFor } from "@/lib/english-cards";
+import { localHref, type Lang } from "@/lib/english-path";
 import { getAllVratForSearch, getVratByIds, getVratPage } from "@/lib/wordpress";
 import type { Post } from "@/lib/wordpress";
 import { toSitePath, VRAT_ROUTES } from "@/lib/routes";
 import type { VratRoute } from "@/lib/routes";
 import { safe, safeResult } from "@/lib/safe";
 import type { Result } from "@/lib/safe";
-
-/** Hub order of the vrat categories. */
-export const VRAT_HUB_ORDER = [
-  "weekly-vrat-katha",
-  "masik-vrat-katha",
-  "special-festivals-vrat-katha",
-  "navratri-vrat-katha",
-  "amavasya-vrat-katha",
-  "special-sadhana-vrat-katha",
-] as const;
-
-/** Hub card name, short link label ("सभी {short} कथाएँ"). */
-export const VRAT_HUB_LABELS: Record<string, { name: string; short: string }> = {
-  "weekly-vrat-katha": { name: "साप्ताहिक व्रत कथाएँ", short: "साप्ताहिक" },
-  "masik-vrat-katha": { name: "मासिक व्रत कथाएँ", short: "मासिक" },
-  "special-festivals-vrat-katha": { name: "विशेष पर्वों पर व्रत कथाएँ", short: "पर्व" },
-  "navratri-vrat-katha": { name: "नवरात्रि की दैनिक कथाएँ", short: "नवरात्रि" },
-  "amavasya-vrat-katha": { name: "अमावस्या व्रत कथाएँ", short: "अमावस्या" },
-  "special-sadhana-vrat-katha": { name: "विशेष साधना व्रत कथाएँ", short: "साधना" },
-};
-
-/** Sibling-tab order and short tab labels on the category pages. */
-export const VRAT_TAB_ORDER = [
-  ["weekly-vrat-katha", "साप्ताहिक"],
-  ["masik-vrat-katha", "मासिक"],
-  ["amavasya-vrat-katha", "अमावस्या"],
-  ["special-festivals-vrat-katha", "विशेष पर्व"],
-  ["navratri-vrat-katha", "नवरात्रि"],
-  ["special-sadhana-vrat-katha", "विशेष साधना"],
-] as const;
-
-/** Weekdays Sunday-first with the deity of the day; `match` are the title spellings that identify it. */
-export const VRAT_WEEKDAYS = [
-  { day: "रविवार", deity: "सूर्य देव", match: ["रविवार"] },
-  { day: "सोमवार", deity: "भगवान शिव", match: ["सोमवार"] },
-  { day: "मंगलवार", deity: "हनुमान जी", match: ["मंगलवार"] },
-  { day: "बुधवार", deity: "बुध देव", match: ["बुधवार"] },
-  { day: "गुरुवार", deity: "बृहस्पति देव", match: ["गुरुवार", "बृहस्पति"] },
-  { day: "शुक्रवार", deity: "संतोषी माता", match: ["शुक्रवार"] },
-  { day: "शनिवार", deity: "शनि देव", match: ["शनिवार", "शनिदेव"] },
-] as const;
+import { VRAT_HUB_ORDER, VRAT_WEEKDAY_COPY, weekdayIndex } from "@/lib/vrat-copy";
 
 /** `failed`: the category fetch failed (posts is empty), as opposed to a category that really has no kathas. */
 export type VratCategoryData = { route: VratRoute; posts: Post[]; total: number; failed: boolean };
@@ -89,22 +51,32 @@ export const cleanVratTitle = (t: string) =>
 /** One entry of the vrat search: what is shown plus extra text that may match (slug, deity, excerpt). */
 export type VratSearchEntry = { title: string; href: string; slug: string; deity: string; excerpt: string };
 
-/** Every vrat katha on the site (not just the hub categories) as search entries; `ok: false` if WordPress is down. */
-export async function getVratSearchEntries(): Promise<Result<VratSearchEntry[]>> {
+/**
+ * Every vrat katha on the site (not just the hub categories) as search entries in `lang` (English titles and excerpts
+ * where a katha has them); `ok: false` if WordPress is down.
+ */
+export async function getVratSearchEntries(lang: Lang): Promise<Result<VratSearchEntry[]>> {
   const res = await safeResult(getAllVratForSearch());
   if (!res.ok) return res;
-  const posts = res.data;
+  const shown = await cardsFor(res.data, lang);
   const seen = new Set<string>();
   const entries: VratSearchEntry[] = [];
-  for (const p of posts) {
+  for (const [i, p] of res.data.entries()) {
     const href = toSitePath(p.link);
     const slug = new URL(p.link).pathname.split("/").filter(Boolean).pop() ?? "";
     // The "/vrat-katha/" placeholder post is the hub itself, not a katha.
     if (slug === "vrat-katha" || seen.has(href)) continue;
     seen.add(href);
-    const title = cleanVratTitle(p.title);
-    const day = VRAT_WEEKDAYS.find((w) => w.match.some((m) => title.includes(m)));
-    entries.push({ title, href, slug: slug.replace(/-/g, " "), deity: day?.deity ?? "", excerpt: p.excerpt.slice(0, 300) });
+    // The weekday is read from the Hindi title; the shown title and excerpt are the page language's.
+    const hindiTitle = cleanVratTitle(p.title);
+    const day = weekdayIndex(hindiTitle);
+    entries.push({
+      title: cleanVratTitle(shown[i].title),
+      href: localHref(href, lang),
+      slug: slug.replace(/-/g, " "),
+      deity: day >= 0 ? VRAT_WEEKDAY_COPY[lang][day].deity : "",
+      excerpt: shown[i].excerpt.slice(0, 300),
+    });
   }
   return { ok: true, data: entries };
 }

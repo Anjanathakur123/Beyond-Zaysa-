@@ -20,3 +20,12 @@ export const CATEGORY_ARCHIVE_HUBS: Record<string, string> = {
   "category/navratri-katha": "navratri-vrat-katha",
   "category/ekadashi": "vrat-katha/ekadashi-vrat-katha",
 };
+
+/**
+ * True for a path under /category/ (the hubs above and their pagination): a WordPress archive URL, served in Hindi
+ * only. It has no /en/ twin, so its page carries no hreflang and the language switcher falls back to Google Translate;
+ * the same content in English is the hub's own /en/ page (e.g. /en/hindu-mythology/gods/).
+ */
+export function isCategoryArchivePath(segments: string[]): boolean {
+  return segments[0] === "category";
+}

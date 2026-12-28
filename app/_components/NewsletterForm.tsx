@@ -1,8 +1,9 @@
 "use client";
 
 import { useActionState, useEffect, useId, useRef } from "react";
-import { emailTypoError, emailTypoFix, isValidEmail } from "@/lib/newsletter";
-import { NEWSLETTER_COPY as COPY } from "@/lib/state-copy";
+import type { Lang } from "@/lib/english-path";
+import { emailTypoFix, isValidEmail } from "@/lib/newsletter";
+import { FORM_GUARD_COPY, NEWSLETTER_COPY } from "@/lib/state-copy";
 import { TURNSTILE_ACTIONS } from "@/lib/turnstile";
 import { HoneypotField } from "./HoneypotField";
 import { subscribeNewsletter, type NewsletterState } from "./newsletter-action";
@@ -29,7 +30,8 @@ async function submit(prev: NewsletterState, formData: FormData): Promise<Newsle
  * `previewState` / `previewPending` exist only for the QA states page (/states-preview/): they start the form in a
  * given state without a server action. Normal pages pass neither, so nothing changes for them.
  */
-export function NewsletterForm({ previewState, previewPending = false }: { previewState?: NewsletterState; previewPending?: boolean } = {}) {
+export function NewsletterForm({ lang, previewState, previewPending = false }: { lang: Lang; previewState?: NewsletterState; previewPending?: boolean }) {
+  const COPY = NEWSLETTER_COPY[lang];
   const [state, formAction, livePending] = useActionState(submit, previewState ?? INITIAL);
   const pending = livePending || previewPending;
   const uid = useId();
@@ -64,7 +66,7 @@ export function NewsletterForm({ previewState, previewPending = false }: { previ
     <form
       action={formAction}
       noValidate
-      aria-label="न्यूज़लेटर"
+      aria-label={COPY.formLabel}
       aria-busy={pending}
       className="flex min-w-0 max-w-[460px] flex-[1_1_320px] flex-col gap-1.5"
     >
@@ -97,17 +99,17 @@ export function NewsletterForm({ previewState, previewPending = false }: { previ
       </div>
       {invalid && (
         <p id={msgId} className="m-0 text-[15px] font-semibold text-[#A32A12]">
-          {state.suggestion ? emailTypoError(state.suggestion) : COPY.invalid}
+          {state.suggestion ? COPY.typo(state.suggestion) : COPY.invalid}
         </p>
       )}
       {state.status === "error" && (
         <p id={errId} role="alert" className="m-0 text-[15px] font-semibold text-[#A32A12]">
-          {state.message ?? COPY.error}
+          {state.refusal ? FORM_GUARD_COPY[lang][state.refusal] : COPY.error}
         </p>
       )}
       {/* The QA states page (previewState) must never load Cloudflare's script. */}
-      {!previewState && <TurnstileWidget action={TURNSTILE_ACTIONS.newsletter} resetKey={state} />}
-      <HoneypotField />
+      {!previewState && <TurnstileWidget action={TURNSTILE_ACTIONS.newsletter} resetKey={state} lang={lang} />}
+      <HoneypotField lang={lang} />
     </form>
   );
 }

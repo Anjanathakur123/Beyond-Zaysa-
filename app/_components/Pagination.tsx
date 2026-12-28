@@ -1,5 +1,7 @@
 import Link from "next/link";
+import { localHref, type Lang } from "@/lib/english-path";
 import { pagedHref } from "@/lib/pagination";
+import { SITE_COPY } from "@/lib/site-copy";
 
 function pageList(current: number, total: number): (number | "gap")[] {
   const set = new Set<number>([1, total, current - 1, current, current + 1]);
@@ -20,15 +22,19 @@ const pill =
   "flex items-center justify-center rounded-xl text-base active:scale-[0.97] motion-safe:transition-[scale,background-color,color] motion-safe:duration-150 motion-safe:ease-out-strong";
 const pillLink = `${pill} border border-[#C9B691] font-semibold text-hz-ink hover:bg-hz-band`;
 
-/** Redesigned pill pagination (Prev / numbers / Next) used by the new-design listings. Links use /page/N/ (lib/pagination.ts). */
-export function PagePills({ basePath, current, total }: { basePath: string; current: number; total: number }) {
+/**
+ * Redesigned pill pagination (Prev / numbers / Next) used by the new-design listings. Links use /page/N/
+ * (lib/pagination.ts), under /en/ on English pages.
+ */
+export function PagePills({ basePath, current, total, lang }: { basePath: string; current: number; total: number; lang: Lang }) {
   if (total <= 1) return null;
-  const href = (n: number) => pagedHref(basePath, n);
+  const copy = SITE_COPY[lang].pagination;
+  const href = (n: number) => localHref(pagedHref(basePath, n), lang);
   return (
-    <nav aria-label="पेज" className="flex flex-wrap items-center justify-center gap-2 pt-2">
+    <nav aria-label={copy.label} className="flex flex-wrap items-center justify-center gap-2 pt-2">
       {current > 1 && (
         <Link href={href(current - 1)} rel="prev" className={`${pillLink} h-11 px-[18px]`}>
-          पिछला
+          {copy.previous}
         </Link>
       )}
       {pageList(current, total).map((p, i) =>
@@ -41,14 +47,14 @@ export function PagePills({ basePath, current, total }: { basePath: string; curr
             {p}
           </span>
         ) : (
-          <Link key={p} href={href(p)} aria-label={`पेज ${p}`} className={`${pillLink} size-11`}>
+          <Link key={p} href={href(p)} aria-label={`${copy.page} ${p}`} className={`${pillLink} size-11`}>
             {p}
           </Link>
         ),
       )}
       {current < total && (
         <Link href={href(current + 1)} rel="next" className={`${pillLink} h-11 px-[18px]`}>
-          अगला
+          {copy.next}
         </Link>
       )}
     </nav>

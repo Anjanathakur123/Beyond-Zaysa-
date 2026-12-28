@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+import type { Lang } from "@/lib/english-path";
 import type { TurnstileAction } from "@/lib/turnstile";
 
 /** The part of Cloudflare's `window.turnstile` this widget uses. */
@@ -52,11 +53,11 @@ function loadTurnstile(): Promise<TurnstileApi> {
   return turnstileLoad;
 }
 
-function renderWidget(turnstile: TurnstileApi, container: HTMLElement, siteKey: string, action: TurnstileAction) {
+function renderWidget(turnstile: TurnstileApi, container: HTMLElement, siteKey: string, action: TurnstileAction, lang: Lang) {
   return turnstile.render(container, {
     sitekey: siteKey,
     action,
-    language: "hi",
+    language: lang,
     appearance: "interaction-only",
     size: "flexible",
   });
@@ -68,7 +69,7 @@ function renderWidget(turnstile: TurnstileApi, container: HTMLElement, siteKey: 
  * visitor to do something. A token works once, so `resetKey` (the form's action state) asks for a fresh one after
  * every submit.
  */
-export function TurnstileWidget({ action, resetKey }: { action: TurnstileAction; resetKey: unknown }) {
+export function TurnstileWidget({ action, resetKey, lang }: { action: TurnstileAction; resetKey: unknown; lang: Lang }) {
   const containerRef = useRef<HTMLDivElement>(null);
   const widgetIdRef = useRef<string | null>(null);
   const lastResetKeyRef = useRef(resetKey);
@@ -81,7 +82,7 @@ export function TurnstileWidget({ action, resetKey }: { action: TurnstileAction;
     let cancelled = false;
     loadTurnstile().then(
       (turnstile) => {
-        if (!cancelled) widgetIdRef.current = renderWidget(turnstile, container, SITE_KEY, action);
+        if (!cancelled) widgetIdRef.current = renderWidget(turnstile, container, SITE_KEY, action, lang);
       },
       () => undefined,
     );
@@ -91,7 +92,7 @@ export function TurnstileWidget({ action, resetKey }: { action: TurnstileAction;
       window.turnstile?.remove(widgetIdRef.current);
       widgetIdRef.current = null;
     };
-  }, [action]);
+  }, [action, lang]);
 
   useEffect(() => {
     if (lastResetKeyRef.current === resetKey) return;

@@ -1,6 +1,11 @@
 import { cacheLife, cacheTag } from "next/cache";
 import { cleanListenLead } from "./excerpt";
+import { decodeEntities, stripTags } from "./html-text";
+import { mapLimit } from "./map-limit";
 import { TAGS, itemTag } from "./revalidate";
+import type { ItemType } from "./revalidate";
+
+export { decodeEntities, stripTags };
 
 /* ------------------------------------------------------------------ */
 /* Types                                                               */
@@ -92,38 +97,6 @@ export function wpOrigin(): string {
 /** wp-json root, e.g. https://beyondzasya.com/wp-json (the base minus the trailing /wp/v2). */
 export function wpJsonRoot(): string {
   return apiBase().replace(/\/wp\/v2$/, "");
-}
-
-const NAMED_ENTITIES: Record<string, string> = {
-  amp: "&",
-  lt: "<",
-  gt: ">",
-  quot: '"',
-  apos: "'",
-  nbsp: " ",
-  hellip: "…",
-  ndash: "–",
-  mdash: "—",
-  lsquo: "‘",
-  rsquo: "’",
-  ldquo: "“",
-  rdquo: "”",
-};
-
-export function decodeEntities(input: string): string {
-  return input.replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (match, code: string) => {
-    if (code[0] === "#") {
-      const n = code[1].toLowerCase() === "x" ? parseInt(code.slice(2), 16) : parseInt(code.slice(1), 10);
-      return Number.isFinite(n) ? String.fromCodePoint(n) : match;
-    }
-    return NAMED_ENTITIES[code.toLowerCase()] ?? match;
-  });
-}
-
-export function stripTags(html: string): string {
-  return decodeEntities(html.replace(/<[^>]*>/g, " "))
-    .replace(/\s+/g, " ")
-    .trim();
 }
 
 /** Plain-text excerpt without WordPress's trailing "[…]" / "[...]" more-marker. */
@@ -269,7 +242,11 @@ function normalizeFull(raw: any): FullPost {
   };
 }
 
-async function getBySlug(type: "posts" | "vrat-katha" | "pages", slug: string): Promise<FullPost | null> {
+/**
+ * One post / vrat katha / page by slug, straight from WordPress (not cached), or null when it has none. The cached
+ * readers below wrap it; the English job (lib/english-job.ts) calls it directly, because it needs the text as it is now.
+ */
+export async function fetchItemBySlug(type: ItemType, slug: string): Promise<FullPost | null> {
   const data = await fetchJson<unknown[]>(`${apiBase()}/${type}?_embed=wp:featuredmedia,wp:term,author&slug=${encodeURIComponent(slug)}`);
   // A non-array answer is WordPress failing, not "no such item": throw so it never reads as a 404.
   if (!Array.isArray(data)) throw new Error(`Unexpected answer for ${type} slug lookup`);
@@ -300,6 +277,32 @@ async function fetchAllPages<T>(type: string, fields: string): Promise<T[]> {
     Array.from({ length: Math.min(first.totalPages, 20) - 1 }, async (_, i) => (await fetchJsonWithPages<T[]>(url(i + 2))).data),
   );
   return [first.data, ...rest].flat();
+}
+
+/**
+ * Every published post, vrat katha and page with its body, for the English seed (/api/english). Not cached: the bodies
+ * are too big for the data cache, and the caller wants WordPress as it is now. Throws when any type can't be read.
+ */
+export async function listItems(): Promise<{ type: ItemType; item: FullPost }[]> {
+  const types: ItemType[] = ["posts", "vrat-katha", "pages"];
+  // A list page with bodies takes WordPress over a minute to render, so list the slugs and fetch each body alone.
+  const slugs = await Promise.all(types.map((type) => fetchAllPages<{ slug: string }>(type, "slug")));
+  const wanted = slugs.flatMap((list, i) => list.map(({ slug }) => ({ type: types[i], slug })));
+  const items: { type: ItemType; item: FullPost }[] = new Array(wanted.length);
+  await mapLimit(wanted, LIST_BODY_CONCURRENCY, async ({ type, slug }, index) => {
+    items[index] = { type, item: await fetchBody(type, slug) };
+  });
+  return items;
+}
+
+const LIST_BODY_CONCURRENCY = 2;
+
+/** One item's body by slug, without the embeds a page view needs. Throws when WordPress no longer has it. */
+async function fetchBody(type: ItemType, slug: string): Promise<FullPost> {
+  const fields = "id,slug,link,date,modified,parent,title,excerpt,content";
+  const data = await fetchJson<unknown[]>(`${apiBase()}/${type}?slug=${encodeURIComponent(slug)}&_fields=${fields}`);
+  if (!Array.isArray(data) || data.length === 0) throw new Error(`No ${type} with slug ${slug}`);
+  return normalizeFull(data[0]);
 }
 
 /**
@@ -336,7 +339,7 @@ export async function getPostBySlug(slug: string): Promise<FullPost | null> {
   "use cache: remote";
   cacheLife(ITEM_LIFE);
   cacheTag(itemTag("posts", slug));
-  return getBySlug("posts", slug);
+  return fetchItemBySlug("posts", slug);
 }
 
 /** Single `vrat-katha` item by slug, or null. */
@@ -344,7 +347,7 @@ export async function getVratBySlug(slug: string): Promise<FullPost | null> {
   "use cache: remote";
   cacheLife(ITEM_LIFE);
   cacheTag(itemTag("vrat-katha", slug));
-  return getBySlug("vrat-katha", slug);
+  return fetchItemBySlug("vrat-katha", slug);
 }
 
 /** WordPress page by slug, or null. */
@@ -352,7 +355,7 @@ export async function getPageBySlug(slug: string): Promise<FullPost | null> {
   "use cache: remote";
   cacheLife(ITEM_LIFE);
   cacheTag("wordpress-pages", itemTag("pages", slug));
-  return getBySlug("pages", slug);
+  return fetchItemBySlug("pages", slug);
 }
 
 /**

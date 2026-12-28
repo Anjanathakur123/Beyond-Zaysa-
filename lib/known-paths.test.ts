@@ -187,6 +187,56 @@ test("a failed probe answers 404, like the fresh index it stands in for", async 
   }
 });
 
+test("/en/<path> exists exactly where <path> does: home, static pages, archives, items and pagination", async () => {
+  const { kp } = setup({ live: idx(["/books/gurukul", "/single-post", "/vrat-katha/ekadashi-vrat-katha/nirjala"], [["/news", 3], ["/web-stories", 2]]), snapshot: null });
+  for (const path of [
+    "/en/",
+    "/en",
+    "/en/about/",
+    "/en/search/",
+    "/en/web-stories/",
+    "/en/web-stories/page/2/",
+    "/en/heritage/",
+    "/en/heritage/books/",
+    "/en/news/",
+    "/en/news/page/3/",
+    "/en/weekly-vrat-katha/",
+    "/en/books/gurukul/",
+    "/en/single-post/",
+    "/en/vrat-katha/ekadashi-vrat-katha/nirjala/",
+  ]) {
+    assert.equal(await kp.pathExists(path), true, path);
+  }
+  for (const path of ["/en/books/nope/", "/en/a/b/c/d/", "/en/_/_/_/", "/en/news/page/4/", "/en/news/page/1/", "/en/author/a/b/"]) {
+    assert.equal(await kp.pathExists(path), false, path);
+  }
+});
+
+test("/en/ has no twin of WordPress-served, route-handler or Hindi-only paths", async () => {
+  const { kp } = setup({ live: idx(["/a"]), snapshot: null });
+  for (const path of ["/en/web-stories/some-story/", "/en/category/news/", "/en/states-preview/", "/en/feed/", "/en/en/", "/en/en/a/"]) {
+    assert.equal(await kp.pathExists(path), false, path);
+  }
+});
+
+test("the proxy's internal segments are never public URLs", async () => {
+  const { kp } = setup({ live: idx(["/a"]), snapshot: null });
+  for (const path of ["/hi/", "/hi/about/", "/hi/a/", "/__404/", "/en/__404/", "/en/hi/about/"]) {
+    assert.equal(await kp.pathExists(path), false, path);
+  }
+});
+
+test("a new post is probed by its Hindi path when asked for under /en/", async () => {
+  const asked: string[] = [];
+  const probe = async (key: string) => {
+    asked.push(key);
+    return key === "/books/new-post";
+  };
+  const { kp } = setup({ live: idx(["/a"]), snapshot: null, probe });
+  assert.equal(await kp.pathExists("/en/books/new-post/"), true);
+  assert.deepEqual(asked, ["/books/new-post"]);
+});
+
 test("listing pages past the end are not probed", async () => {
   let asks = 0;
   const probe = async () => {

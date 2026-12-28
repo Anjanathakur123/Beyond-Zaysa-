@@ -22,35 +22,12 @@ const TURNSTILE = {
   frame: ["https://challenges.cloudflare.com"],
 };
 
-/**
- * Google Translate widget (GoogleTranslateLoader, English mode). Kept in its own list so it is one line to remove
- * if the widget is dropped (pending Anil's decision, T-29846).
- */
-const GOOGLE_TRANSLATE = {
-  // translate-pa serves the language list as JSONP (a <script>), so it is needed here as well as in connect-src.
-  script: [
-    "https://translate.google.com",
-    "https://translate.googleapis.com",
-    "https://translate-pa.googleapis.com",
-    "https://www.gstatic.com",
-  ],
-  style: ["https://translate.googleapis.com", "https://www.gstatic.com"],
-  img: [
-    "https://translate.google.com",
-    "https://translate.googleapis.com",
-    "https://www.gstatic.com",
-    "https://fonts.gstatic.com",
-    "https://www.google.com",
-  ],
-  connect: ["https://translate.googleapis.com", "https://translate-pa.googleapis.com"],
-};
-
 export function contentSecurityPolicy(isDev: boolean): string {
   const directives: Directives = {
     "default-src": ["'self'"],
     // 'unsafe-eval' only in dev: React's dev build needs it for stack traces.
-    "script-src": ["'self'", "'unsafe-inline'", ...(isDev ? ["'unsafe-eval'"] : []), ...GA.script, ...TURNSTILE.script, ...GOOGLE_TRANSLATE.script],
-    "style-src": ["'self'", "'unsafe-inline'", ...GOOGLE_TRANSLATE.style],
+    "script-src": ["'self'", "'unsafe-inline'", ...(isDev ? ["'unsafe-eval'"] : []), ...GA.script, ...TURNSTILE.script],
+    "style-src": ["'self'", "'unsafe-inline'"],
     "img-src": [
       "'self'",
       "data:",
@@ -63,14 +40,12 @@ export function contentSecurityPolicy(isDev: boolean): string {
       // Images pasted from Google Docs into WordPress posts stay hosted at lh*.googleusercontent.com
       "https://*.googleusercontent.com",
       ...GA.img,
-      ...GOOGLE_TRANSLATE.img,
     ],
     // next/font self-hosts the fonts
     "font-src": ["'self'", "data:"],
-    "connect-src": ["'self'", ...(isDev ? ["ws:", "wss:"] : []), ...GA.connect, ...GOOGLE_TRANSLATE.connect],
+    "connect-src": ["'self'", ...(isDev ? ["ws:", "wss:"] : []), ...GA.connect],
     // click-to-play YouTube (VideoPlayer, VideoFacades) and any YouTube iframe left in post HTML
-    // 'self': Google Translate's widget adds a same-origin iframe.
-    "frame-src": ["'self'", "https://www.youtube-nocookie.com", "https://www.youtube.com", ...TURNSTILE.frame],
+    "frame-src": ["https://www.youtube-nocookie.com", "https://www.youtube.com", ...TURNSTILE.frame],
     "media-src": ["'self'"],
     "object-src": ["'none'"],
     "base-uri": ["'self'"],
