@@ -27,15 +27,15 @@ export function cleanHeaderText(value: string): string {
 
 type Bucket = { hits: number[] };
 
-export type RateLimiter = ReturnType<typeof createRateLimiter>;
+/** `take` records a hit for a key; false when the key is over the limit (the hit is then not counted). */
+export type RateLimiter = { take(key: string): boolean | Promise<boolean> };
 
 /** Most keys an in-memory limiter keeps; past this, expired keys are dropped first, then the oldest. */
 const MAX_KEYS = 10_000;
 
 /**
  * Sliding-window rate limiter: at most `limit` hits per `windowMs` per key. In memory, so it counts per server
- * process: enough for one Node server; several instances or serverless need a shared store (e.g. Redis / Upstash)
- * behind the same interface.
+ * process: the count for all instances together is in lib/shared-rate-limit.ts, which falls back to this one.
  */
 export function createRateLimiter(limit: number, windowMs: number, now: () => number = Date.now) {
   const buckets = new Map<string, Bucket>();

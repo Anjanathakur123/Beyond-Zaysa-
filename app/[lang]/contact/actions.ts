@@ -14,7 +14,7 @@ import {
   type ContactState,
 } from "./topics";
 
-const limiter = createSubmissionLimiter();
+const limiter = createSubmissionLimiter(TURNSTILE_ACTIONS.contact);
 
 export async function sendContact(
   _prev: ContactState,
