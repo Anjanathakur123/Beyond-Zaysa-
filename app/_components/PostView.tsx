@@ -12,17 +12,19 @@ import { tocLabel } from "@/lib/article";
 import { postBody, postCover } from "@/lib/post-body";
 import { dropTitleGloss, hindiOnlyTitle } from "@/lib/post-html";
 import {
-  CATEGORY_ROUTES,
   NEWS,
   categoryIdsFor,
   routeBySlug,
 } from "@/lib/routes";
+import { postCrumbs } from "@/lib/breadcrumbs";
+import { articleJsonLd } from "@/lib/json-ld";
 import { englishUrl, getSeoHead } from "@/lib/seo";
 import { hindiLang } from "@/lib/text-lang";
 import { safeResult } from "@/lib/safe";
 import { getPostsPage, stripTags } from "@/lib/wordpress";
 import type { FullPost } from "@/lib/wordpress";
 import { ArticleBody } from "./ArticleBody";
+import { JsonLdScript } from "./JsonLd";
 import { MoreList } from "./MoreList";
 import { MoreListSkeleton } from "./Skeletons";
 import { Newsletter } from "./Newsletter";
@@ -32,22 +34,6 @@ import { VideoFacades } from "./VideoFacades";
 import { AuthorBox } from "./AuthorBox";
 import { ReadingLayout } from "./ReadingLayout";
 import { PrevNext, ShareRow, neighbours } from "./ArticleEnd";
-
-type Crumb = { label: string; href: string };
-
-/** होम / pillar / category (Home / … in English), from the post's primary category. */
-function crumbsFor(post: FullPost, lang: Lang): Crumb[] {
-  const copy = ARTICLE_COPY[lang];
-  const crumbs: Crumb[] = [{ label: copy.home, href: localHref("/", lang) }];
-  if (!post.category) return crumbs;
-  if (post.category.slug === NEWS.slug) return [...crumbs, { label: copy.news, href: localHref("/news/", lang) }];
-  const route = routeBySlug(post.category.slug);
-  if (!route) return crumbs;
-  const parent = route.parent ? CATEGORY_ROUTES[route.parent] : undefined;
-  if (parent) crumbs.push({ label: categoryName(parent.slug, lang, parent.name, "title"), href: localHref(`/${parent.path}/`, lang) });
-  crumbs.push({ label: categoryName(route.slug, lang, route.name, "title"), href: localHref(`/${route.path}/`, lang) });
-  return crumbs;
-}
 
 /** Rough Hindi/English reading time at ~200 words a minute. */
 function readingMinutes(html: string): number {
@@ -72,7 +58,7 @@ export async function PostView({ post, lang = "hi" }: { post: FullPost; lang?: L
   const { html, toc } = postBody(post, lang);
   const h2s = toc.filter((t) => t.level === 2);
   const tocItems = (h2s.length > 0 ? h2s : toc).map((t) => ({ id: t.id, title: tocLabel(t.text) }));
-  const crumbs = crumbsFor(post, lang);
+  const crumbs = postCrumbs(post, lang);
   const title = hindiOnlyTitle(post.title);
 
   return (
@@ -170,6 +156,7 @@ export async function PostView({ post, lang = "hi" }: { post: FullPost; lang?: L
         <RelatedPosts post={post} lang={lang} />
       </Suspense>
       <Newsletter />
+      {english && <JsonLdScript data={articleJsonLd({ post, kind: "post", crumbs })} />}
     </main>
   );
 }

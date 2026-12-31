@@ -5,6 +5,7 @@ import { localHref, type Lang } from "@/lib/english-path";
 import { getLang } from "@/lib/lang";
 import { PRIVACY_PAGE_COPY } from "@/lib/page-copy";
 import { JsonLd } from "../../_components/JsonLd";
+import { pageJsonLd } from "@/lib/json-ld";
 import Link from "next/link";
 import { LINKS } from "../../_components/links";
 import { Newsletter } from "../../_components/Newsletter";
@@ -114,7 +115,7 @@ export default async function PrivacyPolicyPage() {
       </section>
 
       <Newsletter />
-      <JsonLd wpUrl={wpLink("/home-page/privacy-policy/")} />
+      <JsonLd wpUrl={wpLink("/home-page/privacy-policy/")} english={pageJsonLd({ type: "WebPage", path: LINKS.privacyPolicy, name: "Privacy Policy", description: PRIVACY_PAGE_COPY.en.meta.description })} />
     </main>
   );
 }

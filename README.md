@@ -73,6 +73,13 @@ Options:
 - `--concurrency <n>`: how many paths to check at once (default 4)
 - `--limit <n>`: check only the first `n` URLs, for a quick run
 
+## Share image
+
+A page without its own `og:image` gets `public/images/site/share-default.jpg`. On Vercel its URL uses the project's
+production domain (`VERCEL_PROJECT_PRODUCTION_URL`, so "Automatically expose System Environment Variables" must be on),
+which works before beyondzasya.com is moved to this app. Redeploy after the DNS has moved (not between adding the domain
+and moving it), so the URL changes to beyondzasya.com.
+
 ## Publish webhook
 
 Saving a post, vrat katha or page in wp-admin refreshes it on the site within seconds, instead of waiting for the

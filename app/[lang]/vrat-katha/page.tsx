@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { pageMetadata, wpLink } from "@/lib/seo";
 import { JsonLd } from "../../_components/JsonLd";
+import { pageJsonLd } from "@/lib/json-ld";
 import Link from "next/link";
 import { connection } from "next/server";
 import { ARTICLE_COPY } from "@/lib/article-copy";
@@ -139,7 +140,7 @@ export default async function VratKathaPage() {
   return (
     <Suspense fallback={<VratKathaPageSkeleton lang={lang} />}>
       <VratKathaPageContent lang={lang} />
-      <JsonLd wpUrl={wpLink("/vrat-katha/")} />
+      <JsonLd wpUrl={wpLink("/vrat-katha/")} english={pageJsonLd({ type: "CollectionPage", path: "/vrat-katha/", name: VRAT_PAGE_COPY.en.hub.name, description: VRAT_PAGE_COPY.en.hub.description })} />
     </Suspense>
   );
 }

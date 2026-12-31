@@ -15,6 +15,7 @@ import {
 import { pageMetadata, wpLink } from "@/lib/seo";
 import { ABOUT_COPY } from "./content";
 import { JsonLd } from "../../_components/JsonLd";
+import { pageJsonLd } from "@/lib/json-ld";
 import { authorPath, initials } from "@/lib/authors";
 import { CONTACT_EMAIL, LINKS } from "../../_components/links";
 import { Newsletter } from "../../_components/Newsletter";
@@ -236,7 +237,7 @@ export default async function AboutPage() {
   return (
     <Suspense fallback={<PageSkeleton lang={lang} />}>
       <AboutPageContent lang={lang} />
-      <JsonLd wpUrl={wpLink("/about/")} />
+      <JsonLd wpUrl={wpLink("/about/")} english={pageJsonLd({ type: "AboutPage", path: "/about/", name: ABOUT_COPY.en.heading, description: ABOUT_COPY.en.description })} />
     </Suspense>
   );
 }

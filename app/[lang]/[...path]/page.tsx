@@ -5,25 +5,28 @@ import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { CATEGORY_ARCHIVE_HUBS, isCategoryArchivePath } from "@/lib/category-archives";
 import { CATEGORY_COPY } from "@/lib/category-copy";
-import type { Lang } from "@/lib/english-path";
+import { localHref, type Lang } from "@/lib/english-path";
 import { englishFor } from "@/lib/english-store";
 import { getLang } from "@/lib/lang";
 import { hindiOnlyTitle } from "@/lib/post-html";
 import { NEWS_PAGE_COPY } from "@/lib/page-copy";
-import { NEWS, NOT_FOUND_SEGMENT, RESERVED_ROOT, allCategoryRoutes, allVratRoutes, localPath, toSitePath } from "@/lib/routes";
+import { CATEGORY_ROUTES, NEWS, NOT_FOUND_SEGMENT, RESERVED_ROOT, allCategoryRoutes, allVratRoutes, localPath, toSitePath } from "@/lib/routes";
 import { ITEM_TYPE, decode, isItem, resolvePath } from "@/lib/resolve-path";
 import type { ItemKind, Resolved } from "@/lib/resolve-path";
+import { homeCrumb } from "@/lib/breadcrumbs";
+import { categoryName } from "@/lib/category-names";
+import { pageJsonLd } from "@/lib/json-ld";
 import { resolveWithin } from "@/lib/safe";
 import { SITE_COPY } from "@/lib/site-copy";
 import { ENGLISH_UNAVAILABLE_COPY, STATE_COPY } from "@/lib/state-copy";
-import { VRAT_COPY } from "@/lib/vrat-copy";
+import { VRAT_COPY, VRAT_PAGE_COPY } from "@/lib/vrat-copy";
 import { toTranslateProxyUrl } from "@/lib/translate-proxy";
 import { getAllLinks, stripTags } from "@/lib/wordpress";
 import type { FullPost } from "@/lib/wordpress";
 import type { ItemType } from "@/lib/revalidate";
 import { absoluteCanonical, englishMetadata, seoMetadata, toPublicUrls, withLanguages, wpLink } from "@/lib/seo";
 import { MORE_BUTTON } from "../../_components/button-styles";
-import { JsonLd } from "../../_components/JsonLd";
+import { JsonLd, JsonLdScript } from "../../_components/JsonLd";
 import { VratView } from "../../_components/VratView";
 import { PostView } from "../../_components/PostView";
 import { ArticleBody } from "../../_components/ArticleBody";
@@ -225,6 +228,29 @@ function ownMetadata(resolved: Resolved, canonical: string, lang: Lang): Metadat
   };
 }
 
+/** An English archive's JSON-LD: its name and trail are the ones the page shows. */
+function archiveJsonLd(resolved: Exclude<Resolved, { post: FullPost }>, path: string[]) {
+  const { canonicalPath } = wpUrlFor(resolved, path);
+  const crumbs = [homeCrumb("en")];
+  let name: string;
+  if (resolved.kind === "category") {
+    const { slug, parent } = resolved.route;
+    name = CATEGORY_COPY.en[slug].title;
+    if (parent) {
+      const pillar = CATEGORY_ROUTES[parent];
+      crumbs.push({ label: CATEGORY_COPY.en[pillar.slug].title, href: localHref(`/${pillar.path}/`, "en") });
+      name = categoryName(slug, "en", name, "title");
+    }
+  } else if (resolved.kind === "vratCategory") {
+    crumbs.push({ label: VRAT_PAGE_COPY.en.hub.name, href: localHref("/vrat-katha/", "en") });
+    name = VRAT_COPY.en[resolved.route.path].tab;
+  } else {
+    name = NEWS_PAGE_COPY.en.name;
+  }
+  const { description } = ownMetadata(resolved, canonicalPath, "en");
+  return pageJsonLd({ type: "CollectionPage", path: canonicalPath, name, description, crumbs });
+}
+
 /** /<lang>/__404/: where proxy.ts sends a URL it knows doesn't exist. */
 function isNotFoundPath(path: string[]): boolean {
   return path.length === 1 && path[0] === NOT_FOUND_SEGMENT;
@@ -259,7 +285,14 @@ export default async function Page({ params, searchParams }: { params: Params; s
       </Suspense>
     );
   }
-  if (lang === "en") return renderResolved(resolved, searchParams, lang);
+  if (lang === "en") {
+    return (
+      <>
+        {renderResolved(resolved, searchParams, lang)}
+        {!isItem(resolved) && <JsonLdScript data={archiveJsonLd(resolved, path)} />}
+      </>
+    );
+  }
   return (
     <>
       {renderResolved(resolved, searchParams, lang)}
@@ -273,7 +306,13 @@ export default async function Page({ params, searchParams }: { params: Params; s
 /** The English version of an article, vrat katha or page, rendered by the same view as the Hindi one. */
 function EnglishView({ post, kind }: { post: FullPost; kind: ItemKind }) {
   if (kind === "post") return <PostView post={post} lang="en" />;
-  return kind === "vrat" ? <VratView post={post} /> : <WpPage post={post} />;
+  if (kind === "vrat") return <VratView post={post} />;
+  return (
+    <>
+      <WpPage post={post} />
+      <JsonLdScript data={pageJsonLd({ type: "WebPage", path: post.link, name: post.title, description: post.excerpt })} />
+    </>
+  );
 }
 
 /**

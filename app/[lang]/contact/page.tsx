@@ -5,6 +5,7 @@ import { localHref } from "@/lib/english-path";
 import { getLang } from "@/lib/lang";
 import { CONTACT_COPY } from "@/lib/page-copy";
 import { JsonLd } from "../../_components/JsonLd";
+import { pageJsonLd } from "@/lib/json-ld";
 import Link from "next/link";
 import { LINKS } from "../../_components/links";
 import { Newsletter } from "../../_components/Newsletter";
@@ -82,7 +83,7 @@ export default async function ContactPage() {
       </section>
 
       <Newsletter />
-      <JsonLd wpUrl={wpLink(LINKS.contact)} />
+      <JsonLd wpUrl={wpLink(LINKS.contact)} english={pageJsonLd({ type: "ContactPage", path: LINKS.contact, name: CONTACT_COPY.en.name, description: CONTACT_COPY.en.meta.description })} />
     </main>
   );
 }

@@ -5,6 +5,7 @@ import { localHref, type Lang } from "@/lib/english-path";
 import { STORIES_PAGE_COPY } from "@/lib/page-copy";
 import { hindiLang } from "@/lib/text-lang";
 import { JsonLd } from "../../_components/JsonLd";
+import { pageJsonLd } from "@/lib/json-ld";
 import { Suspense } from "react";
 import Image from "next/image";
 import Link from "next/link";
@@ -115,7 +116,7 @@ export default async function WebStoriesPage(props: { searchParams: Promise<Reco
   return (
     <Suspense fallback={<WebStoriesPageSkeleton lang={lang} />}>
       <WebStoriesPageContent {...props} lang={lang} />
-      <JsonLd wpUrl={wpLink("/web-stories/")} />
+      <JsonLd wpUrl={wpLink("/web-stories/")} english={pageJsonLd({ type: "CollectionPage", path: "/web-stories/", name: STORIES_PAGE_COPY.en.name, description: STORIES_PAGE_COPY.en.meta.description })} />
     </Suspense>
   );
 }

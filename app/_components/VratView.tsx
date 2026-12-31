@@ -1,10 +1,11 @@
-import { Suspense } from "react";
+import { Fragment, Suspense } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { tocLabel } from "@/lib/article";
 import { ARTICLE_COPY } from "@/lib/article-copy";
+import { vratCrumbs } from "@/lib/breadcrumbs";
 import { cardsFor, neighboursFor } from "@/lib/english-cards";
-import { localHref } from "@/lib/english-path";
+import { articleJsonLd } from "@/lib/json-ld";
 import { postCover, vratBody } from "@/lib/post-body";
 import { hindiOnlyTitle } from "@/lib/post-html";
 import { formatDate } from "@/lib/format";
@@ -19,6 +20,7 @@ import { safe, safeResult } from "@/lib/safe";
 import { getVratByIds, getVratChildren, getVratPage, stripTags } from "@/lib/wordpress";
 import type { FullPost, Post } from "@/lib/wordpress";
 import { ArticleBody } from "./ArticleBody";
+import { JsonLdScript } from "./JsonLd";
 import { EkadashiCalendar, NextEkadashi } from "./EkadashiCalendar";
 import { PanchangCompact } from "./home/HomeSections";
 import { ListenBar } from "./ListenBar";
@@ -104,35 +106,21 @@ export async function VratView({ post }: { post: FullPost }) {
   const parentTitle = shownParent ? hindiOnlyTitle(shownParent.title) : null;
   const parentHref = child ? siteHref(child.parent.link, lang) : null;
   const english = lang === "en";
+  const crumbs = vratCrumbs({ route, parent: parentHref ? { label: parentTitle ?? "", href: parentHref } : null }, lang);
 
   return (
     <main id="main" lang={english ? "en" : undefined} className="flex-1 bg-hz-page font-hz-text text-hz-ink">
       <section className="border-b border-hz-rule bg-hz-band">
         <div className="mx-auto flex w-full max-w-[1332px] flex-col gap-3 px-4 pb-6 pt-5 md:pb-9 md:pt-10">
           <nav aria-label={words.breadcrumb} className="flex flex-wrap gap-2 text-sm text-hz-caption">
-            <Link href={localHref("/", lang)} className="text-hz-caption underline underline-offset-2 hover:text-hz-link">
-              {words.home}
-            </Link>
-            <span aria-hidden>/</span>
-            <Link href={localHref("/vrat-katha/", lang)} className="text-hz-caption underline underline-offset-2 hover:text-hz-link">
-              {copy.hub.name}
-            </Link>
-            {child && parentHref && (
-              <>
-                <span aria-hidden>/</span>
-                <Link href={parentHref} lang={hindiLang(parentTitle ?? "", lang)} className="text-hz-caption underline underline-offset-2 hover:text-hz-link">
-                  {parentTitle}
+            {crumbs.map((c, i) => (
+              <Fragment key={c.href}>
+                {i > 0 && <span aria-hidden>/</span>}
+                <Link href={c.href} lang={hindiLang(c.label, lang)} className="text-hz-caption underline underline-offset-2 hover:text-hz-link">
+                  {c.label}
                 </Link>
-              </>
-            )}
-            {!child && route && names && (
-              <>
-                <span aria-hidden>/</span>
-                <Link href={localHref(`/${route.path}/`, lang)} className="text-hz-caption underline underline-offset-2 hover:text-hz-link">
-                  {names.heading}
-                </Link>
-              </>
-            )}
+              </Fragment>
+            ))}
           </nav>
           <h1 lang={hindiLang(title, lang)} className="text-balance font-hz-display text-[32px] font-normal leading-[1.25] text-bz-brown md:text-[46px]">{title}</h1>
           <div className="flex flex-wrap gap-x-4 gap-y-1.5 text-[15px] text-hz-body">
@@ -224,6 +212,7 @@ export async function VratView({ post }: { post: FullPost }) {
         />
       )}
       <Newsletter />
+      {english && <JsonLdScript data={articleJsonLd({ post, kind: "vrat", crumbs })} />}
     </main>
   );
 }
