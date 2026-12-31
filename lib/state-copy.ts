@@ -114,6 +114,7 @@ export const NEWSLETTER_COPY: Record<Lang, {
   sending: string;
   invalid: string;
   typo: (suggestion: string) => string;
+  unknownDomain: string;
   error: string;
   sentTitle: string;
   sentConfirm: string;
@@ -129,6 +130,7 @@ export const NEWSLETTER_COPY: Record<Lang, {
     sending: "भेजा जा रहा है…",
     invalid: "पूरा ईमेल पता लिखें, जैसे naam@example.com",
     typo: (suggestion) => `ईमेल पता जाँच लें। क्या आपका मतलब ${suggestion} है?`,
+    unknownDomain: "यह ईमेल पता सही नहीं लगता। @ के बाद का हिस्सा जाँच लें।",
     error: "अभी सब्सक्राइब नहीं हो पाया। कृपया थोड़ी देर बाद फिर कोशिश करें।",
     sentTitle: "सब्सक्राइब हो गया।",
     sentConfirm: "पुष्टि के लिए अपना इनबॉक्स देखें।",
@@ -144,6 +146,7 @@ export const NEWSLETTER_COPY: Record<Lang, {
     sending: "Sending…",
     invalid: "Enter the full email address, like name@example.com",
     typo: (suggestion) => `Please check the email address. Did you mean ${suggestion}?`,
+    unknownDomain: "This email address doesn't look right. Please check the part after the @.",
     error: "We couldn't subscribe you just now. Please try again in a little while.",
     sentTitle: "You're subscribed.",
     sentConfirm: "Check your inbox to confirm.",

@@ -99,7 +99,7 @@ export function NewsletterForm({ lang, previewState, previewPending = false }: {
       </div>
       {invalid && (
         <p id={msgId} className="m-0 text-[15px] font-semibold text-[#A32A12]">
-          {state.suggestion ? COPY.typo(state.suggestion) : COPY.invalid}
+          {state.suggestion ? COPY.typo(state.suggestion) : state.unknownDomain ? COPY.unknownDomain : COPY.invalid}
         </p>
       )}
       {state.status === "error" && (
