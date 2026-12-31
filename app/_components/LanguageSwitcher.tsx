@@ -45,7 +45,7 @@ export function LanguageToggle({ size = "sm" }: { size?: "sm" | "lg" }) {
   );
 }
 
-/** Compact switch for the mobile header bar: shows the language it switches to ("EN" / "हिं"). */
+/** Compact switch for the mobile header bar: shows the language it switches to ("EN" / "हिं"). Its aria-label starts with that text, so voice control finds it. */
 export function LanguageShortToggle() {
   const lang = usePageLang();
   const next: Lang = lang === "en" ? "hi" : "en";

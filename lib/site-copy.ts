@@ -55,7 +55,7 @@ const hi = {
   },
   language: {
     group: "भाषा",
-    switchToEnglish: "भाषा बदलें: English",
+    switchToEnglish: "EN, भाषा बदलें: English",
     switchToHindi: "भाषा बदलें: हिंदी",
   },
   footer: {
@@ -149,7 +149,7 @@ const en: SiteCopy = {
   language: {
     group: "Language",
     switchToEnglish: "Switch language: English",
-    switchToHindi: "Switch language: Hindi",
+    switchToHindi: "हिं, Switch language: Hindi",
   },
   footer: {
     explore: "Explore",

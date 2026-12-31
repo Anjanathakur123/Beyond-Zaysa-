@@ -336,7 +336,8 @@ export function ListenBar({
         <button
           type="button"
           onClick={cycleRate}
-          aria-label={`गति बदलें (अभी ${rate}x)`}
+          // Starts with the text on the button, so voice control finds it ("1x").
+          aria-label={`${rate}x, गति बदलें`}
           className="h-11 min-w-11 shrink-0 rounded-[22px] border border-[#a98b6b] bg-transparent px-2.5 text-sm font-bold text-hz-page active:scale-[0.97] motion-safe:transition-transform motion-safe:duration-150"
         >
           {rate}x
