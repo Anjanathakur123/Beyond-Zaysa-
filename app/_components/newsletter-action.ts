@@ -1,6 +1,7 @@
 "use server";
 
 import { headers } from "next/headers";
+import { domainAcceptsMail } from "@/lib/email-domain";
 import { clientIp, formText, isHoneypotFilled } from "@/lib/form-guard";
 import { emailTypoFix, isValidEmail } from "@/lib/newsletter";
 import { createSubmissionLimiter, guardSubmission, type FormRefusal } from "@/lib/submission-guard";
@@ -13,6 +14,8 @@ export type NewsletterState = {
   email?: string;
   /** Corrected address when the domain looks mistyped (status "invalid"). */
   suggestion?: string;
+  /** true when the address is well formed but its domain takes no mail (status "invalid"). */
+  unknownDomain?: boolean;
   /** Why a sign-up was refused before it was sent (rate limit or captcha); the form shows its generic error without it. */
   refusal?: FormRefusal;
 };
@@ -44,6 +47,10 @@ export async function subscribeNewsletter(
   // Rate limit, then the Turnstile captcha (skipped when TURNSTILE_SECRET_KEY is not set).
   const refusal = await guardSubmission(limiter, clientIp(await headers()), formData, TURNSTILE_ACTIONS.newsletter);
   if (refusal) return { status: "error", email, refusal };
+
+  // Brevo accepts any well-formed address, so a made-up domain is refused here. After the guard, so bots can't use it
+  // to make the server do DNS lookups.
+  if (!(await domainAcceptsMail(email))) return { status: "invalid", email, unknownDomain: true };
 
   const { BREVO_API_KEY, BREVO_LIST_ID, BREVO_DOI_TEMPLATE_ID, BREVO_DOI_REDIRECT_URL } = process.env;
   const listId = Number(BREVO_LIST_ID);
