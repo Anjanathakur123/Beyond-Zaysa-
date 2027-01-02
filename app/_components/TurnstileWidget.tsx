@@ -31,6 +31,9 @@ const SITE_KEY = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY;
 
 const SCRIPT_SRC = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
 
+/** How near the screen a form must come before Cloudflare's script (over 1 MB) loads: early enough to have a token by the time it is sent. */
+const LOAD_MARGIN = "300px";
+
 let turnstileLoad: Promise<TurnstileApi> | null = null;
 
 /**
@@ -67,7 +70,7 @@ function renderWidget(turnstile: TurnstileApi, container: HTMLElement, siteKey: 
  * Cloudflare Turnstile for a form (captcha on Contact and Newsletter). It adds a hidden `cf-turnstile-response` input
  * to the surrounding form, which the server action checks (lib/turnstile.ts). Visible only when Cloudflare needs the
  * visitor to do something. A token works once, so `resetKey` (the form's action state) asks for a fresh one after
- * every submit.
+ * every submit. Nothing loads until the form is near the screen: the newsletter is at the foot of most pages.
  */
 export function TurnstileWidget({ action, resetKey, lang }: { action: TurnstileAction; resetKey: unknown; lang: Lang }) {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -80,14 +83,26 @@ export function TurnstileWidget({ action, resetKey, lang }: { action: TurnstileA
     const container = containerRef.current;
     if (!SITE_KEY || !container) return;
     let cancelled = false;
-    loadTurnstile().then(
-      (turnstile) => {
-        if (!cancelled) widgetIdRef.current = renderWidget(turnstile, container, SITE_KEY, action, lang);
+    const load = () =>
+      loadTurnstile().then(
+        (turnstile) => {
+          if (!cancelled) widgetIdRef.current = renderWidget(turnstile, container, SITE_KEY, action, lang);
+        },
+        () => undefined,
+      );
+    // The empty container has no height, so the form around it is what is watched.
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (!entries.some((entry) => entry.isIntersecting)) return;
+        observer.disconnect();
+        void load();
       },
-      () => undefined,
+      { rootMargin: LOAD_MARGIN },
     );
+    observer.observe(container.closest("form") ?? container);
     return () => {
       cancelled = true;
+      observer.disconnect();
       if (widgetIdRef.current === null) return;
       window.turnstile?.remove(widgetIdRef.current);
       widgetIdRef.current = null;

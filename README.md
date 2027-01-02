@@ -114,6 +114,10 @@ it was, `lib/html-segments.ts`), cleans it (`lib/sanitize-html.ts`) and stores i
 named after a hash of the Hindi text, so an edit that changes the text is shown in English only once it has been
 translated again; until then the `/en/` page offers Google Translate and the Hindi article.
 
+The English is machine translated, so search engines are kept off it until a person has read it: add the article's Hindi
+path to `lib/reviewed-english.ts` to index it. Until then its `/en/` page is readable but `noindex`, without hreflang and
+not in the sitemap.
+
 To translate the articles that already exist, or to repair some, call `POST /api/english/` (same secret as the webhook)
 through the thin client:
 

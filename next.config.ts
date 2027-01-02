@@ -2,6 +2,7 @@ import type { NextConfig } from "next";
 import { PHASE_PRODUCTION_BUILD } from "next/constants";
 import { CATEGORY_ARCHIVE_HUBS } from "./lib/category-archives";
 import { buildIndex, serializeIndex } from "./lib/known-paths.ts";
+import { PATH_REDIRECTS } from "./lib/redirects.ts";
 import { baseSecurityHeaders, contentSecurityPolicy } from "./lib/security-headers.ts";
 
 /**
@@ -9,34 +10,6 @@ import { baseSecurityHeaders, contentSecurityPolicy } from "./lib/security-heade
  * there, so after launch WordPress must stay reachable on its own host (the same host the API is read from).
  */
 const WP_ORIGIN = new URL(process.env.WORDPRESS_API_URL || "https://beyondzasya.com/wp-json/wp/v2").origin;
-
-/**
- * Old short sub-category paths: the live site answers 301 to the full category path (e.g. /temples/ ->
- * /hindu-mythology/temples/). Kept in sync with lib/routes.ts.
- */
-const SHORT_CATEGORY_PATHS: Record<string, string> = {
-  mythology: "hindu-mythology",
-  temples: "hindu-mythology/temples",
-  gods: "hindu-mythology/gods",
-  stories: "hindu-mythology/stories",
-  books: "heritage/books",
-  legends: "heritage/legends",
-  "sacred-sites": "heritage/sacred-sites",
-  festivals: "culture/festivals",
-  rituals: "culture/rituals",
-  symbols: "culture/symbols",
-};
-
-/** WordPress category archives that the live site redirects (301) to this app's category pages. */
-const CATEGORY_ARCHIVE_REDIRECTS: Record<string, string> = {
-  "category/mythology": "hindu-mythology",
-  "category/mythology/stories": "hindu-mythology/stories",
-  "category/culture": "culture",
-  "category/culture/festivals": "culture/festivals",
-  "category/culture/rituals": "culture/rituals",
-  "category/heritage/sacred-sites": "heritage/sacred-sites",
-  "category/news": "news",
-};
 
 const nextConfig: NextConfig = {
   // Every live-site URL ends in "/" (WordPress permalinks); keep the same URLs so links and rankings carry over.
@@ -59,7 +32,7 @@ const nextConfig: NextConfig = {
   },
   async redirects() {
     return [
-      ...Object.entries({ ...SHORT_CATEGORY_PATHS, ...CATEGORY_ARCHIVE_REDIRECTS }).map(([from, to]) => ({
+      ...Object.entries(PATH_REDIRECTS).map(([from, to]) => ({
         source: `/${from}/`,
         destination: `/${to}/`,
         // Same status as the live site, so search engines see an unchanged redirect.
@@ -67,6 +40,13 @@ const nextConfig: NextConfig = {
       })),
       // WordPress's "most popular" page (a grid of popular posts) is this app's popular sort on /explore/.
       { source: "/explore/most-popular/", destination: "/explore/?sort=popular", statusCode: 301 as const },
+      // WordPress's search URL (/?s=...), also the target of Rank Math's SearchAction, is this app's search page.
+      ...["/", "/en/"].map((home) => ({
+        source: home,
+        has: [{ type: "query" as const, key: "s", value: "(?<term>.+)" }],
+        destination: `${home}search/?q=:term`,
+        statusCode: 301 as const,
+      })),
       // Page 1 of a listing is the listing itself (lib/pagination.ts).
       { source: "/:path+/page/1/", destination: "/:path+/", statusCode: 301 as const },
       { source: "/sitemap.xml", destination: "/sitemap_index.xml", statusCode: 301 as const },

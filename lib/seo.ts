@@ -121,6 +121,16 @@ export function toPublicUrls(text: string): string {
   );
 }
 
+/**
+ * Rank Math's organization settings still name the staging site and the legal name "admin"; its JSON-LD repeats them
+ * on every page. Corrected here until they are fixed in WordPress (Rank Math > Titles & Meta > Local SEO).
+ */
+export function fixOrganization(head: string): string {
+  return head
+    .replace(/https?:(\\?\/\\?\/)staging\.beyondzasya\.com/gi, "https:$1beyondzasya.com")
+    .replace(/("legalName"\s*:\s*)"admin"/g, '$1"Zasya Solutions"');
+}
+
 type OgImage = { url: string; secureUrl?: string; width?: number; height?: number; alt?: string; type?: string };
 
 /** Parses the head HTML Rank Math returns into Next metadata, JSON-LD and the description. Pure. */
@@ -238,7 +248,7 @@ async function readSeoHead(wpUrl: string): Promise<HeadRead> {
     if (!res.ok) return { ok: false };
     const json = (await res.json()) as { success?: boolean; head?: unknown } | null;
     if (json?.success !== true || typeof json.head !== "string") return { ok: false };
-    const head = parseRankMathHead(toPublicUrls(json.head));
+    const head = parseRankMathHead(fixOrganization(toPublicUrls(json.head)));
     // Rank Math answers a URL WordPress doesn't have with its 404 head ("Page not found", noindex), which names no URL.
     // A real page's head always does: a canonical, or only og:url when the page is noindexed.
     const namesUrl = head?.metadata.alternates?.canonical || head?.metadata.openGraph?.url;
@@ -277,7 +287,22 @@ export async function seoMetadata(publicPath: string, fallback: Metadata, wpUrl:
 }
 
 /** The head fields a page's copy gives for one language. */
-export type PageHead = { title: Metadata["title"]; description?: string };
+export type PageHead = {
+  title: Metadata["title"];
+  description?: string;
+  /** Hindi only: use this description even when Rank Math has one (WordPress's is a stray word or two on some pages). */
+  ownDescription?: boolean;
+};
+
+/** `metadata` with `description` everywhere it is given: the meta tag, Open Graph and Twitter. */
+function withDescription(metadata: Metadata, description: string): Metadata {
+  return {
+    ...metadata,
+    description,
+    ...(metadata.openGraph && { openGraph: { ...metadata.openGraph, description } }),
+    ...(metadata.twitter && { twitter: { ...metadata.twitter, description } }),
+  };
+}
 
 /**
  * Metadata of a site page (explore, about, ...) in `lang`; both languages are whole pages, so each has its own self
@@ -286,9 +311,10 @@ export type PageHead = { title: Metadata["title"]; description?: string };
  * description from `head.en`, indexable.
  */
 export async function pageMetadata(lang: Lang, publicPath: string, head: Record<Lang, PageHead>, wpUrl?: string): Promise<Metadata> {
-  const { title, description } = head[lang];
+  const { title, description, ownDescription } = head[lang];
   if (lang === "en") return englishMetadata({ path: publicPath, title, description });
-  const metadata = await seoMetadata(publicPath, { title, description }, wpUrl);
+  const found = await seoMetadata(publicPath, { title, description }, wpUrl);
+  const metadata = ownDescription && description ? withDescription(found, description) : found;
   const withCanonical = { ...metadata, alternates: { ...metadata.alternates, canonical: absoluteCanonical(publicPath) } };
   return withLanguages(withCanonical, publicPath, true);
 }

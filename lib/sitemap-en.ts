@@ -24,13 +24,25 @@ export const EN_SITE_SITEMAP_FILE = "en-site-sitemap.xml";
 /** How many items are looked up at a time while an English sitemap is built. */
 const LOOKUPS_AT_ONCE = 8;
 
-/** The sitemap index with an English twin listed right after each item sitemap (same <lastmod>), and the English site sitemap last. */
-export function addEnglishSitemaps(indexXml: string): string {
+/**
+ * The sitemap index with the English site sitemap last and, when `withItems`, an English twin right after each item
+ * sitemap (same <lastmod>).
+ */
+export function addEnglishSitemaps(indexXml: string, withItems: boolean): string {
   const twins = indexXml.replace(INDEX_ENTRY, (entry) =>
-    ITEM_SITEMAP_LOC.test(entry) ? `${entry}\n${entry.replace(ITEM_SITEMAP_LOC, "$1en-$2.xml$3")}` : entry,
+    withItems && ITEM_SITEMAP_LOC.test(entry) ? `${entry}\n${entry.replace(ITEM_SITEMAP_LOC, "$1en-$2.xml$3")}` : entry,
   );
   const site = `<sitemap>\n<loc>${SITE_ORIGIN}/${EN_SITE_SITEMAP_FILE}</loc>\n</sitemap>\n`;
   return twins.replace("</sitemapindex>", `${site}</sitemapindex>`);
+}
+
+/** A sitemap without the URLs on this site whose path (no outer slashes) is in `redirects`: a sitemap lists only final URLs. */
+export function dropRedirected(sitemapXml: string, redirects: Readonly<Record<string, string>>): string {
+  return sitemapXml.replace(URL_ENTRY, (entry) => {
+    const loc = PAGE_LOC.exec(entry)?.[1];
+    if (!loc?.startsWith(`${SITE_ORIGIN}/`)) return entry;
+    return Object.hasOwn(redirects, loc.slice(SITE_ORIGIN.length).replace(/^\/+|\/+$/g, "")) ? "" : entry;
+  });
 }
 
 /** The page <loc> of every <url> in a sitemap that is on this site (other origins have no /en/ twin). */

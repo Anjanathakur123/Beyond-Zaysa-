@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { EN_ITEM_SITEMAP_FILE, EN_SITE_SITEMAP_FILE, addEnglishSitemaps, englishLocs, englishSiteSitemap, sitemapLocs, toEnglishSitemap } from "./sitemap-en.ts";
+import { EN_ITEM_SITEMAP_FILE, EN_SITE_SITEMAP_FILE, addEnglishSitemaps, dropRedirected, englishLocs, englishSiteSitemap, sitemapLocs, toEnglishSitemap } from "./sitemap-en.ts";
 
 const INDEX = `<?xml version="1.0" encoding="UTF-8"?>
 <sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
@@ -29,7 +29,7 @@ const INDEX = `<?xml version="1.0" encoding="UTF-8"?>
 const locsOf = (xml: string) => [...xml.matchAll(/<loc>([^<]*)<\/loc>/g)].map((m) => m[1]);
 
 test("addEnglishSitemaps lists an English twin right after each post, page and vrat katha sitemap, then the site sitemap", () => {
-  const out = addEnglishSitemaps(INDEX);
+  const out = addEnglishSitemaps(INDEX, true);
   assert.deepEqual(locsOf(out), [
     "https://beyondzasya.com/post-sitemap.xml",
     "https://beyondzasya.com/en-post-sitemap.xml",
@@ -53,7 +53,7 @@ test("addEnglishSitemaps lists an English twin right after each post, page and v
 
 test("addEnglishSitemaps adds only the site sitemap to an index without item sitemaps", () => {
   const index = "<sitemapindex><sitemap><loc>https://beyondzasya.com/author-sitemap.xml</loc></sitemap></sitemapindex>";
-  assert.deepEqual(locsOf(addEnglishSitemaps(index)), ["https://beyondzasya.com/author-sitemap.xml", "https://beyondzasya.com/en-site-sitemap.xml"]);
+  assert.deepEqual(locsOf(addEnglishSitemaps(index, true)), ["https://beyondzasya.com/author-sitemap.xml", "https://beyondzasya.com/en-site-sitemap.xml"]);
 });
 
 const POSTS = `<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">
@@ -132,4 +132,19 @@ test("only the English item sitemap names match the file pattern, and give the R
   assert.equal(EN_ITEM_SITEMAP_FILE.test("en-author-sitemap.xml"), false);
   assert.equal(EN_ITEM_SITEMAP_FILE.test(EN_SITE_SITEMAP_FILE), false);
   assert.equal(EN_ITEM_SITEMAP_FILE.test("en-post-sitemap.xsl"), false);
+});
+
+test("addEnglishSitemaps lists only the site sitemap when no English item is reviewed", () => {
+  const added = locsOf(addEnglishSitemaps(INDEX, false)).filter((loc) => /\/en-/.test(loc));
+  assert.deepEqual(added, [`https://beyondzasya.com/${EN_SITE_SITEMAP_FILE}`]);
+});
+
+test("dropRedirected removes only the URLs that redirect", () => {
+  const url = (loc: string) => `<url><loc>${loc}</loc></url>`;
+  const xml = ["https://beyondzasya.com/legends/", "https://beyondzasya.com/", "https://beyondzasya.com/legends/a/", "https://other.example/legends/"].map(url).join("");
+  assert.deepEqual(locsOf(dropRedirected(xml, { legends: "heritage/legends" })), [
+    "https://beyondzasya.com/",
+    "https://beyondzasya.com/legends/a/",
+    "https://other.example/legends/",
+  ]);
 });

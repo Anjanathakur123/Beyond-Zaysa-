@@ -35,7 +35,7 @@ const SECTIONS_HI: Section[] = [
           "जब आप कोई पेज खोलते हैं, तो वेबसाइट चलाने वाले सर्वर तकनीकी जानकारी दर्ज करते हैं, जैसे आपका IP पता, ब्राउज़र का प्रकार, खोला गया पेज और समय। इसका इस्तेमाल केवल वेबसाइट को सुरक्षित और ठीक से चलाने के लिए होता है।",
         ],
       },
-      { type: "p", text: ["हम कोई एनालिटिक्स या विज्ञापन ट्रैकिंग टूल इस्तेमाल नहीं करते, और आपकी प्रोफ़ाइल नहीं बनाते।"] },
+      { type: "p", text: ["अगर आप कुकी सूचना में अनुमति देते हैं, तो हम Google Analytics से यह समझते हैं कि कौन-से लेख पढ़े जाते हैं। अनुमति के बिना यह लोड नहीं होता। हम विज्ञापन ट्रैकिंग टूल इस्तेमाल नहीं करते।"] },
     ],
   },
   {
@@ -63,6 +63,9 @@ const SECTIONS_HI: Section[] = [
         items: [
           "ईमेल सेवा: संपर्क फ़ॉर्म से भेजा गया संदेश हमारी ईमेल सेवा (Google Workspace) के ज़रिए हमारी टीम तक पहुँचता है।",
           "English अनुवाद: हमारी वेबसाइट के अपने पेज (होम, श्रेणियाँ, खोज, हमारे बारे में आदि) और जिन लेखों, व्रत कथाओं और पेजों का English संस्करण बन चुका है, वे हमारी वेबसाइट पर ही (/en/ पते पर) English में दिखते हैं। इन लेखों का अनुवाद Cloudflare Workers AI लेख के प्रकाशित या बदले जाने पर एक बार करता है: हमारा सर्वर सिर्फ़ लेख का टेक्स्ट Cloudflare को भेजता है, आपकी कोई जानकारी नहीं। बना हुआ अनुवाद Vercel में सहेजा जाता है। जिस लेख, व्रत कथा या पेज का English संस्करण अभी नहीं बना है, उस पर English चुनने पर पेज Google Translate की वेबसाइट (translate.goog) पर खुलता है, जहाँ Google की privacy policy लागू होती है। हमारी वेबसाइट पर Google Translate की कोई स्क्रिप्ट नहीं चलती।",
+          "Google Analytics: आपकी अनुमति के बाद ही लोड होता है, और कुकीज़ की मदद से बताता है कि कौन-से पेज देखे गए।",
+          "न्यूज़लेटर: आपका ईमेल पता हमारी न्यूज़लेटर सेवा Brevo में रखा जाता है।",
+          "Cloudflare Turnstile: संपर्क और न्यूज़लेटर फ़ॉर्म को स्पैम से बचाता है। इसके लिए Cloudflare आपके ब्राउज़र की तकनीकी जानकारी और IP पता जाँचता है।",
           "YouTube: वीडियो तभी लोड होता है जब आप उसे चलाने के लिए क्लिक करते हैं। हम YouTube का privacy-enhanced मोड (youtube-nocookie.com) इस्तेमाल करते हैं।",
           "सोशल लिंक: Instagram, Facebook या YouTube के लिंक पर क्लिक करने के बाद उन वेबसाइटों की अपनी नीतियाँ लागू होती हैं।",
         ],
@@ -82,10 +85,9 @@ const SECTIONS_HI: Section[] = [
       {
         type: "p",
         text: [
-          "आप अपने ब्राउज़र की सेटिंग्स से कुकीज़ कभी भी देख या हटा सकते हैं।",
+          "Google Analytics की कुकीज़ केवल आपकी अनुमति से लगती हैं। आप पेज के नीचे दिए \"Cookies Settings\" से अपनी पसंद कभी भी बदल सकते हैं, और अपने ब्राउज़र की सेटिंग्स से कुकीज़ देख या हटा सकते हैं।",
         ],
       },
-      // TODO: add a "कुकी सेटिंग्स खोलें" button (in the design) once a cookie-consent UI exists.
     ],
   },
   {
@@ -168,12 +170,12 @@ const SECTIONS_HI: Section[] = [
   },
 ];
 
-const PRIVACY_HI: PrivacyContent = { updated: { iso: "2026-12-22", label: "22 दिसंबर 2026" }, intro: INTRO_HI, sections: SECTIONS_HI };
+const PRIVACY_HI: PrivacyContent = { updated: { iso: "2027-01-02", label: "2 जनवरी 2027" }, intro: INTRO_HI, sections: SECTIONS_HI };
 
 const contactLinkEn = { href: LINKS.contact, label: "Contact page" };
 
 const PRIVACY_EN: PrivacyContent = {
-  updated: { iso: "2026-12-22", label: "22 December 2026" },
+  updated: { iso: "2027-01-02", label: "2 January 2027" },
   intro:
     "BeyondZasya (beyondzasya.com) publishes articles, videos and web stories on Hindu mythology, vrat kathas, temples, culture and heritage. The website is run by Zasya Solutions. On this page we explain in plain words what information of yours reaches us, what we do with it and what rights you have over it. To read, you don't have to create an account or give any information.",
   sections: [
@@ -197,7 +199,7 @@ const PRIVACY_EN: PrivacyContent = {
             "When you open a page, the servers that run the website record technical information, such as your IP address, browser type, the page opened and the time. This is used only to keep the website secure and working properly.",
           ],
         },
-        { type: "p", text: ["We do not use any analytics or advertising tracking tools, and we do not build a profile of you."] },
+        { type: "p", text: ["If you allow it in the cookie notice, we use Google Analytics to see which articles are read. It does not load without your permission. We do not use advertising tracking tools."] },
       ],
     },
     {
@@ -225,6 +227,9 @@ const PRIVACY_EN: PrivacyContent = {
           items: [
             "Email service: a message sent through the contact form reaches our team through our email service (Google Workspace).",
             "English translation: the pages we make ourselves (home, categories, search, about and so on) and every article, vrat katha or page that already has an English version are served in English on our own website (at the /en/ address). Cloudflare Workers AI translates an article once, when it is published or changed: our server sends Cloudflare only the text of the article, none of your information. The finished translation is stored on Vercel. For an article, vrat katha or page that doesn't have an English version yet, choosing English opens it on Google Translate's website (translate.goog), where Google's privacy policy applies. No Google Translate script runs on our website.",
+            "Google Analytics: loads only after you allow it, and uses cookies to tell us which pages were viewed.",
+            "Newsletter: your email address is kept with our newsletter service, Brevo.",
+            "Cloudflare Turnstile: protects the contact and newsletter forms from spam. For this, Cloudflare checks technical information from your browser and your IP address.",
             "YouTube: a video loads only when you click to play it. We use YouTube's privacy-enhanced mode (youtube-nocookie.com).",
             "Social links: after you click a link to Instagram, Facebook or YouTube, those websites' own policies apply.",
           ],
@@ -244,7 +249,7 @@ const PRIVACY_EN: PrivacyContent = {
         {
           type: "p",
           text: [
-            "You can view or delete cookies at any time from your browser's settings.",
+            "Google Analytics cookies are set only with your permission. You can change your choice at any time from \"Cookie Settings\" at the bottom of the page, and view or delete cookies from your browser's settings.",
           ],
         },
       ],

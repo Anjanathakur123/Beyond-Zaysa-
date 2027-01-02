@@ -25,7 +25,7 @@ import { getLang } from "@/lib/lang";
 
 export async function generateMetadata(): Promise<Metadata> {
   const head = (lang: Lang) => ({ title: { absolute: ABOUT_COPY[lang].title }, description: ABOUT_COPY[lang].description });
-  return pageMetadata(await getLang(), "/about/", { hi: head("hi"), en: head("en") });
+  return pageMetadata(await getLang(), "/about/", { hi: { ...head("hi"), ownDescription: true }, en: head("en") });
 }
 
 const FALLBACK_AUTHORS: WpAuthor[] = [

@@ -16,7 +16,7 @@ const nextCacheStub = "data:text/javascript,export const cacheTag = () => {}; ex
   },
 });
 process.env.WORDPRESS_API_URL = "https://wp.example/wp-json/wp/v2";
-const { defaultShareImage, englishMetadata, englishUrl, languageAlternates, withLanguages } = await import("./seo.ts");
+const { defaultShareImage, englishMetadata, englishUrl, fixOrganization, languageAlternates, withLanguages } = await import("./seo.ts");
 
 test("languageAlternates gives Hindi, the /en/ twin, and Hindi as the default, for a path or a link", () => {
   const expected = { hi: "https://beyondzasya.com/heritage/a/", en: "https://beyondzasya.com/en/heritage/a/", "x-default": "https://beyondzasya.com/heritage/a/" };
@@ -65,4 +65,12 @@ test("englishMetadata leaves out an empty description, and gives a page without 
     description: undefined,
     images: [defaultShareImage()],
   });
+});
+
+test("fixOrganization replaces the staging URL (plain or JSON-escaped) and the legal name admin, and nothing else", () => {
+  assert.equal(
+    fixOrganization('{"name":"admin","url":"https://staging.beyondzasya.com","legalName":"admin"}'),
+    '{"name":"admin","url":"https://beyondzasya.com","legalName":"Zasya Solutions"}',
+  );
+  assert.equal(fixOrganization('"https:\\/\\/staging.beyondzasya.com\\/a"'), '"https:\\/\\/beyondzasya.com\\/a"');
 });
