@@ -12,6 +12,7 @@ import {
 } from "../_components/home/HomeSections";
 import { Suspense } from "react";
 import type { Metadata } from "next";
+import { homeJsonLd } from "@/lib/json-ld";
 import { pageMetadata, wpLink } from "@/lib/seo";
 import { SITE_COPY } from "@/lib/site-copy";
 import type { Lang } from "@/lib/english-path";
@@ -21,7 +22,7 @@ import { getLang } from "@/lib/lang";
 
 export async function generateMetadata(): Promise<Metadata> {
   const lang = await getLang();
-  const head = (code: Lang) => ({ title: { absolute: SITE_COPY[code].meta.title } });
+  const head = (code: Lang) => ({ title: { absolute: SITE_COPY[code].meta.title }, description: SITE_COPY[code].meta.description });
   return pageMetadata(lang, "/", { hi: head("hi"), en: head("en") });
 }
 
@@ -58,7 +59,7 @@ export default async function Home() {
   return (
     <Suspense fallback={<PageSkeleton lang={lang} />}>
       <HomeContent lang={lang} />
-      <JsonLd wpUrl={wpLink("/")} />
+      <JsonLd wpUrl={wpLink("/")} english={homeJsonLd()} />
     </Suspense>
   );
 }

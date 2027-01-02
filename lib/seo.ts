@@ -52,6 +52,32 @@ function plainTitle(title: Metadata["title"]): string | undefined {
   return "absolute" in title ? title.absolute : title.default;
 }
 
+/**
+ * The share image of a page that has none of its own (public/images/site/share-default.jpg). On Vercel it is served from
+ * the project's production domain, which answers before beyondzasya.com is moved to this app (and is beyondzasya.com
+ * once it has been, after a redeploy).
+ */
+export function defaultShareImage() {
+  const host = process.env.VERCEL_PROJECT_PRODUCTION_URL;
+  return {
+    url: `${host ? `https://${host}` : SITE_ORIGIN}/images/site/share-default.jpg`,
+    width: 1200,
+    height: 630,
+    alt: "Beyond Zasya",
+    type: "image/jpeg",
+  };
+}
+
+/**
+ * `metadata` with the default share image when its Open Graph has none. Per page, not in the layout: Next replaces
+ * `openGraph` as a whole, so a page's own would drop an inherited image.
+ */
+export function withShareImage(metadata: Metadata): Metadata {
+  const images = (metadata.openGraph as { images?: unknown } | null | undefined)?.images;
+  if (Array.isArray(images) ? images.length > 0 : images) return metadata;
+  return { ...metadata, openGraph: { ...metadata.openGraph, images: [defaultShareImage()] } as Metadata["openGraph"] };
+}
+
 /** What an English page says about itself. `path` is the Hindi twin's path (or link); the page's own URL is its /en/ twin. */
 export type EnglishPage = {
   path: string;
@@ -68,7 +94,7 @@ export type EnglishPage = {
 export function englishMetadata({ path, title, description, image, type = "website" }: EnglishPage): Metadata {
   const url = englishUrl(path);
   const text = description || undefined;
-  return {
+  return withShareImage({
     title,
     description: text,
     alternates: { canonical: url, languages: languageAlternates(path) },
@@ -80,7 +106,7 @@ export function englishMetadata({ path, title, description, image, type = "websi
       description: text,
       ...(image ? { images: [{ url: image }] } : {}),
     },
-  };
+  });
 }
 
 /** Replaces the WordPress origin with the public one (plain, protocol-relative and JSON-escaped forms). */
@@ -241,13 +267,13 @@ export async function getSeoHead(wpUrl: string): Promise<SeoHead | null> {
  */
 export async function seoMetadata(publicPath: string, fallback: Metadata, wpUrl: string = wpLink(publicPath)): Promise<Metadata> {
   const head = await getSeoHead(wpUrl);
-  if (head) return head.metadata;
+  if (head) return withShareImage(head.metadata);
   const canonical = absoluteCanonical(publicPath);
-  return {
+  return withShareImage({
     ...fallback,
     alternates: { canonical },
     openGraph: fallback.openGraph && { ...fallback.openGraph, url: canonical },
-  };
+  });
 }
 
 /** The head fields a page's copy gives for one language. */

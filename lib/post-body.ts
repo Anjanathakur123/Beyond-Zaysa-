@@ -22,7 +22,10 @@ function articleSource(post: FullPost): string {
 
 /** Body HTML of a blog post as PostView renders it, its links made for `lang`. */
 export function postBody(post: FullPost, lang: Lang = "hi"): { html: string; toc: TocItem[] } {
-  return prepareArticle(enhancePostHtml(articleSource(post), postCover(post)), lang);
+  // The page's title is the only <h1>, so a section heading set as Heading 1 in the editor goes one level down. Done here
+  // and not in articleSource, whose text is hashed to find the stored translation (a change there would lose it).
+  const body = articleSource(post).replace(/<(\/?)h1\b/gi, "<$1h2");
+  return prepareArticle(enhancePostHtml(body, postCover(post)), lang);
 }
 
 /**

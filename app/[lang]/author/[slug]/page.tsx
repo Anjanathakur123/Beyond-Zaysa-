@@ -6,11 +6,12 @@ import { AUTHOR_DETAILS, authorPath, initials } from "@/lib/authors";
 import { safe, safeResult } from "@/lib/safe";
 import { EMPTY_COPY, HUB } from "@/lib/state-copy";
 import { getAuthorBySlug, getAuthorPostsPage, getAuthors } from "@/lib/wordpress";
-import { pageMetadata, wpLink } from "@/lib/seo";
+import { englishUrl, pageMetadata, wpLink } from "@/lib/seo";
 import { cardsFor } from "@/lib/english-cards";
 import { AUTHOR_PAGE_COPY, LIST_COPY } from "@/lib/page-copy";
 import type { WpAuthorProfile } from "@/lib/wordpress";
 import { JsonLd } from "../../../_components/JsonLd";
+import { pageJsonLd } from "@/lib/json-ld";
 import { Container } from "../../../_components/SectionHeading";
 import { ArticleCard } from "../../../_components/ArticleCard";
 import { MORE_BUTTON } from "../../../_components/button-styles";
@@ -52,11 +53,27 @@ async function loadAuthor(params: Params): Promise<WpAuthorProfile | null> {
   return getAuthorBySlug(decodeURIComponent(slug));
 }
 
+/** The bio the page's description starts from: the app's own for the author, else WordPress's. */
+const authorBio = (author: WpAuthorProfile) => AUTHOR_DETAILS[author.slug]?.bio?.[0] || author.bio;
+
+/** The English author page's JSON-LD: a profile of the person it lists. */
+function authorJsonLd(author: WpAuthorProfile) {
+  const path = authorPath(author.slug);
+  const bio = authorBio(author);
+  return pageJsonLd({
+    type: "ProfilePage",
+    path,
+    name: author.name,
+    description: bio || AUTHOR_PAGE_COPY.en.fallbackDescription(author.name),
+    extra: { mainEntity: { "@type": "Person", name: author.name, url: englishUrl(path), description: bio || undefined } },
+  });
+}
+
 export async function generateMetadata({ params }: { params: Params }): Promise<Metadata> {
   const author = await loadAuthor(params);
   if (!author) return {};
   const title = { absolute: `${author.name} - BeyondZasya` };
-  const bio = AUTHOR_DETAILS[author.slug]?.bio?.[0] || author.bio;
+  const bio = authorBio(author);
   return pageMetadata(await getLang(), authorPath(author.slug), {
     hi: { title, description: bio || AUTHOR_PAGE_COPY.hi.fallbackDescription(author.name) },
     en: { title, description: bio || AUTHOR_PAGE_COPY.en.fallbackDescription(author.name) },
@@ -189,7 +206,7 @@ export default async function AuthorPage({ params, searchParams }: { params: Par
         <AuthorArticles author={author} searchParams={searchParams} />
       </Suspense>
       <Newsletter />
-      <JsonLd wpUrl={wpLink(authorPath(author.slug))} />
+      <JsonLd wpUrl={wpLink(authorPath(author.slug))} english={authorJsonLd(author)} />
     </main>
   );
 }

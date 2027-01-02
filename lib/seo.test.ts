@@ -16,7 +16,7 @@ const nextCacheStub = "data:text/javascript,export const cacheTag = () => {}; ex
   },
 });
 process.env.WORDPRESS_API_URL = "https://wp.example/wp-json/wp/v2";
-const { englishMetadata, englishUrl, languageAlternates, withLanguages } = await import("./seo.ts");
+const { defaultShareImage, englishMetadata, englishUrl, languageAlternates, withLanguages } = await import("./seo.ts");
 
 test("languageAlternates gives Hindi, the /en/ twin, and Hindi as the default, for a path or a link", () => {
   const expected = { hi: "https://beyondzasya.com/heritage/a/", en: "https://beyondzasya.com/en/heritage/a/", "x-default": "https://beyondzasya.com/heritage/a/" };
@@ -54,8 +54,15 @@ test("englishMetadata has a self canonical, hreflang to both languages, en_US Op
   });
 });
 
-test("englishMetadata leaves out an empty description and an absent image", () => {
+test("englishMetadata leaves out an empty description, and gives a page without an image the default one", () => {
   const meta = englishMetadata({ path: "/about/", title: "About", description: "" });
   assert.equal(meta.description, undefined);
-  assert.deepEqual(meta.openGraph, { type: "website", locale: "en_US", url: "https://beyondzasya.com/en/about/", title: "About", description: undefined });
+  assert.deepEqual(meta.openGraph, {
+    type: "website",
+    locale: "en_US",
+    url: "https://beyondzasya.com/en/about/",
+    title: "About",
+    description: undefined,
+    images: [defaultShareImage()],
+  });
 });

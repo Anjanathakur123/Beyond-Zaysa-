@@ -3,6 +3,7 @@ import { pageMetadata, wpLink } from "@/lib/seo";
 import type { Lang } from "@/lib/english-path";
 import { VIDEOS_PAGE_COPY } from "@/lib/page-copy";
 import { JsonLd } from "../../_components/JsonLd";
+import { pageJsonLd } from "@/lib/json-ld";
 import { Suspense } from "react";
 import { notFound } from "next/navigation";
 import { getAllVideos } from "@/lib/youtube";
@@ -81,7 +82,7 @@ export default async function VideosPage(props: Parameters<typeof VideosPageCont
   return (
     <Suspense fallback={<VideosPageSkeleton lang={lang} />}>
       <VideosPageContent {...props} />
-      <JsonLd wpUrl={wpLink("/videos/")} />
+      <JsonLd wpUrl={wpLink("/videos/")} english={pageJsonLd({ type: "CollectionPage", path: "/videos/", name: VIDEOS_PAGE_COPY.en.name, description: VIDEOS_PAGE_COPY.en.meta.description })} />
     </Suspense>
   );
 }

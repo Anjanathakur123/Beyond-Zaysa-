@@ -6,6 +6,7 @@ import { localHref, type Lang } from "@/lib/english-path";
 import { cardsFor } from "@/lib/english-cards";
 import { EXPLORE_COPY, LIST_COPY } from "@/lib/page-copy";
 import { JsonLd } from "../../_components/JsonLd";
+import { pageJsonLd } from "@/lib/json-ld";
 import { Suspense } from "react";
 import Link from "next/link";
 import { CATEGORY_IDS, getPostsPage } from "@/lib/wordpress";
@@ -211,7 +212,7 @@ export default async function ExplorePage(props: { searchParams: SearchParams })
   return (
     <Suspense fallback={<ExplorePageSkeleton lang={lang} />}>
       <ExplorePageContent {...props} lang={lang} />
-      <JsonLd wpUrl={wpLink("/explore/")} />
+      <JsonLd wpUrl={wpLink("/explore/")} english={pageJsonLd({ type: "CollectionPage", path: "/explore/", name: EXPLORE_COPY.en.name, description: EXPLORE_COPY.en.meta.description })} />
     </Suspense>
   );
 }
