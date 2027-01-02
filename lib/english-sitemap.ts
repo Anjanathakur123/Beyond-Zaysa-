@@ -2,6 +2,7 @@ import { cacheLife, cacheTag } from "next/cache";
 import { englishFor } from "./english-store";
 import { ITEM_TYPE, isItem, resolvePath } from "./resolve-path";
 import { TAGS } from "./revalidate";
+import { isReviewedEnglish } from "./reviewed-english";
 import { safeResult } from "./safe";
 import { SITEMAP_LIFE, getWpText } from "./seo";
 import { englishLocs, sitemapLocs, toEnglishSitemap } from "./sitemap-en";
@@ -9,8 +10,9 @@ import { englishLocs, sitemapLocs, toEnglishSitemap } from "./sitemap-en";
 /** Some item could not be looked up (WordPress or the English store failed): asked again soon, so the gap doesn't stay for hours. */
 const INCOMPLETE_LIFE = { stale: 300, revalidate: 300, expire: SITEMAP_LIFE.expire };
 
-/** True when the item at this public URL has English for its current Hindi text; false for anything else; null when it can't be told. */
+/** True when the item at this public URL has reviewed English for its current Hindi text; false for anything else; null when it can't be told. */
 async function hasCurrentEnglish(loc: string): Promise<boolean | null> {
+  if (!isReviewedEnglish(loc)) return false;
   const lookup = async (): Promise<boolean | null> => {
     const resolved = await resolvePath(new URL(loc).pathname.split("/").filter(Boolean));
     if (!resolved || !isItem(resolved)) return false;

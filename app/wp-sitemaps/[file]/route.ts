@@ -1,6 +1,8 @@
 import { getEnglishSitemap } from "@/lib/english-sitemap";
+import { PATH_REDIRECTS } from "@/lib/redirects";
+import { HAS_REVIEWED_ENGLISH } from "@/lib/reviewed-english";
 import { getWpText } from "@/lib/seo";
-import { EN_ITEM_SITEMAP_FILE, EN_SITE_SITEMAP_FILE, addEnglishSitemaps, englishSiteSitemap } from "@/lib/sitemap-en";
+import { EN_ITEM_SITEMAP_FILE, EN_SITE_SITEMAP_FILE, addEnglishSitemaps, dropRedirected, englishSiteSitemap } from "@/lib/sitemap-en";
 
 const FILE = /^(?:sitemap_index|main-sitemap|[a-z-]+-sitemap\d*)\.(?:xml|xsl)$/;
 
@@ -9,7 +11,7 @@ type Sitemap = { status: 200 | 404; body: string };
 /**
  * Rank Math sitemaps and stylesheet, proxied from WordPress with URLs rewritten to the public origin. The sitemap
  * index also lists the English sitemaps: en-post-sitemap<n>.xml, en-page-sitemap<n>.xml and en-vrat-katha-sitemap<n>.xml
- * (the items of each Rank Math sitemap that have English, at their /en/ URLs) and en-site-sitemap.xml (the pages this app makes).
+ * (the items of each Rank Math sitemap with reviewed English, at their /en/ URLs; left out while there are none) and en-site-sitemap.xml (the pages this app makes).
  */
 export async function GET(_request: Request, { params }: { params: Promise<{ file: string }> }) {
   const { file } = await params;
@@ -24,7 +26,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ fil
   // Chrome no longer runs XSLT, so Rank Math's stylesheet line only makes it show an error banner over the XML.
   // Crawlers ignore it; without it every browser shows the plain XML tree.
   const xml = file.endsWith(".xml") ? result.body.replace(/<\?xml-stylesheet[^>]*\?>\s*/, "") : result.body;
-  return new Response(file === "sitemap_index.xml" ? addEnglishSitemaps(xml) : xml, {
+  return new Response(file === "sitemap_index.xml" ? addEnglishSitemaps(xml, HAS_REVIEWED_ENGLISH) : dropRedirected(xml, PATH_REDIRECTS), {
     headers: { "Content-Type": "text/xml; charset=UTF-8", "X-Robots-Tag": "noindex" },
   });
 }

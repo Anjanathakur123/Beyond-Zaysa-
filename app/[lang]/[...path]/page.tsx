@@ -16,6 +16,7 @@ import type { ItemKind, Resolved } from "@/lib/resolve-path";
 import { homeCrumb } from "@/lib/breadcrumbs";
 import { categoryName } from "@/lib/category-names";
 import { pageJsonLd } from "@/lib/json-ld";
+import { isReviewedEnglish } from "@/lib/reviewed-english";
 import { resolveWithin } from "@/lib/safe";
 import { SITE_COPY } from "@/lib/site-copy";
 import { ENGLISH_UNAVAILABLE_COPY, STATE_COPY } from "@/lib/state-copy";
@@ -114,12 +115,13 @@ const HINDI_TWIN_WAIT_MS = 1500;
 
 /**
  * True when the page has an English twin: always for an archive (its English version is complete), except one at a
- * /category/ URL, which is Hindi only (see isCategoryArchivePath); for an item only when its current Hindi text has
- * English (a store failure or a slow answer counts as none), so a search engine is never pointed at a page that isn't
+ * /category/ URL, which is Hindi only (see isCategoryArchivePath); for an item only when its English is reviewed
+ * (lib/reviewed-english.ts) and its current Hindi text has English (a store failure or a slow answer counts as none), so a search engine is never pointed at a page that isn't
  * there or at the "not yet available" one.
  */
 async function hasEnglishTwin(resolved: Resolved, path: string[]): Promise<boolean> {
   if (!isItem(resolved)) return !isCategoryArchivePath(path);
+  if (!isReviewedEnglish(resolved.post.link)) return false;
   const result = await resolveWithin(englishResult(resolved.post, ITEM_TYPE[resolved.kind]), HINDI_TWIN_WAIT_MS, { ok: false });
   return result.ok && result.data !== null;
 }
@@ -133,7 +135,7 @@ async function hindiMetadata(resolved: Resolved, path: string[], archive: string
 
 /**
  * The English page's head: its own indexable one (self canonical, hreflang) for an archive, and for an item that has
- * English. An item without English yet (or whose English can't be read right now) points search engines at the Hindi
+ * reviewed English; one nobody has reviewed is noindex, without hreflang. An item without English yet (or whose English can't be read right now) points search engines at the Hindi
  * page and stays out of the index, with the English title of the notice it shows.
  */
 async function englishPageMetadata(resolved: Resolved, path: string[]): Promise<Metadata> {
@@ -156,13 +158,15 @@ async function englishPageMetadata(resolved: Resolved, path: string[]): Promise<
     };
   }
   const { title, excerpt, hero, image } = result.data;
-  return englishMetadata({
+  const metadata = englishMetadata({
     path: canonicalPath,
     title: `${title} - BeyondZasya`,
     description: excerpt,
     image: hero ?? image?.src,
     type: kind === "post" ? "article" : "website",
   });
+  if (isReviewedEnglish(post.link)) return metadata;
+  return { ...metadata, alternates: { canonical: metadata.alternates?.canonical }, robots: { index: false, follow: true } };
 }
 
 /**

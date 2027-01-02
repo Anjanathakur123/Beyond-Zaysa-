@@ -18,7 +18,7 @@ import { StateEmpty, StateError } from "../../_components/StateViews";
 import { getLang } from "@/lib/lang";
 
 export async function generateMetadata(): Promise<Metadata> {
-  return pageMetadata(await getLang(), "/videos/", { hi: VIDEOS_PAGE_COPY.hi.meta, en: VIDEOS_PAGE_COPY.en.meta });
+  return pageMetadata(await getLang(), "/videos/", { hi: { ...VIDEOS_PAGE_COPY.hi.meta, ownDescription: true }, en: VIDEOS_PAGE_COPY.en.meta });
 }
 
 const PER_PAGE = 6;

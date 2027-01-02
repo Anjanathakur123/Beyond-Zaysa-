@@ -1,5 +1,6 @@
 import Image from "next/image";
 import Link from "next/link";
+import { cacheLife } from "next/cache";
 import { localHref, type Lang } from "@/lib/english-path";
 import { SITE_COPY } from "@/lib/site-copy";
 import { LINKS } from "./links";
@@ -10,6 +11,13 @@ const linkBase = "flex min-h-11 min-w-11 items-center self-start rounded text-[#
 const link = `${linkBase} text-base`;
 const legal = `${linkBase} text-sm`;
 const heading = "pb-1.5 font-hz-text text-[13px] font-semibold uppercase tracking-[0.08em] text-bz-saffron";
+
+/** The current year in India, read again every day. */
+async function CurrentYear() {
+  "use cache";
+  cacheLife("days");
+  return new Intl.DateTimeFormat("en", { year: "numeric", timeZone: "Asia/Kolkata" }).format(new Date());
+}
 
 /**
  * Site footer (Footer board): logo and address, then link columns (Explore, Resources, Follow us) in the page's
@@ -82,7 +90,7 @@ export function Footer({ lang }: { lang: Lang }) {
           </nav>
         </div>
         <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-t border-[#5c422d] pt-5 text-sm">
-          <span>© 2026 Beyond Zasya</span>
+          <span>© <CurrentYear /> Beyond Zasya</span>
           <div className="flex flex-wrap gap-x-5">
             <Link className={legal} href={href(LINKS.privacyPolicy)}>
               {copy.footer.privacyPolicy}
